@@ -8,7 +8,7 @@ declare global {
     SatzTatzeAI?: Bridge
     AndroidAI?: { send(id:number, message:string):void }
     aiReply?: (id:number, reply:Reply)=>void
-    webkit?: { messageHandlers?: {ai?:{postMessage(message:Message):Promise<Reply>}} }
+    webkit?: { messageHandlers?: {folders?:{postMessage(message:unknown):Promise<{error?:boolean;cancelled?:boolean;name?:string;files?:import("./folders").Item[];data?:string}>};ai?:{postMessage(message:Message):Promise<Reply>}} }
   }
 }
 

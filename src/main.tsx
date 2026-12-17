@@ -1,8 +1,9 @@
 import {render} from 'preact'
 import {useState,useEffect,useRef} from 'preact/hooks'
-import {BookOpen, LibraryBig, Star, Plus, X, Trash2, Search, Book, ArrowRight, Settings} from 'lucide-preact'
+import {BookOpen, LibraryBig, Star, Plus, X, Trash2, Search, Book, ArrowRight, Settings, Bookmark} from 'lucide-preact'
 import {samples,shelf, type Book as Story, type Entry, type Saved} from './books'
-import {library,addBook,read,removeBook,write} from './storage'
+import {library,addBook,read,removeBook,write,saveMark,changed} from './storage'
+import {useFolders} from './FolderControl'
 import {importFile} from './import'
 import {Reader} from './Reader'
 import {Dialog,Picture} from './common'
@@ -47,6 +48,7 @@ function App() {
     setEntries([...imported,...shelf])
     setSaved((await db.getAll('saved')).sort((a,b)=>b.date-a.date))
   }
+  const folderControl=useFolders(ready,refresh,warn)
   useEffect(()=>{
     refresh().catch(()=>warn('无法读取书架。请允许使用本地存储。')).finally(()=>setReady(true))
     const onRoute=()=>{
@@ -126,6 +128,8 @@ function App() {
       await removeBook(item.id)
       write(notesKey(item.id),'')
       write('page-'+item.id,'0')
+      write('read-at-'+item.id,'0')
+      changed()
       if(read('last')===item.id)write('last','fox')
       if(book?.id===item.id)setBook(undefined)
       await refresh()
@@ -135,8 +139,7 @@ function App() {
   async function toggle(value:Saved) {
     try {
       const db=await library
-      if(saved.some(s=>s.key===value.key)) await db.delete('saved',value.key)
-      else await db.put('saved',value)
+      await saveMark(value,saved.some(s=>s.key===value.key))
       setSaved((await db.getAll('saved')).sort((a,b)=>b.date-a.date))
     }catch{warn(errorMessage)}
   }
@@ -167,6 +170,7 @@ function App() {
           <label class="search"><Search size={19}/><input value={query} type="search" aria-label="搜索书名或作者"
             placeholder="搜索书名或作者" onInput={e=>setQuery(e.currentTarget.value)}/></label>
         </div>
+        {folderControl}
         {!!entries.filter(e=>e.imported).length || query ? null:<p class="info">可以一次导入多本 EPUB，也可以先读下面的小故事。</p>}
         {!filtered.length && <p>没找到这本书。<button class="link" onClick={()=>setQuery('')}>显示全部</button></p>}
         {['导入的书','双语小故事'].map((name,j)=>{
@@ -186,15 +190,17 @@ function App() {
           </section>:null
         })}
       </main>:<main class="library favorites">
-        <h1 tabIndex={-1}>收藏的句子</h1>
+        <h1 tabIndex={-1}>书签和收藏</h1>
         {saved.length?saved.map(s=><div key={s.key} class="saved">
-          <a href={'#read/'+s.key}><strong lang="de">{s.de}</strong><span>{s.zh}</span>
+          <a href={'#read/'+s.key}><strong lang="de">{s.de}</strong>{!s.bookmark&&<span>{s.zh}</span>}
             <small>{entries.find(b=>b.id===s.book)?.title} · 第 {s.page+1} 页</small></a>
-          <button aria-label="取消收藏" class="icon save" aria-pressed="true" onClick={()=>toggle(s)}><Star fill="currentColor"/></button>
+          <button aria-label={s.bookmark?'移除书签':'取消收藏'} class="icon save" aria-pressed="true" onClick={()=>toggle(s)}>
+            {s.bookmark?<Bookmark fill="currentColor"/>:<Star fill="currentColor"/>}
+          </button>
         </div>):<div class="empty">
           <img src="./fox.svg" alt=""/>
-          <h2>还没有收藏的句子</h2>
-          <p>阅读时，点一下句子，再点译文旁的星星。</p>
+          <h2>还没有书签或收藏</h2>
+          <p>点书签记下这一页，或点译文旁的星星收藏句子。</p>
           <a class="primary" href={resume()}>去阅读 <ArrowRight size={18}/></a>
         </div>}
       </main>}

@@ -4,12 +4,14 @@
 
 - **导入 EPUB** 可以一次选多本书。也可以把文件拖到电脑窗口里。
 - 在 **书架** 上按书名或作者查找。第一次来，可以先读《小狐狸》。
-- 点译文旁的喇叭听德语。点星星把句子放进 **收藏**。点收藏的句子就能回到原文。
+- 在 iPhone 或 iPad 上，也可以在“文件”或“邮件”中分享 EPUB，选择 **SatzTatze**，点 **完成**，再打开应用。
+- 要自动导入新书，点 **书架 → 连接图书文件夹 → 选择文件夹**，选一个 iCloud 云盘文件夹。把 EPUB 直接放在这个文件夹里。打开应用或回到应用时，书架会自动更新。
+- 点译文旁的喇叭听德语。点星星收藏句子，点 **朗读** 旁的书签记下这一页。两者都可以在 **收藏** 里找到。
 - 点书名选章节或跳到某一页。点 **Aa** 改字号或字体。点 **朗读** 听这一页。
-- 书、收藏和进度保存在这台设备上。导入的书使用机器翻译，偶尔会译错。
+- 默认只在本机保存阅读数据。在多台设备上选择同一个文件夹，开启 **同步阅读数据**，即可同步进度、书签、收藏和缓存的译文与讲解。能打开文件夹的人也能看到这些内容。
 - 默认使用离线翻译。家长可点右上角的齿轮打开 **翻译设置**，开启 **智能翻译与讲解**，选择服务商，填写模型和 API 密钥。点 **测试连接** 后再 **保存**。
 - 开启后，点句子看译文，点 **讲解** 学词语和语法。打开一本书后，可以在翻译设置里填写这本书的人物译名和故事备注。请勿填写个人信息。
-- 智能翻译和讲解会把选中的句子、前后各两句、书名、作者、章节和备注发给所选服务。服务可能收费。关闭功能并保存即可删除密钥。
+- 智能翻译和讲解会把选中的句子、前后各两句、书名、作者、章节和备注发给所选服务。服务可能收费。关闭功能并保存即可删除密钥。机器翻译和讲解都可能出错。
 
 ![Reading a German story with one Chinese translation open](docs/reader.png)
 
@@ -19,9 +21,23 @@ Select one or more DRM-free, text-based EPUB files with **导入 EPUB**. The Mac
 
 By default, translation runs locally with [Bergamot](https://github.com/browsermt/bergamot-translator) and [Mozilla translation models](https://github.com/mozilla/translations), first from German to English, then from English to Simplified Chinese. Names, idioms and pronouns can change in either step. A machine translation is marked 机器翻译. The voice controls use a local German voice if installed. Audio is independent of translation.
 
-The app stores a reading copy in IndexedDB. It saves the current page per book, display preferences and last book in local storage. Each app, device, user profile and web origin has its own data. Keep the original EPUBs. Clearing app or site storage removes the reading copies and saved sentences. Removing an imported book deletes its saved sentences and progress and leaves the original file intact.
+The app stores a reading copy in IndexedDB. It saves the current page per book, display preferences and last book in local storage. Each app, device, user profile and web origin has its own data by default. Keep the original EPUBs. Clearing app or site storage removes local reading copies and saved sentences. Removing an imported book deletes its local reading data and leaves the original file intact.
 
 ![Library with four built-in stories](docs/library.png)
+
+## Adding books and reading across devices
+
+**For a single book on iPhone or iPad**, share an EPUB from Files or Mail, choose **SatzTatze**, tap **完成** and open the app to finish importing. When iOS offers **Open in SatzTatze**, including for an AirDrop transfer, you can open the EPUB directly. These imports are local copies.
+
+**For a family library**, create a folder such as `SatzTatze` in iCloud Drive and put the EPUBs directly inside it. On each iPhone, iPad or Mac, go to **书架 → 连接图书文件夹 → 选择文件夹** and select that folder. Android and browsers with a directory picker can also link folders. To include them in the same library, use a storage provider that makes the same folder accessible on all devices.
+
+SatzTatze checks for new books when you open or return to the app and about every 45 seconds while it's active. Use **同步文件夹 → 立即检查** for a manual scan. Cloud files may take time to arrive. Subfolders are skipped. The app never moves, deletes or uploads EPUBs. If you remove a reading copy, use **导入 EPUB** to restore it. To make a manually imported book available everywhere, put the original in the linked folder.
+
+**Reading sync is optional.** Turn on **同步阅读数据** on each device to share progress, page bookmarks, starred sentences and cached translations and explanations for the folder's books and the built-in stories. The bookmark beside **朗读** saves a page. The star beside a translation saves a sentence. Both appear under **收藏**. If another device has a newer position while you're reading, tap the prompt to continue there.
+
+Choose a trusted folder. Each device writes a readable `satztatze-<device-id>.json` file. Anyone with folder access can read saved text and answers. API keys, provider settings and the notes field stay out of these files. Progress and bookmarks take priority over older cached answers within the 8 MiB limit per file. A paired device can reuse new answers without a key. **断开连接** stops folder access and keeps imported copies and existing files.
+
+[See the folder settings on a phone](docs/folder-sync.png)
 
 ## Optional contextual translation
 
@@ -48,7 +64,7 @@ For a custom server, enter the full HTTPS endpoint or a base ending in `/v1`. A 
 
 ## Format and limits
 
-The book importer runs in a worker. It uses the EPUB container, package metadata, manifest and linear spine. Each text document becomes a chapter. The app repaginates the text for learning, with up to five sentences on a page. Page numbers belong to this edition. It supports local raster covers and selected inline pictures. It does not reproduce publisher CSS, tables, embedded fonts, scripted content, fixed layouts or every illustration. Scans need a text layer. DRM, OCR, remote catalogs and sync are outside this build.
+The book importer runs in a worker. It uses the EPUB container, package metadata, manifest and linear spine. Each text document becomes a chapter. The app repaginates the text for learning, with up to five sentences on a page. Page numbers belong to this edition. It supports local raster covers and selected inline pictures. It does not reproduce publisher CSS, tables, embedded fonts, scripted content, fixed layouts or every illustration. Scans need a text layer. DRM, OCR and remote catalogs are outside this build.
 
 Each file can be up to 64 MiB compressed and 128 MiB expanded. Individual entries are limited to 24 MiB, markup to 6 MiB per file, and raster pictures to 10 MiB. Imports are sequential. An invalid file is reported separately. Reimporting identical bytes leaves progress intact.
 
@@ -66,7 +82,7 @@ Run the build before the first development session to populate the translation e
 
 ### iPhone and iPad
 
-The iOS app runs on iOS 18.4 or later. It uses a persistent WebKit library, a multi-book Files picker and the system German speech synthesizer. It serves the reader and translation models from the app bundle. Select **导入 EPUB** to choose books from Files. Your library stays on this device.
+The iOS app runs on iOS 18.4 or later. It uses a persistent WebKit library, a multi-book Files picker and the system German speech synthesizer. It serves the reader and translation models from the app bundle. The Share extension passes EPUB copies to the reader through a private App Group inbox. The app remembers access to a separately selected folder using a security-scoped bookmark.
 
 On a Mac with Xcode and XcodeGen, run `npm run build` first. Set `DEVICE` to the paired iPhone UDID shown by `xcrun devicectl list devices` to target it specifically. Set `DERIVED_DATA` to an absolute directory to store build products outside `artifacts/DerivedData`.
 
@@ -74,7 +90,7 @@ On a Mac with Xcode and XcodeGen, run `npm run build` first. Set `DEVICE` to the
 ios/build.sh
 ```
 
-The script regenerates the Xcode project from `ios/project.yml`. It unsets `XCODE_XCCONFIG_FILE` for the build process and uses automatic signing with Goodvantage team `RY935S6RFA` and bundle ID `ch.lkmc.satztatze`. It verifies the code signature and team before printing the signed app path. It does not install the app or modify global signing settings.
+The script regenerates the Xcode project from `ios/project.yml`. It unsets `XCODE_XCCONFIG_FILE` for the build process and uses automatic signing with Goodvantage team `RY935S6RFA`. It verifies the signature, team and shared group `group.ch.lkmc.satztatze` for the app `ch.lkmc.satztatze` and extension `ch.lkmc.satztatze.share` before printing the signed app path. It does not install the app or modify global signing settings.
 
 ### Android
 
@@ -95,7 +111,9 @@ The Mac build uses Electron. Set SIGN_IDENTITY to the SHA-1 of a valid Apple Dev
 
 Install Playwright Chromium with npx playwright install chromium or point CHROME at an existing headless Chromium executable. Run npm test after the production build. The test generates EPUBs in memory, checks imports, translation, saved sentences, progress and removal, then opens the app offline in a fresh tab and translates a new sentence. The provider and lesson tests intercept API calls with synthetic responses. They verify request formats, timeout behavior, cache reuse and deletion, with no paid keys. Run node tests/screen.mjs to check narrow and wide layouts. On a Mac with the app installed in /Applications, node tests/mac.mjs opens a disposable profile and exercises the packaged translation engine, German voice and an authenticated loopback test server using a disposable key.
 
-Run `tests/webkit.sh` on macOS to check the bundled iOS resource handler, an illustrated EPUB import, translation and saved sentences in a temporary WebKit profile. Use `BUILD_TMP` to override the system temporary directory. This test uses macOS WebKit and an in-memory EPUB selection. The native Files picker and read-aloud controls need an iPhone for a full interaction test.
+The sync test in `npm test` connects two independent browser profiles to a simulated shared folder. It checks automatic imports, progress, bookmarks, stars, keyless cache reuse, privacy, disconnect and an incoming shared book. The Mac test also checks folder access across reloads with a temporary directory.
+
+Run `tests/webkit.sh` on macOS to check the native inbox and folder access, bundled iOS resource handler, illustrated EPUB import, translation and saved sentences in a temporary WebKit profile. Use `BUILD_TMP` to override the system temporary directory. The native Files picker, Share sheet, iCloud delivery and read-aloud controls still need testing on physical devices.
 
 ## License
 

@@ -21,10 +21,43 @@ struct Smoke {
         view.load(URLRequest(url: ReaderAssets.home))
     }
 
+    static func testFolder(_ book: URL) async throws {
+        let root = book.deletingLastPathComponent()
+        let inbox = root.appendingPathComponent("Incoming")
+        try FileManager.default.createDirectory(at: inbox, withIntermediateDirectories: true)
+        let suite = UUID().uuidString
+        defer { UserDefaults.standard.removePersistentDomain(forName: suite) }
+        try Inbox.receive(book, into: inbox)
+        let folder = FolderFiles(suite: suite, inbox: {inbox})
+        let first = try await folder.perform(["op":"list","inbox":true])
+        guard let pending = (first["files"] as? [[String:Any]])?.first?["name"] as? String else { throw CocoaError(.fileReadUnknown) }
+        let result = try await folder.perform(["op":"read","inbox":true,"name":pending,"offset":0])
+        let bytes = try Data(contentsOf: book)
+        precondition(result["data"] as? String == bytes.base64EncodedString())
+        _ = try await folder.perform(["op":"ack","inbox":true,"name":pending])
+        precondition(FileManager.default.fileExists(atPath: book.path))
+        _ = try await folder.choose(root)
+        let other = FolderFiles(suite: suite)
+        let sync = "satztatze-" + String(repeating:"a",count:32) + ".json"
+        _ = try await other.perform(["op":"write","name":sync,"text":"{}"])
+        let list = try await other.perform(["op":"list"])
+        let names = (list["files"] as? [[String:Any]])?.compactMap { $0["name"] as? String }
+        precondition(names?.sorted() == [sync,"test.epub"])
+        let second = try await other.perform(["op":"read","name":sync,"offset":0])
+        precondition(second["data"] as? String == "e30=")
+        let rejected = try? await other.perform(["op":"write","name":"test.epub","text":"bad"])
+        precondition(rejected == nil)
+        _ = try await other.perform(["op":"unlink"])
+        let unlinked = try? await other.perform(["op":"list"])
+        precondition(unlinked == nil)
+        print("Native EPUB inbox, folder restoration, coordinated read and write, original protection and disconnect passed.")
+    }
+
     static func main() {
         _ = NSApplication.shared
         Task {
             do {
+                try await testFolder(URL(fileURLWithPath: CommandLine.arguments[1]))
                 loadReader()
                 let data = try Data(contentsOf: URL(fileURLWithPath: CommandLine.arguments[1]))
                 for _ in 0..<100 {

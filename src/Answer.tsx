@@ -2,7 +2,7 @@ import {useState,useEffect,useLayoutEffect,useRef} from 'preact/hooks'
 import {Languages,Volume2,Star,RefreshCw,Lightbulb,ChevronDown} from 'lucide-preact'
 import type {Chapter,Entry,Sentence,Saved} from './books'
 import {translate} from './translate'
-import {type Config,lesson,passage} from './ai'
+import {type Config,lesson,passage,sharedLesson} from './ai'
 
 type Props={
   entry:Entry; chapter:Chapter; item:Sentence; ai:Config|null; tapped:boolean
@@ -22,10 +22,24 @@ export function Answer({entry,chapter,item,ai,tapped,saved,listen,save}:Props) {
   const [attempt,tryAgain]=useState(0)
 
   useEffect(()=>{
+    if(ai)return
+    let alive=true
+    sharedLesson(entry.id,'explain',passage(entry,chapter,item)).then(text=>{
+      if(alive)setExplanation(text)
+    }).catch(()=>{})
+    return ()=>{alive=false}
+  },[ai])
+
+  useEffect(()=>{
     if(item.zh || (saved && (!ai || !tapped || saved.source==='ai'))) return
     let alive=true
     let timer:number|undefined
     async function resolve() {
+      if(!ai && tapped) {
+        const text=await sharedLesson(entry.id,'translate',passage(entry,chapter,item)).catch(()=>'')
+        if(!alive)return
+        if(text) {setAnswer({text,source:'ai'});return}
+      }
       if(ai && tapped) {
         const online=lesson(ai,entry.id,'translate',passage(entry,chapter,item)).catch(()=>'')
         const timeout=new Promise<string>(done=>{timer=window.setTimeout(()=>done(''),3000)})
@@ -62,7 +76,7 @@ export function Answer({entry,chapter,item,ai,tapped,saved,listen,save}:Props) {
     if(el.getBoundingClientRect().bottom>edge) el.scrollIntoView({block:'nearest'})
   },[answer,failed,open,explanation,explainFailed])
 
-  return <div ref={bubble} class={'answer'+(ai?' contextual':'')}>
+  return <div ref={bubble} class={'answer'+(ai||explanation?' contextual':'')}>
     <Languages size={22} class="translateIcon"/>
     <div class="meaning" aria-live="polite">
       {failed?<button class="retry" onClick={()=>{setFailed(false);setRetry(retry+1)}}><RefreshCw size={17}/>翻译失败，点此重试</button>
@@ -76,7 +90,7 @@ export function Answer({entry,chapter,item,ai,tapped,saved,listen,save}:Props) {
         <Star size={22} fill={saved?'currentColor':'none'}/>
       </button>
     </div>
-    {ai && <div class="explanation">
+    {(ai||explanation) && <div class="explanation">
       <button class="explain" aria-expanded={open} onClick={()=>expand(!open)}>
         <Lightbulb size={18}/>{open?'收起讲解':'讲解'}<ChevronDown size={17}/>
       </button>

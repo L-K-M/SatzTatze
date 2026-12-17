@@ -1,10 +1,11 @@
 import {_electron as electron} from 'playwright'
-import {mkdtempSync,rmSync} from 'node:fs'
+import {mkdtempSync,rmSync,mkdirSync,writeFileSync,readFileSync,readdirSync} from 'node:fs'
 import {join} from 'node:path'
 import {tmpdir} from 'node:os'
 import {zipSync,strToU8} from 'fflate'
 import assert from 'node:assert/strict'
 const profile=mkdtempSync(join(process.env.BUILD_TMP||tmpdir(),'satztatze-test-'))
+import {epub} from './epub.mjs'
 import {createServer} from 'node:http'
 let app
 let requests=0
@@ -68,6 +69,25 @@ try{
   await p.locator('.meaning small').filter({hasText:'智能翻译'}).waitFor()
   assert.equal(requests,1)
   console.log('Device-encrypted key, destination binding and local API after reload passed')
+  const dir=join(profile,'Book Folder')
+  mkdirSync(dir)
+  const file=epub('Neue Bücher','Sie winkt.')
+  writeFileSync(join(dir,'Book.epub'),file.buffer)
+  await app.evaluate(({dialog},folder)=>{dialog.showOpenDialog=async()=>({canceled:false,filePaths:[folder]})},dir)
+  await p.locator('nav a[href="#shelf"]').click()
+  await p.locator('.folder-link').click()
+  await p.locator('.choose-folder').click()
+  await p.locator('.folder-options input').check()
+  await p.locator('.folder-options [role=status]').filter({hasText:'已同步'}).waitFor()
+  assert.equal(readdirSync(dir).filter(f=>f.endsWith('.json')).length,1)
+  await p.keyboard.press('Escape')
+  await p.locator('.tile').filter({hasText:'Neue Bücher'}).waitFor()
+  await p.reload()
+  await p.locator('.folder-link').filter({hasText:'Book Folder'}).waitFor()
+  const invalid=await p.evaluate(()=>window.SatzTatzeFiles.call({op:'write',name:'Book.epub',text:'invalid'}))
+  assert.equal(invalid.error,true)
+  assert.deepEqual(readFileSync(join(dir,'Book.epub')),file.buffer)
+  console.log('Mac folder import, persistence, sync file and source protection passed')
 }finally {
   local.close()
   await app?.close()

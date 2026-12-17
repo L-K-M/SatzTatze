@@ -189,3 +189,19 @@ dialog::backdrop{background:#0e302d66}
   :root{color-scheme:dark;--bg:#112321;--ink:#edf6f2;--paper:#1b3230;--rule:#36534e;--muted:#b2c8c4;--hover:#254943;--green:#83e2cd;--answer:#453921;--answer-text:#fff4d6;--gold:#ffda83}
   .save[aria-pressed=true]{color:var(--gold)}
 }
+
+.folder-link,.resume-sync,.bookmark[aria-pressed=true]{color:var(--green)}
+.folder-link{margin-top:10px;font-weight:800;max-width:100%;overflow-wrap:anywhere;text-align:start}
+.folder-link+.info{margin-top:5px}
+.folder-options strong,.folder-buttons{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.folder-options strong{padding:9px 0;border-bottom:1px solid var(--rule);margin-bottom:10px}
+.folder-options p{font-size:15px;color:var(--muted);line-height:1.6;margin-block:8px 14px}
+.folder-options [role=status]{font-size:15px;line-height:1.6}
+.folder-buttons{gap:12px 18px;justify-content:space-between;margin-top:16px}
+.folder-buttons .primary{padding-inline:13px}
+.resume-sync{margin-bottom:12px;padding-inline:10px}
+@media(max-width:380px){
+  .controls .speak{font-size:0;gap:0;min-width:46px}
+  .controls .speak svg{width:19px;height:19px}
+  .folder-buttons .primary{font-size:15px}
+}

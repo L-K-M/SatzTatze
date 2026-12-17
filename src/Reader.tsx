@@ -1,10 +1,10 @@
 import {useState,useEffect,useLayoutEffect,useRef,useMemo} from 'preact/hooks'
 import {List, ChevronDown, Play, Square, ChevronRight, ChevronLeft,
-  Pointer, Minus, Plus, LibraryBig} from 'lucide-preact'
+  Pointer, Minus, Plus, LibraryBig, Bookmark} from 'lucide-preact'
 import {paginate, type Book, type Entry, type Sentence, type Saved} from './books'
 import {Answer} from './Answer'
 import type {Config} from './ai'
-import {read,write} from './storage'
+import {read,write,progress} from './storage'
 import {say,stop} from './audio'
 import {Dialog,Picture} from './common'
 
@@ -34,6 +34,9 @@ export function Reader({entry,ai,book,requested,selected,saved,toggle,jump,warn}
   },[ai])
   const audioSession=useRef(0)
   const key=book.id+'/'+number+'/'+active
+  const bookmarkKey=book.id+'/'+number+'/mark'
+  const bookmark=saved.find(s=>s.key===bookmarkKey)
+  const [remote,setRemote]=useState(number)
   const star=saved.find(s=>s.key===key)
   function silence() {
     ++audioSession.current
@@ -43,11 +46,14 @@ export function Reader({entry,ai,book,requested,selected,saved,toggle,jump,warn}
   }
   useEffect(()=>()=>{ ++audioSession.current; stop() },[])
   useLayoutEffect(()=>{
-    if (!write('page-'+book.id,String(number))) warn('无法保存进度。请检查设备的存储空间。')
+    if (!progress(book.id,number)) warn('无法保存进度。请检查设备的存储空间。')
     write('last',book.id)
     write('started','yes')
     document.title = entry.title+' · SatzTatze'
   },[number,book.id])
+  useLayoutEffect(()=>{
+    setRemote(Number(read('page-'+book.id)??number))
+  },[saved,number,book.id])
   useEffect(()=>{
     function keydown(e:KeyboardEvent) {
       if(menu || document.querySelector('dialog[open]') || e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey) return
@@ -89,12 +95,19 @@ export function Reader({entry,ai,book,requested,selected,saved,toggle,jump,warn}
         <List size={22}/><span lang="de">{entry.title}</span><ChevronDown size={17}/>
       </button>
       <div class="controls">
+        <button class="icon bookmark" aria-pressed={!!bookmark} aria-label={bookmark?'移除书签':'添加书签'}
+          onClick={()=>toggle(bookmark??{key:bookmarkKey,bookmark:true,book:book.id,page:number,index:-1,
+            de:page.lines[0].de,zh:'',date:Date.now()})}>
+          <Bookmark size={21} fill={bookmark?'currentColor':'none'}/>
+        </button>
         <button class="speak" aria-label={reading?'停止朗读':'朗读本页'} onClick={()=>listen(0,true)}>
           {reading?<Square size={15} fill="currentColor"/>:<Play size={16} fill="currentColor"/>}{reading?'停止':'朗读'}
         </button>
         <button class="icon font" title="阅读设置" aria-label="阅读设置" onClick={()=>setMenu('size')}>Aa</button>
       </div>
     </div>
+    {remote!==number && remote>=0 && remote<pages.length && read('page-'+book.id)!==null &&
+      <button class="resume-sync" onClick={()=>goTo(remote)}>从其他设备的第 {remote+1} 页继续阅读</button>}
     <article class={'paper '+(serif?'':'sans')} style={{'--level':size}}>
       <div class={'banner '+(entry.imported?'imported':book.id)}>
         {!entry.imported && <div aria-hidden="true" class="art"/>}

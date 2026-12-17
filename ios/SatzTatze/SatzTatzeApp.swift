@@ -4,12 +4,29 @@ import WebKit
 
 @main
 struct SatzTatzeApp: App {
+    @State private var importFailed = false
     var body: some Scene {
         WindowGroup {
             ReaderView()
+                .onOpenURL { url in
+                    guard url.isFileURL, url.pathExtension.lowercased() == "epub" else { return }
+                    Task {
+                        do {
+                            try await Task.detached { try Inbox.receive(url) }.value
+                            NotificationCenter.default.post(name: .inboxChanged, object: nil)
+                        } catch { importFailed = true }
+                    }
+                }
+                .alert("无法接收 EPUB", isPresented: $importFailed) {
+                    Button("好", role: .cancel) {}
+                } message: { Text("请检查文件是否已下载，且大小不超过 64 MB。") }
                 .background(Color(uiColor: .systemBackground).ignoresSafeArea())
         }
     }
+}
+
+private extension Notification.Name {
+    static let inboxChanged = Notification.Name("SatzTatzeInboxChanged")
 }
 
 private struct ReaderView: UIViewControllerRepresentable {
@@ -27,6 +44,10 @@ final class ReaderController: UIViewController, WKUIDelegate, WKNavigationDelega
         let reader = WKWebView(frame: .zero, configuration: config)
         SpeechBridge.attach(to: reader)
         AIBridge.attach(to: reader)
+        FolderBridge.attach(to: reader, owner: self)
+        for name in [Notification.Name.inboxChanged, UIApplication.didBecomeActiveNotification] {
+            NotificationCenter.default.addObserver(self, selector: #selector(refreshLibrary), name: name, object: nil)
+        }
         reader.uiDelegate = self
         reader.navigationDelegate = self
         reader.scrollView.contentInsetAdjustmentBehavior = .never
@@ -34,6 +55,10 @@ final class ReaderController: UIViewController, WKUIDelegate, WKNavigationDelega
         reader.allowsBackForwardNavigationGestures = true
         view = reader
         reader.load(URLRequest(url: ReaderAssets.home))
+    }
+
+    @objc private func refreshLibrary() {
+        (viewIfLoaded as? WKWebView)?.evaluateJavaScript("window.dispatchEvent(new Event('booksAvailable'))")
     }
 
     func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction,

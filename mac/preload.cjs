@@ -9,3 +9,4 @@ ipcRenderer.on('readerCommand',(_,action)=>{
   else document.querySelectorAll('nav a')[['shelf','read','saved'].indexOf(action)]?.click()
 })
 contextBridge.exposeInMainWorld('SatzTatzeAI',{call:message=>ipcRenderer.invoke('lesson',message)})
+contextBridge.exposeInMainWorld('SatzTatzeFiles',{call:message=>ipcRenderer.invoke('folder',message)})

@@ -37,6 +37,12 @@ app.whenReady().then(()=>{
       return new Response(data,{headers:{'Content-Type':types[extname(path)]||'application/octet-stream'}})
     }catch{return new Response(null,{status:404})}
   })
+  const folder=require('./folders.cjs')
+  ipcMain.handle('folder',(event,message)=>{
+    if(event.sender!==win?.webContents || event.senderFrame!==win.webContents.mainFrame ||
+       event.senderFrame.url.split('#')[0]!==base+'index.html')return {error:true}
+    return folder(win,message)
+  })
   const lesson=require('./ai.cjs')
   ipcMain.handle('lesson',(event,message)=>{
     if(event.sender!==win?.webContents || event.senderFrame!==win.webContents.mainFrame ||

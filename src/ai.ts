@@ -1,5 +1,5 @@
 import type {Chapter, Entry, Sentence} from './books'
-import {library, read, write} from './storage'
+import {library, read, write, changed, syncing} from './storage'
 import {allowLoopback, packaged, post, RequestError, seal} from './transport'
 
 export const providers = {
@@ -112,6 +112,27 @@ export function invalidate() {
 export async function clearCache() {
   invalidate()
   await (await library).clear('lessons')
+  write('cache-cleared',String(Date.now()))
+  changed()
+}
+
+async function digest(input:string) {
+  const hash=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(input))
+  return Array.from(new Uint8Array(hash),b=>b.toString(16).padStart(2,'0')).join('')
+}
+
+// A second index lets a paired reader reuse answers without the parent's key,
+// provider configuration or free-form notes.
+const lookupKey=(book:string,task:Task,c:Context)=>
+  digest(JSON.stringify([book,task,c.chapter,c.before,c.target,c.after]))
+
+export async function sharedLesson(book:string,task:Task,context:Context) {
+  if(!syncing())return ''
+  const key=await lookupKey(book,task,context)
+  const rows=await (await library).getAllFromIndex('lessons','lookup',key)
+  let text='',time=0
+  for(const row of rows)if(typeof row!=='string' && row.time>time){text=row.text;time=row.time}
+  return text
 }
 
 // Cache by actual prompt input, not just by German sentence. Bind a response to
@@ -119,11 +140,15 @@ export async function clearCache() {
 export async function lesson(config:Config,book:string,task:Task,context:Context) {
   const epoch=generation
   const input=JSON.stringify([book,config.provider,config.model,config.endpoint,instruction,prompts[task],context])
-  const hash=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(input))
-  const id=Array.from(new Uint8Array(hash),b=>b.toString(16).padStart(2,'0')).join('')
+  const id=await digest(input)
+  const lookup=await lookupKey(book,task,context)
   const db=await library
   const cached=await db.get('lessons',[book,id])
-  if(cached) return cached
+  if(cached) return typeof cached==='string'?cached:cached.text
+  if(syncing() && !context.notes) {
+    const shared=await sharedLesson(book,task,context)
+    if(shared)return shared
+  }
   const local=config.endpoint.startsWith('http:')
   if(epoch!==generation || !readyForAI(config) || (!local && !packaged && !navigator.onLine)) throw new RequestError(0)
   const existing=inflight.get(id)
@@ -133,9 +158,10 @@ export async function lesson(config:Config,book:string,task:Task,context:Context
       try {
         const tx=db.transaction(['lessons','shelf'],'readwrite')
         if(book.length!==64 || await tx.objectStore('shelf').getKey(book)) {
-          await tx.objectStore('lessons').put(value,[book,id])
+          await tx.objectStore('lessons').put({text:value,lookup,time:Date.now()},[book,id])
         }
         await tx.done
+        changed()
       } catch { /* A full disk must not hide a valid translation. */ }
     }
     return value

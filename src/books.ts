@@ -6,7 +6,7 @@ export interface Chapter { title: string; chinese?: string; lines: Sentence[] }
 export interface Entry { id: string; title: string; author: string; filenameTitle?:boolean; cover?: Blob; imported?: number }
 export interface Book { id: string; chapters: Chapter[]; images: Record<string, Blob> }
 export interface Page { chapter: number; lines: Sentence[] }
-export interface Saved { key: string; book: string; page: number; index: number; de: string; zh: string; source?:'ai'|'offline'; date: number }
+export interface Saved { bookmark?:boolean; key: string; book: string; page: number; index: number; de: string; zh: string; source?:'ai'|'offline'; date: number }
 
 const stories = [fox, ...others]
 export const shelf: Entry[] = stories.map(({id,title,zhTitle}) => ({id,title,author:zhTitle}))
