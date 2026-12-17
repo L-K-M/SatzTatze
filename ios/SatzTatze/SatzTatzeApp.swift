@@ -26,6 +26,7 @@ final class ReaderController: UIViewController, WKUIDelegate, WKNavigationDelega
         config.setURLSchemeHandler(ReaderAssets(root: assets), forURLScheme: "satztatze")
         let reader = WKWebView(frame: .zero, configuration: config)
         SpeechBridge.attach(to: reader)
+        AIBridge.attach(to: reader)
         reader.uiDelegate = self
         reader.navigationDelegate = self
         reader.scrollView.contentInsetAdjustmentBehavior = .never

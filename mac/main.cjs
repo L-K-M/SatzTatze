@@ -37,6 +37,12 @@ app.whenReady().then(()=>{
       return new Response(data,{headers:{'Content-Type':types[extname(path)]||'application/octet-stream'}})
     }catch{return new Response(null,{status:404})}
   })
+  const lesson=require('./ai.cjs')
+  ipcMain.handle('lesson',(event,message)=>{
+    if(event.sender!==win?.webContents || event.senderFrame!==win.webContents.mainFrame ||
+       event.senderFrame.url.split('#')[0]!==base+'index.html')return {status:403}
+    return lesson(message)
+  })
   ipcMain.on('readAloud',(event,text,id)=>{
     if(event.sender!==win?.webContents||!event.senderFrame?.url.startsWith(base))return
     stopSpeech()

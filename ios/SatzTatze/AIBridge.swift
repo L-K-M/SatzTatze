@@ -1,0 +1,102 @@
+import CryptoKit
+import Security
+import WebKit
+
+// A device-only key seals the credential together with its exact destination.
+// WebKit gets an opaque blob, never an operation to decrypt it.
+private enum Vault {
+    enum Failure: Error { case unavailable }
+    static func key(create: Bool) throws -> SymmetricKey {
+        let query: [String: Any] = [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: "ch.lkmc.satztatze.translation",
+            kSecAttrAccount as String: "wrapping-key"
+        ]
+        var lookup = query
+        lookup[kSecReturnData as String] = true
+        var value: CFTypeRef?
+        let status = SecItemCopyMatching(lookup as CFDictionary, &value)
+        if status == errSecSuccess, let data = value as? Data { return SymmetricKey(data: data) }
+        guard create, status == errSecItemNotFound else { throw Failure.unavailable }
+        let key = SymmetricKey(size: .bits256)
+        var record = query
+        record[kSecAttrAccessible as String] = kSecAttrAccessibleWhenUnlockedThisDeviceOnly
+        record[kSecValueData as String] = key.withUnsafeBytes { Data($0) }
+        guard SecItemAdd(record as CFDictionary, nil) == errSecSuccess else { throw Failure.unavailable }
+        return key
+    }
+}
+
+private final class NoRedirects: NSObject, URLSessionTaskDelegate {
+    func urlSession(_ session: URLSession, task: URLSessionTask,
+                    willPerformHTTPRedirection response: HTTPURLResponse, newRequest request: URLRequest,
+                    completionHandler: @escaping (URLRequest?) -> Void) {
+        completionHandler(nil)
+    }
+}
+
+@MainActor
+final class AIBridge: NSObject, WKScriptMessageHandlerWithReply {
+    static func attach(to reader: WKWebView) {
+        reader.configuration.userContentController.addScriptMessageHandler(AIBridge(), contentWorld: .page, name: "ai")
+    }
+
+    func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage,
+                               replyHandler: @escaping (Any?, String?) -> Void) {
+        guard message.frameInfo.isMainFrame, message.frameInfo.securityOrigin.protocol == ReaderAssets.home.scheme,
+              message.frameInfo.securityOrigin.host == ReaderAssets.home.host,
+              let data = message.body as? [String: Any], let endpoint = data["endpoint"] as? String,
+              endpoint.count <= 1024, let url = URL(string: endpoint), url.scheme == "https", url.host != nil,
+              url.user == nil, url.password == nil, url.query == nil, url.fragment == nil else {
+            replyHandler(["status": 400], nil)
+            return
+        }
+        Task {
+            do { replyHandler(try await request(data, url, Data(endpoint.utf8)), nil) }
+            catch { replyHandler(["status": 0], nil) }
+        }
+    }
+
+    private func request(_ data: [String: Any], _ url: URL, _ binding: Data) async throws -> [String: Any] {
+        var token = data["key"] as? String ?? ""
+        guard let body = data["body"] as? String else {
+            guard !token.isEmpty, token.count <= 2048 else { return ["status": 400] }
+            let box = try AES.GCM.seal(Data(token.utf8), using: Vault.key(create: true), authenticating: binding)
+            guard let sealed = box.combined else { return ["status": -1] }
+            return ["status": 200, "sealed": sealed.base64EncodedString()]
+        }
+        guard body.utf8.count <= 65536 else { return ["status": 400] }
+        if let sealed = data["sealed"] as? String {
+            guard let bytes = Data(base64Encoded: sealed) else { return ["status": 403] }
+            let key = try AES.GCM.open(AES.GCM.SealedBox(combined: bytes),
+                                       using: Vault.key(create: false), authenticating: binding)
+            token = String(decoding: key, as: UTF8.self)
+        }
+        var req = URLRequest(url: url)
+        req.httpMethod = "POST"
+        req.httpBody = Data(body.utf8)
+        req.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        if data["anthropic"] as? Bool == true {
+            req.setValue(token, forHTTPHeaderField: "x-api-key")
+            req.setValue("2023-06-01", forHTTPHeaderField: "anthropic-version")
+        } else if !token.isEmpty {
+            req.setValue("Bearer " + token, forHTTPHeaderField: "Authorization")
+        }
+        let config = URLSessionConfiguration.ephemeral
+        config.httpCookieStorage = nil
+        config.urlCredentialStorage = nil
+        config.urlCache = nil
+        config.timeoutIntervalForResource = 20
+        let session = URLSession(configuration: config, delegate: NoRedirects(), delegateQueue: nil)
+        defer { session.invalidateAndCancel() }
+        let (bytes, response) = try await session.bytes(for: req)
+        let status = (response as? HTTPURLResponse)?.statusCode ?? 0
+        guard status == 200 else { return ["status": status] }
+        var payload = Data()
+        for try await byte in bytes {
+            guard payload.count < 65536 else { return ["status": 502] }
+            payload.append(byte)
+        }
+        return ["status": status, "text": String(decoding: payload, as: UTF8.self)]
+    }
+}

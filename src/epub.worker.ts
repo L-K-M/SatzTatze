@@ -77,8 +77,9 @@ function parse(bytes: Uint8Array, filename:string, id:string) {
       data[0]===82 && data[8]===87 ? 'webp' : ''
     if (type) return images[path] = new Blob([data.slice()],{type:'image/'+type})
   }
+  const title = text(elements(pkg,'title')[0])
   const entry: Entry = {
-    id, title: text(elements(pkg,'title')[0]) || filename.replace(/\.epub$/i,''),
+    id, filenameTitle: !title, title: title || filename.replace(/\.epub$/i,''),
     author: text(elements(pkg,'creator')[0]), imported:Date.now(),
     cover: cover && image(resolve(opf,cover.href))
   }

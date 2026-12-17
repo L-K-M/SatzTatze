@@ -1,21 +1,22 @@
 import {useState,useEffect,useLayoutEffect,useRef,useMemo} from 'preact/hooks'
-import {List, ChevronDown, Play, Square, ChevronRight, ChevronLeft, Languages, Volume2,
-  Star, Pointer, Minus, Plus, LibraryBig, RefreshCw} from 'lucide-preact'
+import {List, ChevronDown, Play, Square, ChevronRight, ChevronLeft,
+  Pointer, Minus, Plus, LibraryBig} from 'lucide-preact'
 import {paginate, type Book, type Entry, type Sentence, type Saved} from './books'
-import {translate} from './translate'
+import {Answer} from './Answer'
+import type {Config} from './ai'
 import {read,write} from './storage'
 import {say,stop} from './audio'
 import {Dialog,Picture} from './common'
 
 type Props = {
-  entry:Entry; book:Book; requested:number; selected:number; saved:Saved[]
+  entry:Entry; ai:Config|null; book:Book; requested:number; selected:number; saved:Saved[]
   toggle:(value:Saved)=>void; jump:(page:number)=>void; warn:(message:string)=>void
 }
 
 const voiceError='没有可用的德语声音。请在设备的语音设置里下载德语语音。'
 const levels=['小','中','大','特大']
 
-export function Reader({entry,book,requested,selected,saved,toggle,jump,warn}:Props) {
+export function Reader({entry,ai,book,requested,selected,saved,toggle,jump,warn}:Props) {
   const pages=useMemo(()=>paginate(book),[book])
   const number = Math.max(0,Math.min(requested,pages.length-1))
   const page = pages[number]
@@ -26,15 +27,14 @@ export function Reader({entry,book,requested,selected,saved,toggle,jump,warn}:Pr
   const [active,setActive]=useState(selected)
   const [playing,setPlaying]=useState(-1)
   const [reading,setReading]=useState(false)
-  const [failed,setFailed]=useState(false)
-  const [retry,setRetry]=useState(0)
-  const [chinese,setChinese]=useState('')
+  const tapped=useRef(false)
+  const previous=useRef(ai)
+  useLayoutEffect(()=>{
+    if(previous.current!==ai) {previous.current=ai; tapped.current=false; setActive(-1)}
+  },[ai])
   const audioSession=useRef(0)
-  const bubble=useRef<HTMLDivElement>(null)
-  const line=page.lines[active]
   const key=book.id+'/'+number+'/'+active
   const star=saved.find(s=>s.key===key)
-  const translated=line?.zh || star?.zh || chinese
   function silence() {
     ++audioSession.current
     stop()
@@ -49,20 +49,8 @@ export function Reader({entry,book,requested,selected,saved,toggle,jump,warn}:Pr
     document.title = entry.title+' · SatzTatze'
   },[number,book.id])
   useEffect(()=>{
-    let alive=true
-    if(line && !line.zh && !star?.zh) translate(line.de).then(value=>{
-      if(alive) setChinese(value)
-    }).catch(()=>{if(alive) setFailed(true)})
-    return ()=>{ alive=false }
-  },[active,retry])
-  useLayoutEffect(()=>{
-    if(bubble.current && bubble.current.getBoundingClientRect().bottom>innerHeight-(matchMedia('(max-width:720px)').matches?82:12)) {
-      bubble.current.scrollIntoView({block:'nearest'})
-    }
-  },[active,translated,failed])
-  useEffect(()=>{
     function keydown(e:KeyboardEvent) {
-      if(menu || e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey) return
+      if(menu || document.querySelector('dialog[open]') || e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey) return
       if(e.key==='ArrowLeft' && number>0) jump(number-1)
       if(e.key==='ArrowRight' && number<pages.length-1) jump(number+1)
       if(e.key==='Escape') {silence();setActive(-1)}
@@ -87,8 +75,7 @@ export function Reader({entry,book,requested,selected,saved,toggle,jump,warn}:Pr
   }
   function choose(i:number) {
     silence()
-    setChinese('')
-    setFailed(false)
+    tapped.current=true
     setActive(active===i?-1:i)
   }
   function change(delta:number){
@@ -124,23 +111,8 @@ export function Reader({entry,book,requested,selected,saved,toggle,jump,warn}:Pr
             class={'sentence '+(playing===i?'playing':'')} onClick={()=>choose(i)}>
             <span>{item.de}</span>
           </button>
-          {active===i && <div class="answer" ref={bubble}>
-            <Languages size={22} class="translateIcon"/>
-            <div class="meaning" aria-live="polite">
-              {failed?<button class="retry" onClick={()=>{setFailed(false);setRetry(retry+1)}}><RefreshCw size={17}/>翻译失败，点此重试</button>
-                :translated||'正在翻译…'}
-              {!item.zh && translated && <small>机器翻译</small>}
-            </div>
-            <div class="actions">
-              <button class="icon" aria-label="听德语" title="听德语" onClick={()=>listen(i)}>
-                {playing===i&&!reading?<Square size={19}/>:<Volume2 size={22}/>}
-              </button>
-              <button class="icon save" aria-label={star?'取消收藏':'收藏句子'} title={star?'取消收藏':'收藏句子'}
-                disabled={!translated} aria-pressed={!!star} onClick={()=>toggle(star??{key,book:book.id,page:number,index:i,de:item.de,zh:translated,date:Date.now()})}>
-                <Star size={22} fill={star?'currentColor':'none'}/>
-              </button>
-            </div>
-          </div>}
+          {active===i && <Answer key={key} {...{entry,chapter,item,ai}} tapped={tapped.current} saved={star}
+            listen={()=>listen(i)} save={(zh,source)=>toggle(star??{key,book:book.id,page:number,index:i,de:item.de,zh,source,date:Date.now()})}/>}
         </div>)}
       </div>
       <footer>

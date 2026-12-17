@@ -20,6 +20,7 @@ import java.util.Map;
 public final class MainActivity extends ComponentActivity {
     private static final String HOST = "appassets.androidplatform.net";
     private WebView web;
+    private AIBridge ai;
     private ValueCallback<Uri[]> selection;
     private TextToSpeech speech;
     private boolean german;
@@ -108,6 +109,8 @@ public final class MainActivity extends ComponentActivity {
             public void onError(String id) { finished(Integer.parseInt(id),false); }
         });
         web.addJavascriptInterface(new Audio(), "SatzTatzeAudio");
+        ai = new AIBridge(web);
+        web.addJavascriptInterface(ai, "AndroidAI");
         if (state == null || web.restoreState(state) == null)
             web.loadUrl("https://" + HOST + "/index.html");
     }
@@ -152,6 +155,7 @@ public final class MainActivity extends ComponentActivity {
     @Override protected void onDestroy() {
         if (selection!=null) selection.onReceiveValue(null);
         if (speech!=null) { speech.stop(); speech.shutdown(); speech=null; }
+        ai.close();
         web.destroy();
         web=null;
         super.onDestroy();

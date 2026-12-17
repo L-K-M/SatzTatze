@@ -1,11 +1,13 @@
 import {render} from 'preact'
 import {useState,useEffect,useRef} from 'preact/hooks'
-import {BookOpen, LibraryBig, Star, Plus, X, Trash2, Search, Book, ArrowRight} from 'lucide-preact'
+import {BookOpen, LibraryBig, Star, Plus, X, Trash2, Search, Book, ArrowRight, Settings} from 'lucide-preact'
 import {samples,shelf, type Book as Story, type Entry, type Saved} from './books'
 import {library,addBook,read,removeBook,write} from './storage'
 import {importFile} from './import'
 import {Reader} from './Reader'
 import {Dialog,Picture} from './common'
+import {AISettings} from './AISettings'
+import {loadConfig,notesKey,settingsKey,invalidate} from './ai'
 import './style.css'
 
 const errorMessage = '无法保存，请检查设备的存储空间后再试。'
@@ -20,6 +22,8 @@ const nav = [
 ]
 
 function App() {
+  const [ai,setAI]=useState(loadConfig)
+  const [settings,showSettings]=useState(false)
   const [route,setRoute]=useState(location.hash)
   const [view,id,p,i]=route.slice(1).split('/')
   const [entries,setEntries]=useState<Entry[]>(shelf)
@@ -47,18 +51,23 @@ function App() {
     refresh().catch(()=>warn('无法读取书架。请允许使用本地存储。')).finally(()=>setReady(true))
     const onRoute=()=>{
       firstLine.current=false
+      showSettings(false)
       setRoute(location.hash)
       setQuery('')
       setAsk(undefined)
       setErrors([])
       window.scrollTo(0,0)
     }
+    const storage=(e:StorageEvent)=>{
+      if(!e.key || e.key===settingsKey){invalidate();setAI(loadConfig());showSettings(false)}
+    }
+    window.addEventListener('storage',storage)
     window.addEventListener('hashchange',onRoute)
     const importShortcut=(e:KeyboardEvent)=>{
       if((e.ctrlKey||e.metaKey)&&e.key==='o'){e.preventDefault();input.current?.click()}
     }
     window.addEventListener('keydown',importShortcut)
-    return ()=>{window.removeEventListener('hashchange',onRoute);window.removeEventListener('keydown',importShortcut)}
+    return ()=>{window.removeEventListener('storage',storage);window.removeEventListener('hashchange',onRoute);window.removeEventListener('keydown',importShortcut)}
   },[])
   useEffect(()=>{
     if(!message)return
@@ -113,7 +122,9 @@ function App() {
   }
   async function remove(item:Entry) {
     try {
+      invalidate()
       await removeBook(item.id)
+      write(notesKey(item.id),'')
       write('page-'+item.id,'0')
       if(read('last')===item.id)write('last','fox')
       if(book?.id===item.id)setBook(undefined)
@@ -137,14 +148,17 @@ function App() {
       <a class="brand" href="#shelf"><img alt="" src="./fox.svg"/>SatzTatze</a>
       <nav>{nav.map(({name,Icon,id:tab})=><a key={tab} aria-current={view===tab?'page':undefined}
         href={tab==='read'?(view==='read'?route:resume()):'#'+tab}><Icon size={21}/>{name}</a>)}</nav>
+      <div class="mast-actions">
+      <button class="icon ai-settings" aria-label="翻译设置" title="翻译设置" aria-haspopup="dialog" onClick={()=>showSettings(true)}><Settings size={22}/></button>
       <button class="primary import" onClick={()=>input.current?.click()} disabled={!!busy}>
         <Plus size={20} strokeWidth={2.5}/>{busy||'导入 EPUB'}
       </button>
+      </div>
       <input ref={input} type="file" hidden multiple accept=".epub,application/epub+zip" aria-label="选择 EPUB 文件"
         onChange={e=>{void add(Array.from(e.currentTarget.files||[]));e.currentTarget.value=''}}/>
     </div></header>
     {!ready?<div role="status" class="loading">正在打开书架…</div>:view==='read'?
-      book?.id===id && entry ? <Reader key={route} {...{book,entry,saved,toggle,warn,selected}} requested={page}
+      book?.id===id && entry ? <Reader key={route} {...{book,entry,saved,toggle,warn,selected,ai}} requested={page}
         jump={value=>{history.replaceState(null,'','#read/'+id+'/'+value);firstLine.current=false;setRoute(location.hash);window.scrollTo(0,0)}}/>
       :<div class="loading" role="status">正在打开书本…</div>:
       view==='shelf'?<main class="library">
@@ -184,6 +198,8 @@ function App() {
           <a class="primary" href={resume()}>去阅读 <ArrowRight size={18}/></a>
         </div>}
       </main>}
+    {settings && <AISettings config={ai} entry={entry} close={()=>showSettings(false)}
+      apply={value=>{setAI(value);showSettings(false);warn(value?'已开启智能翻译与讲解':'已使用离线翻译')}}/>}
     {ask && <Dialog title="从书架移除？" close={()=>setAsk(undefined)}>
       <p>《{ask.title}》的阅读进度和收藏的句子也会被删除。原来的 EPUB 文件会保留。</p>
       <div class="confirm"><button onClick={()=>setAsk(undefined)}>取消</button>

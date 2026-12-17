@@ -8,3 +8,4 @@ ipcRenderer.on('readerCommand',(_,action)=>{
   if(action==='open')document.querySelector('.import')?.click()
   else document.querySelectorAll('nav a')[['shelf','read','saved'].indexOf(action)]?.click()
 })
+contextBridge.exposeInMainWorld('SatzTatzeAI',{call:message=>ipcRenderer.invoke('lesson',message)})

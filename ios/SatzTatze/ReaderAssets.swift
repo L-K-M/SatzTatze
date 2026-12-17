@@ -1,7 +1,7 @@
 import WebKit
 
 /// A stable origin for IndexedDB and the translation workers, backed only by
-/// the files shipped with the app. No HTTP server or external requests.
+/// the files shipped with the app. External AI calls use a separate native bridge.
 final class ReaderAssets: NSObject, WKURLSchemeHandler {
     static let home = URL(string: "satztatze://reader/index.html")!
     private let root: URL

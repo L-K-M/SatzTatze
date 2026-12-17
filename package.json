@@ -1,9 +1,9 @@
 {
   "name": "satztatze",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "A local German EPUB reader with tap-to-reveal Simplified Chinese translations",
   "scripts": {
-    "test": "node tests/reader.mjs && node tests/narrow.mjs",
+    "test": "node tests/reader.mjs && node tests/narrow.mjs && node tests/providers.mjs && node tests/lessons.mjs",
     "dev": "vite --host 127.0.0.1",
     "build": "node scripts/models.mjs && tsc --noEmit && vite build && node scripts/offline.mjs",
     "preview": "vite preview --host 127.0.0.1",
