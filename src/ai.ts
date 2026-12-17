@@ -1,6 +1,6 @@
 import type {Chapter, Entry, Sentence} from './books'
 import {library, read, write} from './storage'
-import {packaged, post, RequestError, seal} from './transport'
+import {allowLoopback, packaged, post, RequestError, seal} from './transport'
 
 export const providers = {
   openai: {name:'OpenAI', url:'https://api.openai.com/v1/chat/completions', model:'gpt-4.1-mini'},
@@ -24,7 +24,8 @@ export function destination(provider:Provider, raw:string) {
   if(!raw.trim() || raw.length>512 || /[?#\\]/.test(raw)) return ''
   try {
     const url=new URL(raw.trim())
-    if(url.username || url.password || url.protocol!=='https:') return ''
+    const local=allowLoopback && url.protocol==='http:' && ['127.0.0.1','localhost'].includes(url.hostname)
+    if(url.username || url.password || (!local && url.protocol!=='https:')) return ''
     const path=url.pathname.replace(/\/+$/,'')
     url.pathname=!path ? '/v1/chat/completions' : /\/v\d+$/.test(path) ? path+'/chat/completions' : path
     return url.href
@@ -123,7 +124,8 @@ export async function lesson(config:Config,book:string,task:Task,context:Context
   const db=await library
   const cached=await db.get('lessons',[book,id])
   if(cached) return cached
-  if(epoch!==generation || !readyForAI(config) || (!packaged && !navigator.onLine)) throw new RequestError(0)
+  const local=config.endpoint.startsWith('http:')
+  if(epoch!==generation || !readyForAI(config) || (!local && !packaged && !navigator.onLine)) throw new RequestError(0)
   const existing=inflight.get(id)
   if(existing) return existing
   const request=ask(config,task,context).then(async value=>{

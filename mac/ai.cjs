@@ -4,7 +4,8 @@ const {safeStorage} = require('electron')
 module.exports=async function call({endpoint,key,sealed,body,anthropic}) {
   try {
     const url=new URL(endpoint)
-    if(url.protocol!=='https:' || url.username || url.password || url.search || url.hash ||
+    const local=url.protocol==='http:' && ['127.0.0.1','localhost'].includes(url.hostname)
+    if((url.protocol!=='https:' && !local) || url.username || url.password || url.search || url.hash ||
         url.href!==endpoint || endpoint.length>1024) return {status:400}
     if(body===undefined) {
       if(!key || key.length>2048 || !safeStorage.isEncryptionAvailable())return {status:-1}

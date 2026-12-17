@@ -17,6 +17,7 @@ struct Smoke {
             addEventListener('unhandledrejection',e=>testErrors.push(String(e.reason)));
             """, injectionTime: .atDocumentStart, forMainFrameOnly: true))
         view = WKWebView(frame: CGRect(x: 0, y: 0, width: 393, height: 770), configuration: config)
+        AIBridge.attach(to: view)
         view.load(URLRequest(url: ReaderAssets.home))
     }
 
@@ -47,6 +48,8 @@ struct Smoke {
                       }
                       throw new Error([sel, document.body.innerText, testErrors].join(" | "))
                     }
+                    const invalid=await window.webkit.messageHandlers.ai.postMessage({endpoint:'http://example.invalid/',body:'{}'})
+                    if(invalid.status!==400)throw Error('Invalid endpoint accepted')
                     await wait('.answer','蝴蝶')
                     if(document.documentElement.scrollWidth > innerWidth) throw Error('Overflow')
                     one('#line-0').click()

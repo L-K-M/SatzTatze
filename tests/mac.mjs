@@ -5,7 +5,19 @@ import {tmpdir} from 'node:os'
 import {zipSync,strToU8} from 'fflate'
 import assert from 'node:assert/strict'
 const profile=mkdtempSync(join(process.env.BUILD_TMP||tmpdir(),'satztatze-test-'))
+import {createServer} from 'node:http'
 let app
+let requests=0
+const local=createServer(async(req,res)=>{
+  let data=''
+  for await(const chunk of req)data+=chunk
+  if(req.url!=='/v1/chat/completions' || req.headers.authorization!=='Bearer mock-satz-key' ||
+    !JSON.parse(data).messages[1].content.includes('Maus'))return res.writeHead(400).end()
+  requests++
+  res.setHeader('Content-Type','application/json')
+  res.end(JSON.stringify({choices:[{message:{content:'小老鼠坐在树下。'},finish_reason:'stop'}]}))
+})
+await new Promise(resolve=>local.listen(0,'127.0.0.1',resolve))
 try{
   app=await electron.launch({
     executablePath:'/Applications/SatzTatze.app/Contents/MacOS/SatzTatze',
@@ -38,7 +50,26 @@ try{
   await p.locator('.playing').waitFor({state:'detached'})
   assert.doesNotMatch(await p.locator('body').innerText(),/没有可用/)
   console.log('Read-aloud completed')
+  const endpoint='http://127.0.0.1:'+local.address().port+'/v1'
+  await p.locator('.ai-settings').click()
+  await p.locator('#ai-enabled').check()
+  await p.locator('#ai-provider').selectOption('custom')
+  await p.locator('#ai-endpoint').fill(endpoint)
+  await p.locator('#ai-model').fill('test')
+  await p.locator('#ai-key').fill('mock-satz-key')
+  await p.locator('.ai-save').click()
+  await p.locator('dialog').waitFor({state:'detached'})
+  const settings=await p.evaluate(()=>JSON.parse(localStorage.getItem('ai-settings')))
+  assert.ok(settings.sealed && !JSON.stringify(settings).includes('mock-satz-key'))
+  const blocked=await p.evaluate(config=>window.SatzTatzeAI.call({sealed:config.sealed,endpoint:config.endpoint+'/other',body:'{}'}),settings)
+  assert.equal(blocked.status,403)
+  await p.reload()
+  await p.locator('#line-0').click()
+  await p.locator('.meaning small').filter({hasText:'智能翻译'}).waitFor()
+  assert.equal(requests,1)
+  console.log('Device-encrypted key, destination binding and local API after reload passed')
 }finally {
+  local.close()
   await app?.close()
   rmSync(profile,{recursive:true,force:true})
 }

@@ -17,7 +17,7 @@ const pending = new Map<number,(reply:Reply)=>void>()
 const android = window.AndroidAI
 if (android) window.aiReply=(id,reply)=>pending.get(id)?.(reply)
 const ios = window.webkit?.messageHandlers?.ai
-const native = window.SatzTatzeAI ?? (ios ? {call:(m:Message)=>ios.postMessage(m)} : android ? {
+const native = window.SatzTatzeAI ?? (ios ? {call:(m:Message)=>ios.postMessage(JSON.parse(JSON.stringify(m)))} : android ? {
   async call(m:Message) {
     const id=++serial
     let timer:number|undefined
@@ -32,6 +32,7 @@ const native = window.SatzTatzeAI ?? (ios ? {call:(m:Message)=>ios.postMessage(m
 } : undefined)
 
 export const packaged = !!native
+export const allowLoopback = !packaged || !!window.SatzTatzeAI
 export class RequestError extends Error {
   constructor(public status:number) { super('Translation unavailable') }
 }

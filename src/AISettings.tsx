@@ -2,7 +2,7 @@ import './ai.css'
 import {useState} from 'preact/hooks'
 import {Dialog} from './common'
 import {type Config,type Provider,providers,destination,testConnection,saveConfig,notesKey,readyForAI,clearCache} from './ai'
-import {packaged,RequestError} from './transport'
+import {packaged,allowLoopback,RequestError} from './transport'
 import {read,write} from './storage'
 import type {Entry} from './books'
 
@@ -81,7 +81,7 @@ export function AISettings({config,entry,close,apply}:Props) {
             <input id="ai-endpoint" inputMode="url" spellcheck={false} autoCapitalize="off" maxLength={512}
               value={url} placeholder="https://example.com/v1/chat/completions"
               onInput={e=>{setUrl(e.currentTarget.value);resetKey()}}/>
-            <small>支持 HTTPS 的 Chat Completions 完整地址或以 /v1 结尾的地址。</small>
+            <small>支持 HTTPS 的 Chat Completions 完整地址或以 /v1 结尾的地址。{allowLoopback?'本机服务也可用 http://localhost。':''}</small>
           </label>}
           <label>模型
             <input id="ai-model" maxLength={160} autoCapitalize="off" spellcheck={false}
@@ -105,10 +105,12 @@ export function AISettings({config,entry,close,apply}:Props) {
         <p>测试只发送一句示例德语。服务超时会自动使用离线翻译。</p>
       </> : <p>目前只用本机翻译，书中内容不会发送到网上。{config?'保存后会移除 API 密钥。':'开启后，可以结合故事情节翻译，还能点“讲解”学词语和语法。'}</p>}
       {config && !readyForAI(config) && on && !key && <p>重新输入密钥后即可继续联网翻译。已缓存的内容仍可使用。</p>}
+      <div class="ai-footer">
       {status && <div class="ai-status" role="status">{status}</div>}
       <div class="confirm">
         {on && <button class="ai-test" disabled={!!busy} onClick={()=>submit(true)}>{busy==='test'?'正在测试…':'测试连接'}</button>}
         <button class="primary ai-save" disabled={!!busy} onClick={()=>submit(false)}>{busy==='save'?'正在保存…':'保存'}</button>
+      </div>
       </div>
       <details class="cache-options" onToggle={()=>setConfirm(false)}>
         <summary>管理本机缓存</summary>

@@ -48,7 +48,31 @@ try {
     await page.locator('h1').waitFor()
     await page.evaluate(()=>navigator.serviceWorker.ready.then(()=>true))
   }
+  // Create a library in the previous release's schema before loading the new app.
+  await page.goto(url+'fox.svg')
+  await page.evaluate(()=>new Promise((resolve,reject)=>{
+    const r=indexedDB.open('satztatze',1)
+    r.onupgradeneeded=()=>{
+      const db=r.result
+      db.createObjectStore('shelf',{keyPath:'id'}).put({id:'old',title:'Existing',author:'Test',imported:1})
+      db.createObjectStore('books',{keyPath:'id'}).put({id:'old',images:{},chapters:[
+        {title:'Old chapter',lines:[{de:'Ein altes Buch.'}]}
+      ]})
+      const saved=db.createObjectStore('saved',{keyPath:'key'})
+      saved.createIndex('byBook','book')
+      saved.put({key:'old/0/0',book:'old',page:0,index:0,de:'Ein altes Buch.',zh:'一本旧书。',date:1})
+    }
+    r.onerror=()=>reject(r.error)
+    r.onsuccess=()=>{r.result.close();resolve(true)}
+  }))
   await launch()
+  await click('nav a[href="#saved"]')
+  await check('.saved','一本旧书')
+  await click('.saved a')
+  await check('.answer','一本旧书')
+  await page.goto(url+'#read/fox/0')
+  await check('h1','Ein neuer Freund')
+  console.log('Existing library and saved sentence survived schema upgrade')
   await settings()
   assert.equal(await page.locator('#ai-enabled').isChecked(),false)
   await click('#ai-enabled')
@@ -88,10 +112,13 @@ try {
   await check('.explanation','长椅')
   assert.equal(calls.length,4)
   if(process.env.SNAPSHOTS) {
+    if(await page.locator('.toast button').isVisible())await click('.toast button')
     for(const width of [320,390,1200]){
       await page.setViewportSize({width,height:844})
       await page.evaluate(()=>scrollTo(0,0))
+      await page.mouse.move(0,0)
       assert.equal(await page.evaluate(()=>document.body.scrollWidth),width)
+      if(width===320)assert.ok(await page.locator('.meaning').evaluate(el=>el.offsetWidth>220))
       assert.ok(await page.locator('.explanation [role=status]').evaluate(el=>el.offsetWidth>220 && el.scrollWidth<=el.clientWidth))
       await page.screenshot({path:'artifacts/lesson-'+width+'.png'})
       await settings()
@@ -146,9 +173,9 @@ try {
   await check('.meaning','离线翻译')
   assert.equal(calls.length,7)
   await click('nav a[href="#shelf"]')
-  await click('.remove')
+  await click('[aria-label="移除 Im Park"]')
   await click('.danger')
-  await page.locator('.remove').waitFor({state:'detached'})
+  await page.locator('[aria-label="移除 Im Park"]').waitFor({state:'detached'})
   assert.equal(await cacheSize(),1)
   await settings()
   await click('.cache-options summary')
