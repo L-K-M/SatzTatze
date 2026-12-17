@@ -92,7 +92,7 @@ export function Dialog({title,close,variant='sheet',actions,locked,children}:Dia
   return <dialog ref={ref} aria-labelledby="dialogTitle" aria-busy={locked||undefined} class={variant+(closing?' closing '+closing:'')}
     onCancel={e=>{e.preventDefault();dismiss()}} onClose={finish}
     onClick={e=>{if(e.target===e.currentTarget) dismiss()}}>
-    <div class="panel">
+    <div class="panel wh-controls">
       <header class="panel-head" {...grab}>
         {variant==='sheet' && <span class="handle" aria-hidden="true"/>}
         <h2 id="dialogTitle">{title}</h2>
