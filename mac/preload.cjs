@@ -5,7 +5,7 @@ contextBridge.exposeInMainWorld('SatzTatzeAudio',{
 })
 ipcRenderer.on('finished',(_,id,ok)=>window.dispatchEvent(new CustomEvent('speechDone',{detail:{id,ok}})))
 ipcRenderer.on('readerCommand',(_,action)=>{
-  if(action==='open')document.querySelector('.import')?.click()
+  if(action==='open')document.querySelector('input[type=file]')?.click()
   else document.querySelectorAll('nav a')[['shelf','read','saved'].indexOf(action)]?.click()
 })
 contextBridge.exposeInMainWorld('SatzTatzeAI',{call:message=>ipcRenderer.invoke('lesson',message)})

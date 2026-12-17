@@ -1,4 +1,4 @@
-const {app, BrowserWindow, protocol, ipcMain, Menu, session} = require('electron')
+const {app, BrowserWindow, protocol, ipcMain, Menu, session, nativeTheme} = require('electron')
 const {join,extname} = require('node:path')
 const {readFile} = require('node:fs/promises')
 const {spawn} = require('node:child_process')
@@ -14,7 +14,7 @@ function stopSpeech() {
   if (utterance) {utterance.kill();utterance=undefined}
 }
 function createWindow(){
-  win=new BrowserWindow({width:1160,height:960,minWidth:380,minHeight:550,backgroundColor:'#eff6f4',
+  win=new BrowserWindow({width:1160,height:960,minWidth:380,minHeight:550,backgroundColor:nativeTheme.shouldUseDarkColors?'#0e1513':'#f4f8f6',
     webPreferences:{nodeIntegration:false,contextIsolation:true,sandbox:true,preload:join(__dirname,'preload.cjs')}})
   win.webContents.on('will-navigate',(e,url)=>{if(!url.startsWith(base))e.preventDefault()})
   win.webContents.setWindowOpenHandler(()=>({action:'deny'}))

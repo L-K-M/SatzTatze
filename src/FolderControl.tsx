@@ -168,30 +168,29 @@ export function useFolders(ready:boolean,refresh:()=>Promise<void>,warn:(s:strin
 
   if(!folderAvailable)return null
   return <>
-    <button class="folder-link" aria-haspopup="dialog" onClick={()=>show(true)}>
-      <FolderSync size={20}/>{error?'检查同步文件夹':name?'同步文件夹 · '+name:'连接图书文件夹'}
+    <button class={'chip folder-link'+(error?' error':'')} aria-haspopup="dialog" onClick={()=>show(true)}>
+      <FolderSync size={18}/><span>{error?'检查同步文件夹':name?'同步文件夹 · '+name:'连接图书文件夹'}</span>
     </button>
-    {open && <Dialog title="图书文件夹" close={()=>show(false)}>
+    {open && <Dialog title="图书文件夹" close={()=>show(false)} actions={<>
+      {name && <button disabled={busy} class="btn text unlink" onClick={()=>check('unlink')}>断开连接</button>}
+      {!name||error ? <button class="btn filled choose-folder" disabled={busy} onClick={()=>check('choose')}>
+        <FolderOpen size={20}/>{name?'重新选择':'选择文件夹'}
+      </button> : <button class="btn filled check-folder" disabled={busy} onClick={()=>check('now')}>
+        <RefreshCw size={18}/>立即检查
+      </button>}
+    </>}>
       <div class="folder-options">
         <p>{inboxAvailable?'从 iCloud 云盘选择一个文件夹。':'选择一个文件夹。'}打开应用或回到应用时，会自动导入其中的新 EPUB。移除书架上的书会保留原文件。</p>
         {inboxAvailable && !name && <p>只想导入一本书？也可以在“文件”中分享 EPUB，选择 SatzTatze。</p>}
         {name && <>
-          <strong><FolderOpen size={20}/>{name}</strong>
+          <div class="folder-name"><FolderOpen size={22}/><strong>{name}</strong></div>
           <label class="ai-switch">同步阅读数据
-            <input type="checkbox" checked={share} disabled={busy} onChange={()=>check('toggle')}/>
+            <input type="checkbox" role="switch" checked={share} disabled={busy} onChange={()=>check('toggle')}/>
           </label>
           <p>在各台设备上选择同一个云端文件夹并开启同步。文件夹中的书和内置故事会同步进度、书签、收藏和缓存的译文与讲解。</p>
           <p>能打开文件夹的人也能读取这些数据。密钥和人物备注只留在本机。断开连接会保留原有文件。</p>
         </>}
-        <div role="status">{busy?'正在检查…':error||status}</div>
-        <div class="folder-buttons">
-          {!name||error?<button class="primary choose-folder" disabled={busy} onClick={()=>check('choose')}>
-            <FolderOpen size={19}/>{name?'重新选择':'选择文件夹'}
-          </button>:<button class="primary check-folder" disabled={busy} onClick={()=>check('now')}>
-            <RefreshCw size={18}/>立即检查
-          </button>}
-          {name&&<button disabled={busy} class="link unlink" onClick={()=>check('unlink')}>断开连接</button>}
-        </div>
+        <div class={'folder-status'+(error&&!busy?' error':'')} role="status">{busy?'正在检查…':error||status}</div>
       </div>
     </Dialog>}
   </>

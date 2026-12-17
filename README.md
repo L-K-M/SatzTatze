@@ -6,8 +6,8 @@
 - 在 **书架** 上按书名或作者查找。第一次来，可以先读《小狐狸》。
 - 在 iPhone 或 iPad 上，也可以在“文件”或“邮件”中分享 EPUB，选择 **SatzTatze**，点 **完成**，再打开应用。
 - 要自动导入新书，点 **书架 → 连接图书文件夹 → 选择文件夹**，选一个 iCloud 云盘文件夹。把 EPUB 直接放在这个文件夹里。打开应用或回到应用时，书架会自动更新。
-- 点译文旁的喇叭听德语。点星星收藏句子，点 **朗读** 旁的书签记下这一页。两者都可以在 **收藏** 里找到。
-- 点书名选章节或跳到某一页。点 **Aa** 改字号或字体。点 **朗读** 听这一页。
+- 点译文旁的喇叭听德语。点星星收藏句子，点页面顶部的书签记下这一页。两者都可以在 **收藏** 里找到。
+- 左右滑动或点底部的箭头翻页。点书名或页码选章节，或跳到某一页。点 **Aa** 改字号或字体。点 **朗读** 听这一页。
 - 默认只在本机保存阅读数据。在多台设备上选择同一个文件夹，开启 **同步阅读数据**，即可同步进度、书签、收藏和缓存的译文与讲解。能打开文件夹的人也能看到这些内容。
 - 默认使用离线翻译。家长可点右上角的齿轮打开 **翻译设置**，开启 **智能翻译与讲解**，选择服务商并填写 API 密钥。点 **加载模型**，从列表中选择模型，也可以手动输入模型名称。点 **测试连接** 后再 **保存**。
 - 开启后，点句子看译文，点 **讲解** 学词语和语法。打开一本书后，可以在翻译设置里填写这本书的人物译名和故事备注。请勿填写个人信息。
@@ -17,7 +17,7 @@
 
 ## Reading and privacy
 
-Select one or more DRM-free, text-based EPUB files with **导入 EPUB**. The Mac app also supports drag and drop and Command-O. Use the left and right arrow keys to turn pages. Tap a sentence for its Simplified Chinese translation. Four original illustrated stories include sentence-aligned translations so a child can try the reader before importing a book.
+Select one or more DRM-free, text-based EPUB files with **导入 EPUB**. The Mac app also supports drag and drop and Command-O. Swipe left or right, tap the arrows at the bottom of the page, or use the left and right arrow keys to turn pages. On Android, the back gesture closes an open sheet before it leaves the reader. Tap a sentence for its Simplified Chinese translation. Four original illustrated stories include sentence-aligned translations so a child can try the reader before importing a book.
 
 By default, translation runs locally with [Bergamot](https://github.com/browsermt/bergamot-translator) and [Mozilla translation models](https://github.com/mozilla/translations), first from German to English, then from English to Simplified Chinese. Names, idioms and pronouns can change in either step. A machine translation is marked 机器翻译. The voice controls use a local German voice if installed. Audio is independent of translation.
 
@@ -33,7 +33,7 @@ The app stores a reading copy in IndexedDB. It saves the current page per book, 
 
 SatzTatze checks for new books when you open or return to the app and about every 45 seconds while it's active. Use **同步文件夹 → 立即检查** for a manual scan. Cloud files may take time to arrive. Subfolders are skipped. The app never moves, deletes or uploads EPUBs. If you remove a reading copy, use **导入 EPUB** to restore it. To make a manually imported book available everywhere, put the original in the linked folder.
 
-**Reading sync is optional.** Turn on **同步阅读数据** on each device to share progress, page bookmarks, starred sentences and cached translations and explanations for the folder's books and the built-in stories. The bookmark beside **朗读** saves a page. The star beside a translation saves a sentence. Both appear under **收藏**. If another device has a newer position while you're reading, tap the prompt to continue there.
+**Reading sync is optional.** Turn on **同步阅读数据** on each device to share progress, page bookmarks, starred sentences and cached translations and explanations for the folder's books and the built-in stories. The bookmark at the top of the page saves it. The star beside a translation saves a sentence. Both appear under **收藏**. If another device has a newer position while you're reading, tap the prompt to continue there.
 
 Choose a trusted folder. Each device writes a readable `satztatze-<device-id>.json` file. Anyone with folder access can read saved text and answers. API keys, provider settings and the notes field stay out of these files. Progress and bookmarks take priority over older cached answers within the 8 MiB limit per file. A paired device can reuse new answers without a key. **断开连接** stops folder access and keeps imported copies and existing files.
 
@@ -43,7 +43,7 @@ Choose a trusted folder. Each device writes a readable `satztatze-<device-id>.js
 
 [See a sample translation and explanation on a phone](docs/explanation.png). The example uses a simulated response to show how the surrounding sentences clarify the meaning of *Bank*.
 
-Open the gear button **翻译设置** and enable **智能翻译与讲解**. Select a provider and enter its API key, or leave a saved key in place. Tap **加载模型** to fetch the provider’s list. Search longer lists by model ID, tap a model, then choose **测试连接** and **保存**. The refresh button reloads the list. You can always type the model ID yourself.
+Open **翻译设置** with the 文A button at the top of the shelf or reader, and enable **智能翻译与讲解**. Select a provider and enter its API key, or leave a saved key in place. Tap **加载模型** to fetch the provider’s list. Search longer lists by model ID, tap a model, then choose **测试连接** and **保存**. The refresh button reloads the list. You can always type the model ID yourself.
 
 [See the model picker](docs/models.png). Loading the list sends a GET request to the provider with no book text, notes or translation prompt. Changing the provider, address or key clears the list. The app filters out models it can identify as unavailable or unsuited to chat. A listed model may still be incompatible with the translation request or require additional permissions. The connection test sends a sample about a sleeping dog and may incur a charge. Set spending limits with the provider.
 

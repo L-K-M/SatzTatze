@@ -1,0 +1,15 @@
+<resources>
+    <!-- The web reader draws behind transparent system bars (edge to edge). The window
+         colour matches the reader so launching and rotating never flash white. -->
+    <style name="Base.SatzTatze" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/surface</item>
+        <item name="android:colorBackground">@color/surface</item>
+        <item name="android:colorPrimary">@color/primary</item>
+        <item name="android:colorAccent">@color/primary</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowLightNavigationBar">true</item>
+    </style>
+    <style name="Theme.SatzTatze" parent="Base.SatzTatze"/>
+</resources>

@@ -1,4 +1,3 @@
-import './ai.css'
 import {useState} from 'preact/hooks'
 import {ModelPicker} from './ModelPicker'
 import {Dialog} from './common'
@@ -63,10 +62,14 @@ export function AISettings({config,entry,close,apply}:Props) {
       report(test?failure(error):'无法保存设置，请检查设备存储空间和密钥权限。')
     } finally {setBusy('')}
   }
-  return <Dialog title="翻译设置" close={()=>{if(busy!=='save')close()}}>
+  return <Dialog title="翻译设置" locked={busy==='save'} close={()=>{if(busy!=='save')close()}} actions={<>
+    <div class="ai-status" role="status">{status}</div>
+    {on && <button class="btn tonal ai-test" disabled={!!busy} onClick={()=>submit(true)}>{busy==='test'?'正在测试…':'测试连接'}</button>}
+    <button class="btn filled ai-save" disabled={!!busy} onClick={()=>submit(false)}>{busy==='save'?'正在保存…':'保存'}</button>
+  </>}>
     <div class="ai-form">
       <label class="ai-switch">智能翻译与讲解
-        <input type="checkbox" id="ai-enabled" disabled={!!busy} checked={on}
+        <input type="checkbox" role="switch" id="ai-enabled" disabled={!!busy} checked={on}
           onChange={e=>{enable(e.currentTarget.checked);report('')}}/>
       </label>
       {on ? <>
@@ -92,7 +95,7 @@ export function AISettings({config,entry,close,apply}:Props) {
               onInput={e=>setKey(e.currentTarget.value)}/>
             <small>{packaged?'密钥在本机加密保存。关闭并保存会删除密钥。':'网页版仅在当前页面保留密钥，刷新后需要重新输入。'}</small>
           </label>
-          {custom && reuse && <button class="link" onClick={resetKey}>移除已保存的密钥</button>}
+          {custom && reuse && <button class="btn text link" onClick={resetKey}>移除已保存的密钥</button>}
           <ModelPicker draft={draft} model={model} choose={id=>{setModel(id);report('')}}
             invalid={invalid || (missingKey && provider!=='venice'?'请先填写 API 密钥，再加载模型。':'')}/>
           {entry && <details>
@@ -104,19 +107,12 @@ export function AISettings({config,entry,close,apply}:Props) {
           </details>}
         </fieldset>
         <p>测试只发送一句示例德语。服务超时会自动使用离线翻译。</p>
-      </> : <p>目前只用本机翻译，书中内容不会发送到网上。{config?'保存后会移除 API 密钥。':'开启后，可以结合故事情节翻译，还能点“讲解”学词语和语法。'}</p>}
+      </> : <p>目前只用离线翻译，书中内容不会发送到网上。{config?'保存后会移除 API 密钥。':'开启后，可以结合故事情节翻译，还能点“讲解”学词语和语法。'}</p>}
       {config && !readyForAI(config) && on && !key && <p>重新输入密钥后即可继续联网翻译。已缓存的内容仍可使用。</p>}
-      <div class="ai-footer">
-      {status && <div class="ai-status" role="status">{status}</div>}
-      <div class="confirm">
-        {on && <button class="ai-test" disabled={!!busy} onClick={()=>submit(true)}>{busy==='test'?'正在测试…':'测试连接'}</button>}
-        <button class="primary ai-save" disabled={!!busy} onClick={()=>submit(false)}>{busy==='save'?'正在保存…':'保存'}</button>
-      </div>
-      </div>
       <details class="cache-options" onToggle={()=>setConfirm(false)}>
         <summary>管理本机缓存</summary>
         <p>清除所有书的智能译文和讲解。收藏的句子会保留。</p>
-        <button class="link" disabled={!!busy} onClick={async()=>{
+        <button class={'btn text link'+(confirm?' danger-text':'')} disabled={!!busy} onClick={async()=>{
           if(!confirm) return setConfirm(true)
           try {await clearCache();report('已清除缓存。')} catch {report('无法清除缓存。')}
           setConfirm(false)

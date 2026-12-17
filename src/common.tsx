@@ -1,6 +1,7 @@
 import {useEffect,useRef,useState} from 'preact/hooks'
 import type {ComponentChildren} from 'preact'
 import {X} from 'lucide-preact'
+import {trackModal} from './shell'
 
 export function Picture({blob,alt=''}:{blob?:Blob;alt?:string}) {
   const [url,setUrl] = useState('')
@@ -13,19 +14,130 @@ export function Picture({blob,alt=''}:{blob?:Blob;alt?:string}) {
   return url ? <img src={url} alt={alt} /> : null
 }
 
-export function Dialog({title,close,children}:{title:string;close:()=>void;children:ComponentChildren}) {
-  const ref=useRef<HTMLDialogElement>(null)
+const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches
+// Sheets dock to the bottom edge below this width and can be dragged down to close.
+const docked = () => matchMedia('(max-width: 839px)').matches
+
+type DialogProps = {
+  title: string
+  close: () => void
+  // A sheet holds tools (contents, settings). An alert asks or tells one thing.
+  variant?: 'sheet' | 'alert'
+  actions?: ComponentChildren
+  // While locked (for example during a save) the dialog stays open.
+  locked?: boolean
+  children: ComponentChildren
+}
+
+export function Dialog({title,close,variant='sheet',actions,locked,children}:DialogProps) {
+  const ref = useRef<HTMLDialogElement>(null)
+  const [closing,setClosing] = useState<''|'animated'|'dragged'>('')
+  const closeRef = useRef(close)
+  closeRef.current = close
+  const finished = useRef(false)
+  const drag = useRef<{y:number;t:number;id:number}|null>(null)
+
+  function finish() {
+    if (finished.current) return
+    finished.current = true
+    closeRef.current()
+  }
+  function dismiss(how:'animated'|'dragged'='animated') {
+    if (closing || finished.current || locked) return
+    if (reduced()) return finish()
+    setClosing(how)
+    setTimeout(finish, 190)
+  }
+
   useEffect(()=>{
-    const el=ref.current!
+    const el = ref.current!
     const last = document.activeElement
     el.showModal()
-    return ()=>{el.close(); if(last instanceof HTMLElement) last.focus({preventScroll:true})}
+    trackModal(true)
+    return ()=>{
+      trackModal(false)
+      if (el.open) el.close()
+      // Return focus to the control that opened the dialog, or to the screen heading if that control is gone.
+      const target = last instanceof HTMLElement && last.isConnected ? last : document.querySelector<HTMLElement>('main h1')
+      target?.focus({preventScroll:true})
+    }
   },[])
-  return <dialog aria-labelledby="dialogTitle" ref={ref} onCancel={close}
-    onClick={e=>{if(e.target===e.currentTarget) close()}}>
+
+  function down(e:PointerEvent) {
+    if (variant!=='sheet' || locked || e.button>0 || !docked() || (e.target as Element).closest('button')) return
+    drag.current = {y:e.clientY,t:e.timeStamp,id:e.pointerId}
+    ;(e.currentTarget as Element).setPointerCapture(e.pointerId)
+    ref.current!.classList.add('dragging')
+  }
+  function move(e:PointerEvent) {
+    const d = drag.current
+    if (!d || d.id!==e.pointerId) return
+    ref.current!.style.transform = `translateY(${Math.max(0,e.clientY-d.y)}px)`
+  }
+  function up(e:PointerEvent) {
+    const d = drag.current
+    drag.current = null
+    if (!d) return
+    const el = ref.current!
+    el.classList.remove('dragging')
+    const dy = Math.max(0,e.clientY-d.y)
+    const speed = dy/Math.max(1,e.timeStamp-d.t)
+    if (e.type==='pointerup' && (dy>110 || (dy>32 && speed>.6))) {
+      el.style.transform = 'translateY(105%)'
+      dismiss('dragged')
+    } else el.style.transform = ''
+  }
+
+  const grab = variant==='sheet' ? {onPointerDown:down,onPointerMove:move,onPointerUp:up,onPointerCancel:up} : {}
+  return <dialog ref={ref} aria-labelledby="dialogTitle" aria-busy={locked||undefined} class={variant+(closing?' closing '+closing:'')}
+    onCancel={e=>{e.preventDefault();dismiss()}} onClose={finish}
+    onClick={e=>{if(e.target===e.currentTarget) dismiss()}}>
     <div class="panel">
-      <header><h2 id="dialogTitle">{title}</h2><button class="icon" aria-label="关闭" onClick={close}><X/></button></header>
-      {children}
+      <header class="panel-head" {...grab}>
+        {variant==='sheet' && <span class="handle" aria-hidden="true"/>}
+        <h2 id="dialogTitle">{title}</h2>
+        {variant==='sheet' && <button class="icon-btn" aria-label="关闭" disabled={locked} onClick={()=>dismiss()}><X/></button>}
+      </header>
+      <div class="panel-body">{children}</div>
+      {actions && <div class="panel-actions">{actions}</div>}
     </div>
   </dialog>
+}
+
+export type Note = {id:number; text:string; action?:{label:string; run:()=>void}}
+
+export function Snackbar({note,dismiss}:{note:Note;dismiss:()=>void}) {
+  useEffect(()=>{
+    const timer = setTimeout(dismiss, note.action ? 8000 : 5000)
+    return ()=>clearTimeout(timer)
+  },[note.id])
+  return <div class="snackbar" role="status" key={note.id}>
+    <span class="snackbar-text">{note.text}</span>
+    {note.action && <button class="btn text" onClick={()=>{note.action!.run();dismiss()}}>{note.action.label}</button>}
+    <button class="icon-btn" aria-label="关闭提示" onClick={dismiss}><X size={20}/></button>
+  </div>
+}
+
+// Appears only when loading takes longer than a moment, so quick loads don't flicker.
+export function Loading({label}:{label:string}) {
+  return <div class="loading" role="status"><span class="indicator" aria-hidden="true"><i/></span>{label}</div>
+}
+
+export function Spinner() {
+  return <span class="spinner" aria-hidden="true"/>
+}
+
+// Scroll just enough to show an element between the status bar and the floating
+// page controls, keeping the top of `keep` (the tapped sentence) in view.
+// Android WebView ignores scrollIntoView({block:'nearest'}) here, so measure instead.
+export function reveal(el:Element|null|undefined, keep:Element|null=el??null) {
+  if(!el) return
+  const bottom=(document.querySelector('.dock')?.getBoundingClientRect().top ?? innerHeight)-16
+  const top=(document.querySelector('.status-scrim')?.getBoundingClientRect().bottom ?? 0)+12
+  const box=el.getBoundingClientRect()
+  const first=(keep??el).getBoundingClientRect().top
+  const over=box.bottom-bottom
+  // The translation always stays clear of the dock; the sentence's first line is shown when there is room.
+  if(over>0) scrollBy(0,first>top?Math.min(over,first-top):over)
+  else if(first<top) scrollBy(0,-Math.min(top-first,-over))
 }

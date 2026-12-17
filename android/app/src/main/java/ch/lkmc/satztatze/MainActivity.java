@@ -6,11 +6,17 @@ import android.os.Bundle;
 import android.speech.tts.TextToSpeech;
 import android.speech.tts.UtteranceProgressListener;
 import android.speech.tts.Voice;
-import android.view.WindowInsets;
+import android.view.ViewGroup;
 import android.webkit.*;
+import android.widget.FrameLayout;
+import androidx.activity.BackEventCompat;
 import androidx.activity.ComponentActivity;
+import androidx.activity.EdgeToEdge;
 import androidx.activity.OnBackPressedCallback;
 import androidx.activity.result.contract.ActivityResultContracts;
+import androidx.core.graphics.Insets;
+import androidx.core.view.ViewCompat;
+import androidx.core.view.WindowInsetsCompat;
 
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
@@ -25,20 +31,33 @@ public final class MainActivity extends ComponentActivity {
     private ValueCallback<Uri[]> selection;
     private TextToSpeech speech;
     private boolean german;
+    private OnBackPressedCallback back;
+    private boolean modal;
+    // Latest system bar, cutout and keyboard insets in CSS pixels, read by src/shell.ts.
+    private volatile String insets = "{}";
 
     @SuppressLint("SetJavaScriptEnabled")
     @Override protected void onCreate(Bundle state) {
+        EdgeToEdge.enable(this);
         super.onCreate(state);
-        requestWindowFeature(android.view.Window.FEATURE_NO_TITLE);
+        int surface = getColor(R.color.surface);
+        FrameLayout root = new FrameLayout(this);
+        root.setBackgroundColor(surface);
         web = new WebView(this);
-        setContentView(web);
-        web.setOnApplyWindowInsetsListener((v,insets) -> {
-            if (android.os.Build.VERSION.SDK_INT >= 30) {
-                android.graphics.Insets edges = insets.getInsets(WindowInsets.Type.systemBars()
-                        | WindowInsets.Type.displayCutout() | WindowInsets.Type.ime());
-                v.setPadding(edges.left, edges.top, edges.right, edges.bottom);
-            }
-            return insets;
+        web.setBackgroundColor(surface);
+        root.addView(web, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        setContentView(root);
+        // The reader draws behind the system bars and pads its own bars with these
+        // insets. Only the keyboard resizes the WebView, so focused fields stay visible.
+        ViewCompat.setOnApplyWindowInsetsListener(root, (v, all) -> {
+            Insets bars = all.getInsets(WindowInsetsCompat.Type.systemBars() | WindowInsetsCompat.Type.displayCutout());
+            boolean typing = all.isVisible(WindowInsetsCompat.Type.ime());
+            v.setPadding(0, 0, 0, typing ? all.getInsets(WindowInsetsCompat.Type.ime()).bottom : 0);
+            float d = getResources().getDisplayMetrics().density;
+            insets = String.format(Locale.ROOT, "{\"top\":%.1f,\"right\":%.1f,\"bottom\":%.1f,\"left\":%.1f,\"ime\":%b}",
+                    bars.top / d, bars.right / d, typing ? 0 : bars.bottom / d, bars.left / d, typing);
+            if (web != null) web.evaluateJavascript("window.shellInsets&&shellInsets('" + insets + "')", null);
+            return WindowInsetsCompat.CONSUMED;
         });
         WebSettings settings = web.getSettings();
         settings.setJavaScriptEnabled(true);
@@ -49,10 +68,13 @@ public final class MainActivity extends ComponentActivity {
         settings.setSupportZoom(true);
         settings.setBuiltInZoomControls(true);
         settings.setDisplayZoomControls(false);
+        // Follow the system font size.
+        settings.setTextZoom(Math.round(getResources().getConfiguration().fontScale * 100));
         web.setWebViewClient(new WebViewClient() {
             @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) {
                 return !local(r.getUrl());
             }
+            @Override public void doUpdateVisitedHistory(WebView v, String url, boolean reload) { updateBack(); }
             @Override public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest r) {
                 Uri uri = r.getUrl();
                 String path = uri.getPath();
@@ -84,15 +106,21 @@ public final class MainActivity extends ComponentActivity {
                 return true;
             }
         });
-        getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
+        // The app takes the back gesture only while a sheet or dialog is open or there is
+        // reader history to go back through. Otherwise the system handles it, including
+        // the predictive back-to-home animation.
+        back = new OnBackPressedCallback(false) {
+            // While a sheet is open, the gesture's progress shrinks it before release.
+            @Override public void handleOnBackStarted(BackEventCompat e) { predict(0); }
+            @Override public void handleOnBackProgressed(BackEventCompat e) { predict(e.getProgress()); }
+            @Override public void handleOnBackCancelled() { predict(-1); }
             @Override public void handleOnBackPressed() {
-                web.evaluateJavascript("(()=>{const d=document.querySelector('dialog[open]');if(!d)return false;d.dispatchEvent(new Event('cancel'));return true})()", handled -> {
-                    if ("true".equals(handled)) return;
-                    if (web.canGoBack()) web.goBack();
-                    else finish();
-                });
+                if (modal) web.evaluateJavascript("document.querySelector('dialog[open]')?.dispatchEvent(new Event('cancel'))", null);
+                else if (web.canGoBack()) web.goBack();
+                else { setEnabled(false); getOnBackPressedDispatcher().onBackPressed(); }
             }
-        });
+        };
+        getOnBackPressedDispatcher().addCallback(this, back);
         speech = new TextToSpeech(getApplicationContext(), status -> {
             if (status != TextToSpeech.SUCCESS || speech == null || speech.getVoices() == null) return;
             for (Voice voice : speech.getVoices()) {
@@ -112,6 +140,7 @@ public final class MainActivity extends ComponentActivity {
         web.addJavascriptInterface(new Audio(), "SatzTatzeAudio");
         folders = new FolderBridge(this, web);
         web.addJavascriptInterface(folders, "AndroidFolders");
+        web.addJavascriptInterface(new Shell(), "SatzTatzeShell");
         ai = new AIBridge(web);
         web.addJavascriptInterface(ai, "AndroidAI");
         if (state == null || web.restoreState(state) == null)
@@ -138,6 +167,18 @@ public final class MainActivity extends ComponentActivity {
         runOnUiThread(() -> {
             if (web != null) web.evaluateJavascript("window.speechFinished?.("+id+","+ok+")",null);
         });
+    }
+    private void predict(float progress) {
+        if (modal && web != null) web.evaluateJavascript("window.shellBack&&shellBack(" + progress + ")", null);
+    }
+    private void updateBack() {
+        if (web != null && back != null) back.setEnabled(modal || web.canGoBack());
+    }
+    public final class Shell {
+        @JavascriptInterface public String insets() { return insets; }
+        @JavascriptInterface public void sync(boolean open) {
+            runOnUiThread(() -> { modal = open; updateBack(); });
+        }
     }
     public final class Audio {
         @JavascriptInterface public void speak(String text,int id) {

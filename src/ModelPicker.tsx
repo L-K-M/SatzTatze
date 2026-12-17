@@ -67,9 +67,9 @@ export function ModelPicker({draft,invalid,model,choose}:Props) {
     <div class="model-label">
       <label for="ai-model">模型</label>
       <div>
-        {ids.length>0 && <button type="button" class="icon" aria-label="刷新模型列表"
+        {ids.length>0 && <button type="button" class="icon-btn" aria-label="刷新模型列表"
           title="刷新模型列表" disabled={loading} onClick={load}><RefreshCw size={17}/></button>}
-        <button type="button" id="ai-load-models" ref={toggle} disabled={loading}
+        <button type="button" class="btn text" id="ai-load-models" ref={toggle} disabled={loading}
           aria-expanded={open} onClick={()=>open?close():ids.length?show(true):load()}>
           {open?<ChevronUp size={18}/>:<ListFilter size={18}/>}
           {loading?'正在加载…':open?'收起列表':ids.length?'选择模型':'加载模型'}

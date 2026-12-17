@@ -114,7 +114,7 @@ try{
   await check(a,'.pageNumber','1 / 3')
   await click(a,'nav a[href="#shelf"]')
   await sync(a)
-  await check(a,'.tile','读到第 1 页')
+  await check(a,'.tile','1 / 3 页')
   await click(a,'nav a[href="#saved"]')
   await a.locator(".favorites .saved").first().waitFor()
   assert.equal(await a.locator('.saved').count(),1)

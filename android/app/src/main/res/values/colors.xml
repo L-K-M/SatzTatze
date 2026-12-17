@@ -1,0 +1,5 @@
+<resources>
+    <!-- Keep in sync with the bg and primary colour tokens in src/style.css -->
+    <color name="surface">#F4F8F6</color>
+    <color name="primary">#0B6B5E</color>
+</resources>

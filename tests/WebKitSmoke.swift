@@ -103,10 +103,10 @@ struct Smoke {
                     ;(await wait('.tile a','Ein Tag')).click()
                     await wait('h1','Am Morgen')
                     ;(await wait('#line-0','Hund')).click()
-                    const result = (await wait('.meaning','机器翻译')).innerText
+                    const result = (await wait('.answer','机器翻译')).innerText
                     if(!result.includes("狗")) throw Error(result)
                     one('.save').click()
-                    await wait('[aria-label=取消收藏]')
+                    await wait('.save[aria-pressed=true]')
                     one('nav a[href="#saved"]').click()
                     await wait('.saved','狗')
                     if(testErrors.length) throw Error(testErrors.join())

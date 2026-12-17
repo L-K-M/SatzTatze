@@ -1,5 +1,6 @@
 import fox from './fox.json'
 import others from './stories.json'
+import {read} from './storage'
 
 export interface Sentence { de: string; zh?: string; image?: string }
 export interface Chapter { title: string; chinese?: string; lines: Sentence[] }
@@ -34,4 +35,11 @@ export function paginate(book:Book) {
     }
   })
   return pages
+}
+
+// Page counts for the shelf. Built-in stories are counted here; the reader
+// records the count for imported books when they are opened.
+const storyPages: Record<string,number> = Object.fromEntries(samples.map(b=>[b.id,paginate(b).length]))
+export function pageCount(id:string) {
+  return storyPages[id] ?? (Number(read('pages-'+id)) || 0)
 }
