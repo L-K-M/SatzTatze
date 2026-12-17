@@ -1,0 +1,36 @@
+{
+  "name": "satztatze",
+  "version": "1.0.0",
+  "description": "A local German EPUB reader with tap-to-reveal Simplified Chinese translations",
+  "scripts": {
+    "test": "node tests/reader.mjs && node tests/narrow.mjs",
+    "dev": "vite --host 127.0.0.1",
+    "build": "node scripts/models.mjs && tsc --noEmit && vite build && node scripts/offline.mjs",
+    "preview": "vite preview --host 127.0.0.1",
+    "mac": "node scripts/mac.mjs"
+  },
+  "type": "module",
+  "dependencies": {
+    "@browsermt/bergamot-translator": "^0.4.9",
+    "@fontsource-variable/literata": "^5.3.1",
+    "@fontsource-variable/nunito": "^5.3.1",
+    "domhandler": "^6.0.1",
+    "domutils": "^4.1.2",
+    "fflate": "^0.8.4",
+    "htmlparser2": "^12.0.0",
+    "idb": "^8.0.4",
+    "lucide-preact": "^1.94.0",
+    "preact": "^11.3.0"
+  },
+  "devDependencies": {
+    "@electron/osx-sign": "^2.7.2",
+    "@electron/packager": "^20.3.1",
+    "@types/node": "^26.6.12",
+    "electron": "^45.8.1",
+    "playwright": "^1.66.0",
+    "sharp": "^0.35.6",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.4"
+  },
+  "private": true
+}

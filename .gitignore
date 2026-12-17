@@ -1,0 +1,12 @@
+node_modules/
+dist/
+artifacts/
+public/engine/
+public/models/
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+.DS_Store
+
+ios/*.xcodeproj/

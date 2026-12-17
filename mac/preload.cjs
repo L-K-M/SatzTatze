@@ -1,0 +1,10 @@
+const {contextBridge,ipcRenderer}=require('electron')
+contextBridge.exposeInMainWorld('SatzTatzeAudio',{
+  speak:(text,id)=>ipcRenderer.send('readAloud',text,id),
+  stop:()=>ipcRenderer.send('readAloud')
+})
+ipcRenderer.on('finished',(_,id,ok)=>window.dispatchEvent(new CustomEvent('speechDone',{detail:{id,ok}})))
+ipcRenderer.on('readerCommand',(_,action)=>{
+  if(action==='open')document.querySelector('.import')?.click()
+  else document.querySelectorAll('nav a')[['shelf','read','saved'].indexOf(action)]?.click()
+})

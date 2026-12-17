@@ -1,0 +1,9 @@
+SatzTatze
+Translation engine: BrowserMT Bergamot 0.4.9, MPL 2.0
+Unmodified worker sources and binary from https://www.npmjs.com/package/@browsermt/bergamot-translator/v/0.4.9
+Source: https://github.com/browsermt/bergamot-translator
+German to English (2.0) and English to Simplified Chinese (2.2) neural translation models from Mozilla Firefox Remote Settings, translations-models collection.
+https://github.com/mozilla/translations
+https://firefox.settings.services.mozilla.com/v1/buckets/main/collections/translations-models/records
+Model URLs and SHA-256 checksums are listed in models.json relative to https://firefox-settings-attachments.cdn.mozilla.net/
+Literata and Nunito, Latin variable fonts via Fontsource 5.3.1. See licenses and digests alongside this notice.

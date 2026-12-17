@@ -1,0 +1,251 @@
+[
+  {
+    "id": "moon",
+    "title": "Der Monddrache",
+    "zhTitle": "月亮龙",
+    "chapters": [
+      {
+        "title": "Der kleine blaue Drache",
+        "zhTitle": "小蓝龙",
+        "lines": [
+          [
+            "Ein kleiner blauer Drache wohnt in den stillen Bergen.",
+            "一条小蓝龙住在安静的山里。"
+          ],
+          [
+            "Er heißt Luno und hat weiche silberne Flügel.",
+            "它叫卢诺，长着柔软的银色翅膀。"
+          ],
+          [
+            "Jeden Abend sieht er den Mond über den Wald steigen.",
+            "每天晚上，它都看见月亮升到森林上空。"
+          ],
+          [
+            "Die anderen Drachen fliegen hoch in den dunklen Himmel.",
+            "其他的龙高高地飞进黑暗的天空。"
+          ],
+          [
+            "Luno bleibt auf seinem Felsen und zittert ein bisschen.",
+            "卢诺却留在岩石上，轻轻地发抖。"
+          ],
+          [
+            "„Ich habe Angst vor dem Fliegen“, sagt er leise.",
+            "“我害怕飞。”它小声说。"
+          ],
+          [
+            "Da leuchtet der Mond freundlich auf seine Nase.",
+            "这时，月亮温柔地照亮了它的鼻子。"
+          ],
+          [
+            "Ein silberner Lichtstrahl zeigt ihm einen Weg zu den Wolken.",
+            "一道银色的光为它指出通往云朵的路。"
+          ]
+        ]
+      },
+      {
+        "title": "Der erste Flug",
+        "zhTitle": "第一次飞行",
+        "lines": [
+          [
+            "Luno atmet tief ein und breitet seine Flügel aus.",
+            "卢诺深深地吸了一口气，展开翅膀。"
+          ],
+          [
+            "Er springt vom Felsen und fällt zuerst ein wenig.",
+            "它从岩石上跳下去，先是往下落了一点。"
+          ],
+          [
+            "Dann tragen ihn seine Flügel über den schlafenden Wald.",
+            "接着，翅膀带着它飞过沉睡的森林。"
+          ],
+          [
+            "Der Wind singt leise in seinen Ohren.",
+            "风在它的耳边轻轻歌唱。"
+          ],
+          [
+            "Luno fliegt höher und höher in die silberne Nacht.",
+            "卢诺在银色的夜色里越飞越高。"
+          ],
+          [
+            "Oben sieht er die Erde klein und hell wie eine blaue Lampe.",
+            "在高处，它看见地球又小又亮，像一盏蓝色的灯。"
+          ],
+          [
+            "„Ich kann fliegen!“, ruft Luno vor Freude.",
+            "“我会飞啦！”卢诺高兴地喊。"
+          ],
+          [
+            "Von jetzt an grüßt er den Mond in jeder klaren Nacht vom Himmel aus.",
+            "从那以后，每个晴朗的夜晚，它都从天上向月亮问好。"
+          ]
+        ]
+      }
+    ]
+  },
+  {
+    "id": "sea",
+    "title": "Post vom Meer",
+    "zhTitle": "大海来信",
+    "chapters": [
+      {
+        "title": "Die grüne Flasche",
+        "zhTitle": "绿色的瓶子",
+        "lines": [
+          [
+            "Mina geht am frühen Morgen am Strand spazieren.",
+            "米娜一大早在海边散步。"
+          ],
+          [
+            "Eine grüne Flasche liegt zwischen den Muscheln im Sand.",
+            "一只绿色的瓶子躺在沙滩上的贝壳中间。"
+          ],
+          [
+            "Darin steckt ein Brief mit nassen Ecken.",
+            "瓶子里装着一封信，信角湿湿的。"
+          ],
+          [
+            "„Hallo, ich bin ein Seehund und suche eine Freundin“, steht in dem Brief.",
+            "信上写着：“你好，我是一只海豹，正在找一位朋友。”"
+          ],
+          [
+            "Mina schaut über das blaue Wasser.",
+            "米娜望着蓝色的大海。"
+          ],
+          [
+            "Plötzlich taucht ein rundes Gesicht mit schwarzen Augen auf.",
+            "突然，一张长着黑眼睛的圆脸浮出了水面。"
+          ],
+          [
+            "Der kleine Seehund winkt mit einer Flosse.",
+            "小海豹用一只鳍向她挥手。"
+          ],
+          [
+            "Mina lacht und winkt zurück.",
+            "米娜笑了，也向它挥手。"
+          ]
+        ]
+      },
+      {
+        "title": "Die Antwort",
+        "zhTitle": "回信",
+        "lines": [
+          [
+            "Mina schreibt eine Antwort auf ein großes Blatt Papier.",
+            "米娜在一张大大的纸上写回信。"
+          ],
+          [
+            "„Ich heiße Mina und möchte deine Freundin sein“, schreibt sie.",
+            "她写道：“我叫米娜，愿意做你的朋友。”"
+          ],
+          [
+            "Sie rollt das Blatt zusammen und steckt es in die Flasche.",
+            "她把纸卷起来，塞进瓶子里。"
+          ],
+          [
+            "Der Seehund nimmt die Flasche vorsichtig in den Mund.",
+            "海豹小心地把瓶子含在嘴里。"
+          ],
+          [
+            "Er schwimmt damit einmal um einen großen Stein.",
+            "它带着瓶子绕着一块大石头游了一圈。"
+          ],
+          [
+            "Dann bringt er die Flasche voller Freude zurück.",
+            "然后，它高高兴兴地把瓶子带了回来。"
+          ],
+          [
+            "Von da an schicken sich Mina und der Seehund kleine Briefe durch das Wasser.",
+            "从那以后，米娜和海豹通过海水互送小信件。"
+          ],
+          [
+            "Der Strand wird ihr geheimer Briefkasten, und niemand bleibt mehr allein.",
+            "海滩成了他们的秘密信箱，谁也不再孤单了。"
+          ]
+        ]
+      }
+    ]
+  },
+  {
+    "id": "train",
+    "title": "Der Wolkenzug",
+    "zhTitle": "云朵列车",
+    "chapters": [
+      {
+        "title": "Ein Pfiff in der Nacht",
+        "zhTitle": "夜里的一声汽笛",
+        "lines": [
+          [
+            "Nora liegt in der Nacht wach und zählt Schafe.",
+            "夜里，诺拉睡不着，躺在床上数羊。"
+          ],
+          [
+            "Plötzlich hört sie ein leises Pfeifen am Himmel.",
+            "突然，她听见天上传来轻轻的汽笛声。"
+          ],
+          [
+            "Ein weißer Zug hält vor ihrem Fenster in den Wolken.",
+            "一列白色的火车停在窗外云朵上。"
+          ],
+          [
+            "Der Schaffner ist ein Hase mit einer roten Mütze.",
+            "列车长是一只戴着红帽子的兔子。"
+          ],
+          [
+            "„Steig ein, wir fahren zur Sternenwiese!“, ruft er.",
+            "“快上车，我们要去星星草地！”兔子喊道。"
+          ],
+          [
+            "Nora nimmt ihre Jacke und steigt schnell ein.",
+            "诺拉拿起外套，飞快上了车。"
+          ],
+          [
+            "Im Waggon sitzen ein Bär, ein Vogel und ein kleiner Junge.",
+            "车厢里坐着一只熊、一只鸟和一个小男孩。"
+          ],
+          [
+            "Der Hase zieht an einer silbernen Glocke, und der Zug fährt los.",
+            "兔子拉响银色的铃铛，火车出发了。"
+          ]
+        ]
+      },
+      {
+        "title": "Die Sternenwiese",
+        "zhTitle": "星星草地",
+        "lines": [
+          [
+            "Der Wolkenzug rollt über eine Brücke aus Mondlicht.",
+            "云朵列车驶过一座月光搭成的桥。"
+          ],
+          [
+            "Weiche Wolken streichen wie Zuckerwatte an den Fenstern vorbei.",
+            "柔软的云像棉花糖一样从窗边掠过。"
+          ],
+          [
+            "Auf der Sternenwiese leuchten kleine gelbe Blumen.",
+            "星星草地上开着发光的黄色小花。"
+          ],
+          [
+            "Nora sammelt einen Sternenfunken in ihrer Jackentasche.",
+            "诺拉把一点星光收进了外套口袋。"
+          ],
+          [
+            "Der Hase schenkt jedem Passagier eine Tasse warmen Kakao.",
+            "兔子给每位乘客倒了一杯热可可。"
+          ],
+          [
+            "Bald ruft er: „Letzte Fahrt vor dem Sonnenaufgang!“",
+            "不久，他喊道：“日出前最后一班车！”"
+          ],
+          [
+            "Der Zug bringt alle Passagiere sicher zu ihren Betten zurück.",
+            "火车把所有乘客安全地送回了自己的床边。"
+          ],
+          [
+            "Nora schläft sofort ein, und in ihrer Tasche glitzert der Sternenfunke bis zum Morgen.",
+            "诺拉立刻睡着了，口袋里的星光一直闪到早晨。"
+          ]
+        ]
+      }
+    ]
+  }
+]

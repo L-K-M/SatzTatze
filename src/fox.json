@@ -1,0 +1,41 @@
+{
+  "id":"fox", "title":"Der kleine Fuchs", "zhTitle":"小狐狸",
+  "chapters":[
+    {"title":"Ein neuer Freund", "zhTitle":"一位新朋友","lines":[
+      ["Am Waldrand wohnt ein kleiner Fuchs.","森林边住着一只小狐狸。"],
+      ["Eines Morgens sieht er einen gelben Schmetterling.","一天早上，他看见了一只黄色的蝴蝶。"],
+      ["Der Schmetterling tanzt von Blume zu Blume.","蝴蝶在花丛中翩翩起舞。"],
+      ["„Hallo, ich bin Finn!“, ruft der kleine Fuchs.","“你好，我叫芬恩！”小狐狸喊道。"],
+      ["„Wie heißt du?“","“你叫什么名字呀？”"],
+      ["„Ich bin Pico“, sagt der Schmetterling.","“我叫皮科。”蝴蝶说。"],
+      ["Pico landet auf Finns Nase.","皮科落在芬恩的鼻子上。"],
+      ["Das kitzelt so sehr, dass Finn niesen muss.","痒得芬恩忍不住打了个喷嚏。"],
+      ["Hatschi!","阿嚏！"],
+      ["Beide lachen und laufen und fliegen um die Wette.","两个小伙伴笑着，一个跑，一个飞，比赛谁更快。"]
+    ]},
+    {"title":"Wo ist Pico?", "zhTitle":"皮科去哪儿了？","lines":[
+      ["Auf einmal kommt ein starker Wind.","突然刮来一阵大风。"],
+      ["Die Bäume rauschen und die Blätter wirbeln durch die Luft.","树木沙沙作响，树叶在空中打转。"],
+      ["Finn macht die Augen zu.","芬恩闭上了眼睛。"],
+      ["Als er sie wieder öffnet, ist Pico weg.","等他再睁开眼睛时，皮科不见了。"],
+      ["Wo ist sein neuer Freund?","他的新朋友去哪儿了呢？"],
+      ["Finn sucht hinter jedem Baum.","芬恩在每棵树后面找。"],
+      ["Er schaut unter jeden Pilz.","他往每朵蘑菇下面瞧。"],
+      ["Da hört er eine leise Stimme.","忽然，他听见一个轻轻的声音。"],
+      ["„Hier drüben, am Bach!“","“在这边，小溪旁！”"],
+      ["Auf einem nassen Blatt sitzt Pico.","皮科正坐在一片湿漉漉的叶子上。"]
+    ]},
+    {"title":"Zurück zur Wiese", "zhTitle":"回到草地上","lines":[
+      ["Picos Flügel sind ganz nass.","皮科的翅膀全湿了。"],
+      ["„So kann ich nicht fliegen“, seufzt er.","“这样我没法飞了。”他叹了口气。"],
+      ["Finn legt seinen buschigen Schwanz auf das Blatt.","芬恩把毛茸茸的尾巴放在叶子上。"],
+      ["„Steig auf!“","“上来吧！”"],
+      ["Vorsichtig klettert Pico ins weiche Fell.","皮科小心翼翼地爬进柔软的毛里。"],
+      ["Finn trägt ihn zurück zur Wiese.","芬恩背着他回到了草地上。"],
+      ["In der warmen Sonne trocknen Picos Flügel.","暖暖的阳光晒干了皮科的翅膀。"],
+      ["Bald tanzt er wieder über den Blumen.","没过多久，他又在花丛上方跳起了舞。"],
+      ["Dann setzt er sich auf Finns Nase.","然后，他又落到了芬恩的鼻子上。"],
+      ["„Diesmal bitte nicht niesen!“","“这次可别打喷嚏哦！”"]
+    ]}
+  ]
+}

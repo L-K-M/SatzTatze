@@ -1,0 +1,37 @@
+import fox from './fox.json'
+import others from './stories.json'
+
+export interface Sentence { de: string; zh?: string; image?: string }
+export interface Chapter { title: string; chinese?: string; lines: Sentence[] }
+export interface Entry { id: string; title: string; author: string; cover?: Blob; imported?: number }
+export interface Book { id: string; chapters: Chapter[]; images: Record<string, Blob> }
+export interface Page { chapter: number; lines: Sentence[] }
+export interface Saved { key: string; book: string; page: number; index: number; de: string; zh: string; date: number }
+
+const stories = [fox, ...others]
+export const shelf: Entry[] = stories.map(({id,title,zhTitle}) => ({id,title,author:zhTitle}))
+export const samples: Book[] = stories.map(({id,chapters}) => ({
+  id, images: {},
+  chapters: chapters.map(c => ({
+    title: c.title, chinese: c.zhTitle, lines: c.lines.map(([de,zh])=>({de,zh}))
+  }))
+}))
+
+// Pages have stable boundaries even when the reader changes the type size.
+export function paginate(book:Book) {
+  const pages: Page[] = []
+  book.chapters.forEach(({lines},chapter) => {
+    let current: Sentence[] = []
+    let chars = 0
+    for (const sentence of lines) {
+      if (!current.length || current.length === 5 || chars + sentence.de.length > 400 || sentence.image) {
+        current = []
+        pages.push({chapter,lines:current})
+        chars = 0
+      }
+      current.push(sentence)
+      chars += sentence.de.length
+    }
+  })
+  return pages
+}
