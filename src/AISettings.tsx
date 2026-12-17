@@ -1,5 +1,6 @@
 import './ai.css'
 import {useState} from 'preact/hooks'
+import {ModelPicker} from './ModelPicker'
 import {Dialog} from './common'
 import {type Config,type Provider,providers,destination,testConnection,saveConfig,notesKey,readyForAI,clearCache} from './ai'
 import {packaged,allowLoopback,RequestError} from './transport'
@@ -34,18 +35,20 @@ export function AISettings({config,entry,close,apply}:Props) {
     setReuse(false)
     report('')
   }
+  const endpoint=destination(provider,url)
+  const token=key.trim()
+  const draft:Config={provider,endpoint,model:model.trim(),
+    key:keep?config.key:token||undefined,sealed:keep?config.sealed:undefined}
+  const invalid=!endpoint?'请输入 HTTPS 接口地址，不要包含密码、参数或片段。':
+    token && !/^[!-~]+$/.test(token)?'请检查密钥中是否有空格或换行。':''
+  const missingKey=!keep && !token && !custom
   async function submit(test:boolean) {
     if(busy)return
-    const endpoint=destination(provider,url)
-    const token=key.trim()
     if(on) {
-      if(!endpoint) return report('请输入 HTTPS 接口地址，不要包含密码、参数或片段。')
-      if(!model.trim()) return report('请输入模型名称。')
-      if(!keep && !token && !custom) return report('请输入 API 密钥。')
-      if(token && !/^[!-~]+$/.test(token)) return report('请检查密钥中是否有空格或换行。')
+      if(invalid)return report(invalid)
+      if(missingKey)return report('请输入 API 密钥。')
+      if(!draft.model)return report('请输入模型名称。')
     }
-    const draft:Config={provider,endpoint,model:model.trim(),
-      key:keep?config.key:token||undefined,sealed:keep?config.sealed:undefined}
     report('')
     setBusy(test?'test':'save')
     try {
@@ -83,10 +86,6 @@ export function AISettings({config,entry,close,apply}:Props) {
               onInput={e=>{setUrl(e.currentTarget.value);resetKey()}}/>
             <small>支持 HTTPS 的 Chat Completions 完整地址或以 /v1 结尾的地址。{allowLoopback?'本机服务也可用 http://localhost。':''}</small>
           </label>}
-          <label>模型
-            <input id="ai-model" maxLength={160} autoCapitalize="off" spellcheck={false}
-              placeholder="输入模型名称" value={model} onInput={e=>setModel(e.currentTarget.value)}/>
-          </label>
           <label>API 密钥{custom?'（可选）':''}
             <input id="ai-key" type="password" maxLength={2048} autoComplete="off" autoCapitalize="off"
               spellcheck={false} placeholder={keep?'已设置，留空保留':'粘贴密钥'} value={key}
@@ -94,6 +93,8 @@ export function AISettings({config,entry,close,apply}:Props) {
             <small>{packaged?'密钥在本机加密保存。关闭并保存会删除密钥。':'网页版仅在当前页面保留密钥，刷新后需要重新输入。'}</small>
           </label>
           {custom && reuse && <button class="link" onClick={resetKey}>移除已保存的密钥</button>}
+          <ModelPicker draft={draft} model={model} choose={id=>{setModel(id);report('')}}
+            invalid={invalid || (missingKey && provider!=='venice'?'请先填写 API 密钥，再加载模型。':'')}/>
           {entry && <details>
             <summary>本书的人物和故事备注</summary>
             <label>《{entry.title}》

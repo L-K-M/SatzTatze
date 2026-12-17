@@ -58,6 +58,12 @@ struct Smoke {
         Task {
             do {
                 try await testFolder(URL(fileURLWithPath: CommandLine.arguments[1]))
+                let chat = URL(string: "https://example.invalid/gateway/v1/chat/completions")!
+                precondition(AIBridge.catalogURL(chat, "models?type=text")?.absoluteString == "https://example.invalid/gateway/v1/models?type=text")
+                precondition(AIBridge.catalogURL(chat, "../models") == nil)
+                precondition(AIBridge.catalogURL(chat, "models?after_id=id-5&test") == nil)
+                let messages = URL(string: "https://example.invalid/v1/messages")!
+                precondition(AIBridge.catalogURL(messages, "models?after_id=id-5")?.absoluteString == "https://example.invalid/v1/models?after_id=id-5")
                 loadReader()
                 let data = try Data(contentsOf: URL(fileURLWithPath: CommandLine.arguments[1]))
                 for _ in 0..<100 {
@@ -107,6 +113,28 @@ struct Smoke {
                     return result
                     """, arguments: ["epub": data.base64EncodedString()], in: nil, contentWorld: .page)
                 print("WebKit EPUB import, German translation and saved sentence passed.", answer ?? "")
+                if ProcessInfo.processInfo.environment["CHECK_PUBLIC_MODELS"] == "1" {
+                    let count = try await view.callAsyncJavaScript("""
+                        const q = sel=>document.querySelector(sel)
+                        const tick = ()=>new Promise(resolve=>setTimeout(resolve,100))
+                        q('.ai-settings').click()
+                        await tick()
+                        q('#ai-enabled').click()
+                        await tick()
+                        const provider=q('#ai-provider')
+                        provider.value='venice'
+                        provider.dispatchEvent(new Event('change',{bubbles:true}))
+                        await tick()
+                        q('#ai-load-models').click()
+                        for(let i=0;i<220;i++) {
+                          await tick()
+                          if(q('.model-status'))throw Error(q('.model-status').innerText)
+                          if(q('.model-results button'))return document.querySelectorAll('.model-results button').length
+                        }
+                        throw Error('No models')
+                        """, arguments: [:], in: nil, contentWorld: .page)
+                    print("WebKit loaded the public Venice text catalog. Models:",count ?? 0)
+                }
                 exit(0)
             } catch {
                 print(error)

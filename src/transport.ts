@@ -1,6 +1,6 @@
-// The native bridges only accept a bounded JSON POST. They add a saved credential
-// after verifying that its destination is exactly the one it was sealed for.
-type Message = {endpoint:string; key?:string; sealed?:string; body?:string; anthropic?:boolean}
+// Credentials stay bound to the chat endpoint. Native bridges independently
+// derive its sibling models path and never accept a second destination.
+type Message = {endpoint:string; key?:string; sealed?:string; body?:string; anthropic?:boolean; catalog?:string}
 type Reply = {status:number; text?:string; sealed?:string}
 interface Bridge { call(message:Message):Promise<Reply> }
 declare global {
@@ -54,18 +54,22 @@ export async function seal(endpoint:string,key:string) {
   return reply.sealed
 }
 
-async function web({endpoint,body,key,anthropic}:Message) {
+async function web({endpoint,body,key,anthropic,catalog}:Message,signal?:AbortSignal) {
   if(!window.isSecureContext) throw new RequestError(0)
-  const headers:Record<string,string>={'Content-Type':'application/json'}
+  const headers:Record<string,string>={Accept:'application/json'}
+  if(catalog) endpoint=endpoint.replace(/\/(chat\/completions|messages)$/, '/'+catalog)
+  else headers['Content-Type']='application/json'
   if(anthropic) {
     headers['x-api-key']=key!
     headers['anthropic-version']='2023-06-01'
     headers['anthropic-dangerous-direct-browser-access']='true'
   } else if(key) headers.Authorization='Bearer '+key
   const abort=new AbortController()
-  const timer=setTimeout(()=>abort.abort(),20000)
+  const cancel=()=>abort.abort()
+  signal?.addEventListener('abort',cancel)
+  const timer=setTimeout(cancel,20000)
   try {
-    const res=await fetch(endpoint,{method:'POST',headers,body,redirect:'error',credentials:'omit',
+    const res=await fetch(endpoint,{method:catalog?'GET':'POST',headers,body,redirect:'error',credentials:'omit',
       referrerPolicy:'no-referrer',cache:'no-store',signal:abort.signal})
     if(!res.ok || !res.body) throw new RequestError(res.status)
     const reader=res.body.getReader()
@@ -74,15 +78,24 @@ async function web({endpoint,body,key,anthropic}:Message) {
     while(true) {
       const {value,done}=await reader.read()
       if(done) break
-      if((size+=value.byteLength)>65536) { abort.abort(); throw new RequestError(502) }
+      if((size+=value.byteLength)>(catalog?4194304:65536)) { abort.abort(); throw new RequestError(502) }
       text+=decoder.decode(value,{stream:true})
     }
     return {status:res.status,text:text+decoder.decode()}
-  } finally {clearTimeout(timer)}
+  } finally {clearTimeout(timer);signal?.removeEventListener('abort',cancel)}
 }
 
-export async function post(message:Message) {
-  const {status,text}=await (native ? bridge(message) : web(message))
+async function request(message:Message,signal?:AbortSignal) {
+  const {status,text}=await (native ? bridge(message) : web(message,signal))
   if(status!==200 || !text) throw new RequestError(status)
   try {return JSON.parse(text)} catch {throw new RequestError(502)}
+}
+
+export function post(message:Message & {body:string}) { return request(message) }
+
+export function getModels(auth:Pick<Message,'endpoint'|'key'|'sealed'|'anthropic'>,venice:boolean,signal:AbortSignal,after?:string) {
+  if(!/\/(chat\/completions|messages)$/.test(new URL(auth.endpoint).pathname))throw new RequestError(404)
+  if(after && !/^[a-zA-Z0-9_.:-]{1,160}$/.test(after))throw new RequestError(502)
+  const catalog=after?'models?after_id='+after:venice?'models?type=text':'models'
+  return request({...auth,catalog},signal)
 }

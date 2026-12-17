@@ -57,31 +57,51 @@ final class AIBridge: NSObject, WKScriptMessageHandlerWithReply {
         }
     }
 
+    // Derive the catalog from the authenticated endpoint. No caller-supplied
+    // host or path is allowed when using a saved key.
+    nonisolated static func catalogURL(_ url: URL, _ catalog: String) -> URL? {
+        guard catalog.wholeMatch(of: #/models(\?(type=text|after_id=[a-zA-Z0-9_.:\-]{1,160}))?/#) != nil,
+              let suffix = ["/chat/completions", "/messages"].first(where: { url.absoluteString.hasSuffix($0) })
+        else { return nil }
+        return URL(string: String(url.absoluteString.dropLast(suffix.count)) + "/" + catalog)
+    }
+
     private func request(_ data: [String: Any], _ url: URL, _ binding: Data) async throws -> [String: Any] {
         var token = data["key"] as? String ?? ""
-        guard let body = data["body"] as? String else {
+        var req = URLRequest(url: url)
+        if let catalog = data["catalog"] as? String {
+            guard data["body"] == nil, let target = Self.catalogURL(url, catalog) else { return ["status": 400] }
+            req.url = target
+            req.httpMethod = "GET"
+        } else if let body = data["body"] as? String {
+            guard body.utf8.count <= 65536 else { return ["status": 400] }
+            req.httpMethod = "POST"
+            req.httpBody = Data(body.utf8)
+            req.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        } else {
             guard !token.isEmpty, token.count <= 2048 else { return ["status": 400] }
             let box = try AES.GCM.seal(Data(token.utf8), using: Vault.key(create: true), authenticating: binding)
             guard let sealed = box.combined else { return ["status": -1] }
             return ["status": 200, "sealed": sealed.base64EncodedString()]
         }
-        guard body.utf8.count <= 65536 else { return ["status": 400] }
         if let sealed = data["sealed"] as? String {
             guard let bytes = Data(base64Encoded: sealed) else { return ["status": 403] }
             let key = try AES.GCM.open(AES.GCM.SealedBox(combined: bytes),
                                        using: Vault.key(create: false), authenticating: binding)
             token = String(decoding: key, as: UTF8.self)
         }
-        var req = URLRequest(url: url)
-        req.httpMethod = "POST"
-        req.httpBody = Data(body.utf8)
-        req.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        req.setValue("application/json", forHTTPHeaderField: "Accept")
         if data["anthropic"] as? Bool == true {
             req.setValue(token, forHTTPHeaderField: "x-api-key")
             req.setValue("2023-06-01", forHTTPHeaderField: "anthropic-version")
         } else if !token.isEmpty {
             req.setValue("Bearer " + token, forHTTPHeaderField: "Authorization")
         }
+        return try await Self.send(req)
+    }
+
+    nonisolated private static func send(_ req: URLRequest) async throws -> [String: Any] {
+        let limit = req.httpMethod == "GET" ? 4194304 : 65536
         let config = URLSessionConfiguration.ephemeral
         config.httpCookieStorage = nil
         config.urlCredentialStorage = nil
@@ -94,7 +114,7 @@ final class AIBridge: NSObject, WKScriptMessageHandlerWithReply {
         guard status == 200 else { return ["status": status] }
         var payload = Data()
         for try await byte in bytes {
-            guard payload.count < 65536 else { return ["status": 502] }
+            guard payload.count < limit else { return ["status": 502] }
             payload.append(byte)
         }
         return ["status": status, "text": String(decoding: payload, as: UTF8.self)]

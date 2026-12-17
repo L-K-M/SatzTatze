@@ -12,6 +12,10 @@ let requests=0
 const local=createServer(async(req,res)=>{
   let data=''
   for await(const chunk of req)data+=chunk
+  if(req.url==='/v1/models' && req.method==='GET' && !data && req.headers.authorization==='Bearer mock-satz-key'){
+    res.setHeader('Content-Type','application/json')
+    return res.end(JSON.stringify({data:[{id:'local-chat',description:'a'.repeat(90000)}]}))
+  }
   if(req.url!=='/v1/chat/completions' || req.headers.authorization!=='Bearer mock-satz-key' ||
     !JSON.parse(data).messages[1].content.includes('Maus'))return res.writeHead(400).end()
   requests++
@@ -20,11 +24,12 @@ const local=createServer(async(req,res)=>{
 })
 await new Promise(resolve=>local.listen(0,'127.0.0.1',resolve))
 try{
-  app=await electron.launch({
+  const launch=()=>electron.launch({
     executablePath:'/Applications/SatzTatze.app/Contents/MacOS/SatzTatze',
     args:['--user-data-dir='+profile], timeout:20000
   })
-  const p=await app.firstWindow({timeout:12000})
+  app=await launch()
+  let p=await app.firstWindow({timeout:12000})
   p.setDefaultTimeout(12000)
   p.on('console',m=>{if(m.type()==='error')console.log('Error',m.text().slice(0,250))})
   p.on('pageerror',e=>console.log(e.message))
@@ -64,11 +69,28 @@ try{
   assert.ok(settings.sealed && !JSON.stringify(settings).includes('mock-satz-key'))
   const blocked=await p.evaluate(config=>window.SatzTatzeAI.call({sealed:config.sealed,endpoint:config.endpoint+'/other',body:'{}'}),settings)
   assert.equal(blocked.status,403)
-  await p.reload()
+  await app.close()
+  app=await launch()
+  p=await app.firstWindow({timeout:12000})
+  p.setDefaultTimeout(12000)
   await p.locator('#line-0').click()
   await p.locator('.meaning small').filter({hasText:'智能翻译'}).waitFor()
   assert.equal(requests,1)
-  console.log('Device-encrypted key, destination binding and local API after reload passed')
+  console.log('Device-encrypted key, destination binding and local API after restart passed')
+  await p.locator('.ai-settings').click()
+  assert.equal(await p.locator('#ai-key').inputValue(),'')
+  await p.locator('#ai-load-models').click()
+  await p.locator('.model-results button').filter({hasText:'local-chat'}).click()
+  assert.equal(await p.locator('#ai-model').inputValue(),'local-chat')
+  await p.locator('.ai-save').click()
+  await p.locator('dialog').waitFor({state:'detached'})
+  assert.equal(await p.evaluate(()=>JSON.parse(localStorage.getItem('ai-settings')).sealed),settings.sealed)
+  const checks=await p.evaluate(async({endpoint,sealed})=>{
+    const get=(url,catalog)=>window.SatzTatzeAI.call({endpoint:url,sealed,catalog}).then(r=>r.status)
+    return [await get(endpoint.replace('/v1/','/v2/'),'models'),await get(endpoint,'../other')]
+  },settings)
+  assert.deepEqual(checks,[403,400])
+  console.log('Mac model discovery with a saved key, catalog size and URL checks passed')
   const dir=join(profile,'Book Folder')
   mkdirSync(dir)
   const file=epub('Neue Bücher','Sie winkt.')

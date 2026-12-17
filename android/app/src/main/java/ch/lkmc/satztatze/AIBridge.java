@@ -78,7 +78,15 @@ final class AIBridge {
                 || uri.getQuery() != null || uri.getFragment() != null || endpoint.length() > 1024)
             return result.put("status", 400);
         String token = data.optString("key", "");
-        if (!data.has("body")) {
+        boolean listing = data.has("catalog");
+        if (listing) {
+            String catalog = data.getString("catalog");
+            if (data.has("body") || !catalog.matches("models(\\?(type=text|after_id=[a-zA-Z0-9_.:-]{1,160}))?")
+                    || !(endpoint.endsWith("/chat/completions") || endpoint.endsWith("/messages")))
+                return result.put("status", 400);
+            // Keep the original endpoint for the credential check below.
+            uri = new URI(endpoint.replaceFirst("/(chat/completions|messages)$", "/" + catalog));
+        } else if (!data.has("body")) {
             if (token.isEmpty() || token.length() > 2048) return result.put("status", 400);
             Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
             cipher.init(Cipher.ENCRYPT_MODE, key(true));
@@ -101,16 +109,19 @@ final class AIBridge {
             conn.setConnectTimeout(8000);
             conn.setReadTimeout(12000);
             conn.setUseCaches(false);
-            conn.setRequestMethod("POST");
-            conn.setRequestProperty("Content-Type", "application/json");
+            conn.setRequestMethod(listing ? "GET" : "POST");
+            conn.setRequestProperty("Accept", "application/json");
             if (data.optBoolean("anthropic")) {
                 conn.setRequestProperty("x-api-key", token);
                 conn.setRequestProperty("anthropic-version", "2023-06-01");
             } else if (!token.isEmpty()) conn.setRequestProperty("Authorization", "Bearer " + token);
-            byte[] body = data.getString("body").getBytes(UTF_8);
-            conn.setDoOutput(true);
-            conn.setFixedLengthStreamingMode(body.length);
-            try (var output = conn.getOutputStream()) { output.write(body); }
+            if (!listing) {
+                conn.setRequestProperty("Content-Type", "application/json");
+                byte[] body = data.getString("body").getBytes(UTF_8);
+                conn.setDoOutput(true);
+                conn.setFixedLengthStreamingMode(body.length);
+                try (var output = conn.getOutputStream()) { output.write(body); }
+            }
             int status = conn.getResponseCode();
             if (status != 200) return result.put("status", status);
             try (var input = conn.getInputStream()) {
@@ -118,7 +129,7 @@ final class AIBridge {
                 byte[] chunk = new byte[4096];
                 int n;
                 while ((n = input.read(chunk)) != -1) {
-                    if (response.size() + n > 65536) return result.put("status", 502);
+                    if (response.size() + n > (listing ? 4194304 : 65536)) return result.put("status", 502);
                     response.write(chunk, 0, n);
                 }
                 return result.put("status", status).put("text", new String(response.toByteArray(), UTF_8));

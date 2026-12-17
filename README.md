@@ -9,7 +9,7 @@
 - 点译文旁的喇叭听德语。点星星收藏句子，点 **朗读** 旁的书签记下这一页。两者都可以在 **收藏** 里找到。
 - 点书名选章节或跳到某一页。点 **Aa** 改字号或字体。点 **朗读** 听这一页。
 - 默认只在本机保存阅读数据。在多台设备上选择同一个文件夹，开启 **同步阅读数据**，即可同步进度、书签、收藏和缓存的译文与讲解。能打开文件夹的人也能看到这些内容。
-- 默认使用离线翻译。家长可点右上角的齿轮打开 **翻译设置**，开启 **智能翻译与讲解**，选择服务商，填写模型和 API 密钥。点 **测试连接** 后再 **保存**。
+- 默认使用离线翻译。家长可点右上角的齿轮打开 **翻译设置**，开启 **智能翻译与讲解**，选择服务商并填写 API 密钥。点 **加载模型**，从列表中选择模型，也可以手动输入模型名称。点 **测试连接** 后再 **保存**。
 - 开启后，点句子看译文，点 **讲解** 学词语和语法。打开一本书后，可以在翻译设置里填写这本书的人物译名和故事备注。请勿填写个人信息。
 - 智能翻译和讲解会把选中的句子、前后各两句、书名、作者、章节和备注发给所选服务。服务可能收费。关闭功能并保存即可删除密钥。机器翻译和讲解都可能出错。
 
@@ -43,7 +43,9 @@ Choose a trusted folder. Each device writes a readable `satztatze-<device-id>.js
 
 [See a sample translation and explanation on a phone](docs/explanation.png). The example uses a simulated response to show how the surrounding sentences clarify the meaning of *Bank*.
 
-Open the gear button **翻译设置** and enable **智能翻译与讲解**. A parent can select a provider, change the model, enter an API key, try **测试连接** and choose **保存**. The connection test sends a sample about a sleeping dog. It uses the chosen provider and may incur a charge. The switch is a preference, not an access control. Set spending limits with the provider.
+Open the gear button **翻译设置** and enable **智能翻译与讲解**. Select a provider and enter its API key, or leave a saved key in place. Tap **加载模型** to fetch the provider’s list. Search longer lists by model ID, tap a model, then choose **测试连接** and **保存**. The refresh button reloads the list. You can always type the model ID yourself.
+
+[See the model picker](docs/models.png). Loading the list sends a GET request to the provider with no book text, notes or translation prompt. Changing the provider, address or key clears the list. The app filters out models it can identify as unavailable or unsuited to chat. A listed model may still be incompatible with the translation request or require additional permissions. The connection test sends a sample about a sleeping dog and may incur a charge. Set spending limits with the provider.
 
 | Provider | Initial model | API |
 | --- | --- | --- |
@@ -54,7 +56,7 @@ Open the gear button **翻译设置** and enable **智能翻译与讲解**. A pa
 | Venice | `qwen3-235b-a22b-instruct-2507` | [Chat Completions](https://docs.venice.ai/api-reference/endpoint/chat/completions) |
 | Custom | Enter a model ID | OpenAI-compatible Chat Completions, optional bearer key |
 
-For a custom server, enter the full HTTPS endpoint or a base ending in `/v1`. A bare host uses `/v1/chat/completions`. Mac and web also allow HTTP on `localhost` and `127.0.0.1`, for example `http://127.0.0.1:11434/v1`. Use a trusted server. Redirects, URL credentials, query strings and fragments are blocked.
+For a custom server, enter the full HTTPS endpoint or a base ending in `/v1`. A bare host uses `/v1/chat/completions`. Mac and web also allow HTTP on `localhost` and `127.0.0.1`, for example `http://127.0.0.1:11434/v1`. Model discovery expects a sibling `/models` endpoint, such as `/v1/models`, that returns an OpenAI-compatible `data` array with model IDs. For other endpoints, enter the model manually. Use a trusted server. Redirects, URL credentials, query strings and fragments in the configured address are blocked.
 
 - **Translation** asks for a direct German to Simplified Chinese translation. Tapping **讲解** separately requests a short explanation of one expression or grammar point. Built-in translations stay intact and those stories support explanations too.
 - **Context** includes the sentence, up to two sentences on each side in the same chapter, title, author, chapter heading and any notes entered for that book. Open settings while reading to add names and story notes under **本书的人物和故事备注**. No automatic whole-book preparation runs. The provider receives the excerpts and may retain them under its policies. Only send text you are comfortable sharing.
@@ -109,11 +111,11 @@ The Mac build uses Electron. Set SIGN_IDENTITY to the SHA-1 of a valid Apple Dev
 
 ### Tests
 
-Install Playwright Chromium with npx playwright install chromium or point CHROME at an existing headless Chromium executable. Run npm test after the production build. The test generates EPUBs in memory, checks imports, translation, saved sentences, progress and removal, then opens the app offline in a fresh tab and translates a new sentence. The provider and lesson tests intercept API calls with synthetic responses. They verify request formats, timeout behavior, cache reuse and deletion, with no paid keys. Run node tests/screen.mjs to check narrow and wide layouts. On a Mac with the app installed in /Applications, node tests/mac.mjs opens a disposable profile and exercises the packaged translation engine, German voice and an authenticated loopback test server using a disposable key.
+Install Playwright Chromium with npx playwright install chromium or point CHROME at an existing headless Chromium executable. Run npm test after the production build. The test generates EPUBs in memory, checks imports, translation, saved sentences, progress and removal, then opens the app offline in a fresh tab and translates a new sentence. The provider, model picker and lesson tests intercept API calls with synthetic responses. They cover catalog pagination, selection, keyless custom servers and switching providers during a refresh. They verify request formats, timeout behavior, cache reuse and deletion, with no paid keys. Run node tests/screen.mjs to check narrow and wide layouts. On a Mac with the app installed in /Applications, node tests/mac.mjs opens a disposable profile and exercises the packaged translation engine, German voice and an authenticated loopback test server using a disposable key.
 
 The sync test in `npm test` connects two independent browser profiles to a simulated shared folder. It checks automatic imports, progress, bookmarks, stars, keyless cache reuse, privacy, disconnect and an incoming shared book. The Mac test also checks folder access across reloads with a temporary directory.
 
-Run `tests/webkit.sh` on macOS to check the native inbox and folder access, bundled iOS resource handler, illustrated EPUB import, translation and saved sentences in a temporary WebKit profile. Use `BUILD_TMP` to override the system temporary directory. The native Files picker, Share sheet, iCloud delivery and read-aloud controls still need testing on physical devices.
+Run `tests/webkit.sh` on macOS to check the native inbox and folder access, bundled iOS resource handler, illustrated EPUB import, translation and saved sentences in a temporary WebKit profile. Use `BUILD_TMP` to override the system temporary directory. Set `CHECK_PUBLIC_MODELS=1` to also exercise the Swift network bridge with the public Venice text catalog without a key. The native Files picker, Share sheet, iCloud delivery and read-aloud controls still need testing on physical devices.
 
 ## License
 
