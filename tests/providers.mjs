@@ -33,6 +33,7 @@ await ctx.route(/^https:\/\/(api\.openai\.com|api\.anthropic\.com|api\.mistral\.
 const p=await ctx.newPage()
 const L=sel=>p.locator(`${sel}:visible`).first()
 await p.goto(url)
+await L('.reader-menu').click()
 await L('.ai-settings').click()
 const dialog=p.locator('dialog:visible').first()
 const status=dialog.locator('[role=status]:visible').first()

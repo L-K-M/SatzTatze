@@ -38,7 +38,11 @@ try {
   const click=sel=>page.locator(sel).first().click()
   const check=(sel,text)=>page.locator(sel).filter({hasText:text}).first().waitFor()
   const fill=(id,value)=>page.locator('#ai-'+id).fill(value)
-  const settings=async()=>{await click('.ai-settings');await page.locator('dialog[open] #ai-enabled').waitFor()}
+  const settings=async(fromReader=true)=>{
+    if(fromReader)await click('.reader-menu')
+    await click('.ai-settings')
+    await page.locator('dialog[open] #ai-enabled').waitFor()
+  }
   const save=async()=>{
     await click('.ai-save')
     await page.locator('dialog').waitFor({state:'detached'})
@@ -66,6 +70,7 @@ try {
     r.onsuccess=()=>{r.result.close();resolve(true)}
   }))
   await launch()
+  await click('.reader-menu')
   await click('nav a[href="#saved"]')
   await check('.saved','一本旧书')
   await click('.saved a')
@@ -112,19 +117,25 @@ try {
   await check('.explanation','长椅')
   assert.equal(calls.length,4)
   if(process.env.SNAPSHOTS) {
-    if(await page.locator('.toast button').isVisible())await click('.toast button')
+    if(await page.locator('.snackbar .icon-btn').isVisible())await click('.snackbar .icon-btn')
     for(const width of [320,390,1200]){
       await page.setViewportSize({width,height:844})
-      await page.evaluate(()=>scrollTo(0,0))
+      await page.evaluate(()=>{document.activeElement.blur();scrollTo(0,0)})
       await page.mouse.move(0,0)
       assert.equal(await page.evaluate(()=>document.body.scrollWidth),width)
-      if(width===320)assert.ok(await page.locator('.meaning').evaluate(el=>el.offsetWidth>220))
+      // The translation shares its first row with two 48px touch targets.
+      assert.ok(await page.locator('.meaning').evaluate(el=>{
+        const actions=el.parentElement.querySelector('.answer-actions')
+        return el.offsetWidth>=180 && el.scrollWidth<=el.clientWidth &&
+          el.getBoundingClientRect().right<=actions.getBoundingClientRect().left
+      }))
       assert.ok(await page.locator('.explanation [role=status]').evaluate(el=>el.offsetWidth>220 && el.scrollWidth<=el.clientWidth))
-      await page.screenshot({path:'artifacts/lesson-'+width+'.png'})
+      await page.screenshot({path:'artifacts/lesson-'+width+'.png',animations:'disabled'})
       await settings()
-      await page.screenshot({path:'artifacts/settings-'+width+'.png'})
+      await page.screenshot({path:'artifacts/settings-'+width+'.png',animations:'disabled'})
       assert.ok(await page.locator('dialog').evaluate(el=>el.scrollWidth<=el.clientWidth))
       await page.keyboard.press('Escape')
+      await page.locator('dialog').waitFor({state:'detached'})
     }
   }
   await click('#line-1')
@@ -172,12 +183,13 @@ try {
   await click('#line-0')
   await check('.answer','离线翻译')
   assert.equal(calls.length,7)
+  await click('.reader-menu')
   await click('nav a[href="#shelf"]')
   await click('[aria-label="移除 Im Park"]')
   await click('.danger')
   await page.locator('[aria-label="移除 Im Park"]').waitFor({state:'detached'})
   assert.equal(await cacheSize(),1)
-  await settings()
+  await settings(false)
   await click('.cache-options summary')
   await click('.cache-options button')
   await click('.cache-options button')

@@ -9,7 +9,8 @@ final class ReaderAssets: NSObject, WKURLSchemeHandler {
         "html": "text/html", "js": "text/javascript", "css": "text/css",
         "png": "image/png", "svg": "image/svg+xml", "woff2": "font/woff2",
         "wasm": "application/wasm", "webmanifest": "application/manifest+json",
-        "spm": "application/octet-stream", "bin": "application/octet-stream"
+        "spm": "application/octet-stream", "bin": "application/octet-stream",
+        "traineddata": "application/octet-stream"
     ]
 
     init(root: URL) {

@@ -8,7 +8,7 @@ export function importFile(file:File) {
     function fail(reason:string) {
       close()
       reject(Error(reason==='large'?'这本书太大了，请试试较小的 EPUB。':
-        reason==='empty'?'没找到可阅读的文字，请选择文字版 EPUB。':
+        reason==='empty'?'这本 EPUB 里没有可显示的文字或图片。':
         '无法打开，请选择完整、未加密的 EPUB。'))
     }
     worker.onmessage = ({data}) => {

@@ -10,6 +10,7 @@ import android.provider.DocumentsContract;
 import android.util.Base64;
 import android.webkit.JavascriptInterface;
 import android.webkit.WebView;
+import android.widget.Toast;
 import androidx.activity.ComponentActivity;
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
@@ -26,16 +27,15 @@ import java.util.regex.Pattern;
 import static java.nio.charset.StandardCharsets.UTF_8;
 
 // Only the bundled main document can use this bridge. JS names a file, never a path or a URI:
-// every file is resolved as a direct child of the persisted user-chosen tree, and only a
-// display name is ever returned.
+// every file is a direct child of either the user-chosen tree or the private EPUB inbox.
 final class FolderBridge {
     private static final String PAGE = "https://appassets.androidplatform.net/index.html";
     private static final String KEY = "folder";
     private static final int READ = Intent.FLAG_GRANT_READ_URI_PERMISSION;
     private static final int FLAGS = Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION;
-    private static final int CHUNK = 262144;
+    static final int CHUNK = 262144;
     private static final int MAX_JSON = 8 * 1024 * 1024;
-    private static final int MAX_EPUB = 64 * 1024 * 1024;
+    static final int MAX_EPUB = 64 * 1024 * 1024;
     private static final int MAX_MESSAGE = 24 * 1024 * 1024;
     private static final Pattern EPUB = Pattern.compile("^[^/\\\\]{1,250}[.]epub$", Pattern.CASE_INSENSITIVE);
     private static final Pattern JSON_NAME = Pattern.compile("^satztatze-[a-f0-9]{32}[.]json$");
@@ -46,6 +46,7 @@ final class FolderBridge {
     private final ComponentActivity activity;
     private final WebView reader;
     private final SharedPreferences prefs;
+    private final EpubInbox inbox;
     private final ActivityResultLauncher<Uri> picker;
     private final ThreadPoolExecutor io = new ThreadPoolExecutor(1, 1, 10, TimeUnit.SECONDS,
             new ArrayBlockingQueue<>(4));
@@ -55,8 +56,35 @@ final class FolderBridge {
     FolderBridge(ComponentActivity activity, WebView web) {
         this.activity = activity;
         this.reader = web;
+        this.inbox = new EpubInbox(activity.getCacheDir());
         this.prefs = activity.getPreferences(android.content.Context.MODE_PRIVATE);
         this.picker = activity.registerForActivityResult(new ActivityResultContracts.OpenDocumentTree(), this::chosen);
+    }
+
+    // The initial inbox scan and subsequent copies run on the same serial queue.
+    // A running reader also needs a wake-up when a new intent arrives.
+    void open(Intent intent) {
+        if (!Intent.ACTION_VIEW.equals(intent.getAction())
+                || (intent.getFlags() & Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0) return;
+        Uri uri = intent.getData();
+        if (uri == null || !"content".equals(uri.getScheme())) return;
+        try {
+            io.execute(() -> {
+                try {
+                    inbox.receive(activity.getContentResolver(), uri, intent.getType());
+                    reader.post(() -> {
+                        if (!closed) reader.evaluateJavascript("window.dispatchEvent(new Event('booksAvailable'))", null);
+                    });
+                } catch (EpubInbox.TooLarge ex) { openFailed(R.string.epub_too_large); }
+                catch (Exception ex) { openFailed(R.string.open_epub_failed); }
+            });
+        } catch (RejectedExecutionException ex) { openFailed(R.string.open_epub_failed); }
+    }
+
+    private void openFailed(int message) {
+        reader.post(() -> {
+            if (!closed) Toast.makeText(activity, message, Toast.LENGTH_LONG).show();
+        });
     }
 
     void close() {
@@ -94,6 +122,7 @@ final class FolderBridge {
     // A null result means the reply is sent later (folder picker).
     private JSONObject perform(int id, JSONObject request) throws Exception {
         String op = request.optString("op", "");
+        if (request.optBoolean("inbox")) return inbox.perform(op, request);
         ContentResolver resolver = activity.getContentResolver();
         if ("status".equals(op)) {
             return new JSONObject().put("name", prefs.getString("folderName", ""));

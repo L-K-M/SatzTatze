@@ -82,18 +82,22 @@ function App() {
       if((e.ctrlKey||e.metaKey)&&e.key==='o'){e.preventDefault();input.current?.click()}
     }
     window.addEventListener('keydown',importShortcut)
-    // Floating controls sit above the navigation bar, whose height grows with the text size.
-    const measure=()=>document.documentElement.style.setProperty('--nav-h',(bar.current?.offsetHeight||0)+'px')
-    const observer=new ResizeObserver(measure)
-    observer.observe(bar.current!)
     syncBack()
     return ()=>{
-      observer.disconnect()
       window.removeEventListener('storage',storage)
       window.removeEventListener('hashchange',onRoute)
       window.removeEventListener('keydown',importShortcut)
     }
   },[])
+  useEffect(()=>{
+    window.SatzTatzeShell?.reading?.(view==='read')
+    // The reader has its own footer. Measure the tabs only where they appear.
+    const tabs=bar.current
+    if(!tabs)return
+    const observer=new ResizeObserver(()=>document.documentElement.style.setProperty('--nav-h',tabs.offsetHeight+'px'))
+    observer.observe(tabs)
+    return ()=>observer.disconnect()
+  },[view])
   useEffect(()=>{
     if(!ready) return
     let alive=true
@@ -175,17 +179,19 @@ function App() {
   const page=valid(p)?Number(p):0
   const selected=valid(i)?Number(i):firstLine.current?1:-1
   const pick=()=>input.current?.click()
-  return <div class="app" onDragOver={e=>{e.preventDefault();setDrag(true)}} onDragLeave={e=>{if(!e.relatedTarget)setDrag(false)}}
+  return <div class={view==='read'?'app reading':'app'} onDragOver={e=>{e.preventDefault();setDrag(true)}} onDragLeave={e=>{if(!e.relatedTarget)setDrag(false)}}
     onDrop={e=>{e.preventDefault();setDrag(false);if(e.dataTransfer)void add(Array.from(e.dataTransfer.files))}}>
     <div class="status-scrim" aria-hidden="true"/>
+    {view!=='read' && <>
     <a class="rail-brand" href="#shelf" aria-label="SatzTatze 书架" title="SatzTatze"><img alt="" src="./fox.svg"/></a>
     <nav ref={bar} class="nav" aria-label="主要">
       {nav.map(({name,Icon,id:tab})=><a key={tab} class="nav-item" aria-current={view===tab?'page':undefined}
-        href={tab==='read'?(view==='read'?route:resume()):'#'+tab}>
+        href={tab==='read'?resume():'#'+tab}>
         <span class="nav-icon"><Icon size={24} strokeWidth={view===tab?2.25:1.75}/></span>
         <span class="nav-label">{name}</span>
       </a>)}
     </nav>
+    </>}
     <div class="content">
       {!ready ? <Loading label="正在打开书架…"/> : view==='read' ?
         book?.id===id && entry ? <Reader key={route} {...{book,entry,saved,toggle,warn,selected,ai}} requested={page}

@@ -6,13 +6,13 @@ import {type Config,lesson,passage,sharedLesson} from './ai'
 import {reveal} from './common'
 
 type Props={
-  entry:Entry; chapter:Chapter; item:Sentence; ai:Config|null; tapped:boolean
+  entry:Entry; chapter:Chapter; item:Sentence; ai:Config|null; tapped:boolean; inline:boolean
   saved?:Saved; playing:boolean; listen:()=>void; save:(text:string,source:Saved['source'])=>void
 }
 
 // Keep one answer stable for as long as it is open. A late response populates
 // the cache in lesson() and can be used on the next tap.
-export function Answer({entry,chapter,item,ai,tapped,saved,playing,listen,save}:Props) {
+export function Answer({entry,chapter,item,ai,tapped,saved,playing,listen,save,inline}:Props) {
   const bubble=useRef<HTMLDivElement>(null)
   const [answer,setAnswer]=useState(()=>({text:item.zh||saved?.zh||'',source:saved?.source??'offline'}))
   const [failed,setFailed]=useState(false)
@@ -77,7 +77,7 @@ export function Answer({entry,chapter,item,ai,tapped,saved,playing,listen,save}:
 
   useLayoutEffect(()=>{
     const el=bubble.current
-    if(!el)return
+    if(!el || !inline)return
     // Keep the answer clear of the floating page controls.
     reveal(el,el.previousElementSibling)
   },[answer,failed,open,explanation,explainFailed])

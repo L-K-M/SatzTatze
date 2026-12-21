@@ -22,7 +22,7 @@ type DialogProps = {
   title: string
   close: () => void
   // A sheet holds tools (contents, settings). An alert asks or tells one thing.
-  variant?: 'sheet' | 'alert'
+  variant?: 'sheet' | 'alert' | 'progress'
   actions?: ComponentChildren
   // While locked (for example during a save) the dialog stays open.
   locked?: boolean
@@ -44,7 +44,7 @@ export function Dialog({title,close,variant='sheet',actions,locked,children}:Dia
   }
   function dismiss(how:'animated'|'dragged'='animated') {
     if (closing || finished.current || locked) return
-    if (reduced()) return finish()
+    if (variant==='progress' || reduced()) return finish()
     setClosing(how)
     setTimeout(finish, 190)
   }
@@ -52,9 +52,30 @@ export function Dialog({title,close,variant='sheet',actions,locked,children}:Dia
   useEffect(()=>{
     const el = ref.current!
     const last = document.activeElement
+    // A scanned page can be pinched and panned. Position the prompt before
+    // showModal focuses Cancel, so the browser doesn't pan away from the tap.
+    const viewport=variant==='progress' && window.visualViewport
+    function center() {
+      if(!viewport)return
+      el.style.left=viewport.offsetLeft+viewport.width/2+'px'
+      el.style.top=viewport.offsetTop+viewport.height/2+'px'
+      el.style.scale=String(1/viewport.scale)
+    }
+    if(viewport) {
+      center()
+      viewport.addEventListener('resize',center)
+      viewport.addEventListener('scroll',center)
+    }
     el.showModal()
     trackModal(true)
     return ()=>{
+      if(viewport) {
+        viewport.removeEventListener('resize',center)
+        viewport.removeEventListener('scroll',center)
+      }
+      // Closing a replaced sheet queues a close event. It must not dismiss
+      // the new sheet that the user just chose from the reader menu.
+      finished.current = true
       trackModal(false)
       if (el.open) el.close()
       // Return focus to the control that opened the dialog, or to the screen heading if that control is gone.
@@ -89,9 +110,11 @@ export function Dialog({title,close,variant='sheet',actions,locked,children}:Dia
   }
 
   const grab = variant==='sheet' ? {onPointerDown:down,onPointerMove:move,onPointerUp:up,onPointerCancel:up} : {}
-  return <dialog ref={ref} aria-labelledby="dialogTitle" aria-busy={locked||undefined} class={variant+(closing?' closing '+closing:'')}
+  return <dialog ref={ref} aria-labelledby="dialogTitle" aria-busy={locked||undefined}
+    aria-describedby={variant==='progress'?'progressDescription':undefined}
+    class={(variant==='progress'?'alert progress':variant)+(closing?' closing '+closing:'')}
     onCancel={e=>{e.preventDefault();dismiss()}} onClose={finish}
-    onClick={e=>{if(e.target===e.currentTarget) dismiss()}}>
+    onClick={e=>{if(variant!=='progress' && e.target===e.currentTarget) dismiss()}}>
     <div class="panel wh-controls">
       <header class="panel-head" {...grab}>
         {variant==='sheet' && <span class="handle" aria-hidden="true"/>}

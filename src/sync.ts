@@ -32,7 +32,7 @@ function decode(text:string,allowed:Set<string>):Snapshot {
   }
   for(const [key,v] of Object.entries(source.marks) as [string,RecordValue][]){
     const [book,page,index]=key.split('/')
-    if(!allowed.has(book)||!validPage(+page)||!/^\w+\/(0|[1-9]\d*)\/([0-4]|mark)$/.test(key)||!v||!validTime(date(v)))continue
+    if(!allowed.has(book)||!validPage(+page)||!/^\w+\/(0|[1-9]\d*)\/(0|[1-9]\d?|1\d\d|mark)$/.test(key)||!v||!validTime(date(v)))continue
     if(typeof v==='number'){result.marks[key]=v;continue}
     if(typeof v.de!=='string'||v.de.length>600||typeof v.zh!=='string'||v.zh.length>1600)continue
     const bookmark=index==='mark'

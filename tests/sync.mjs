@@ -13,7 +13,7 @@ const note='狐狸叫 Finn。'
 const click=(page,sel)=>page.locator(sel).first().click()
 const check=(page,sel,text)=>page.locator(sel).filter({hasText:text}).first().waitFor()
 const rerun=page=>page.evaluate(()=>window.dispatchEvent(new Event('booksAvailable')))
-async function device(ios,width) {
+async function device(platform,width) {
   const page=await browser.newPage({viewport:{width,height:810}})
   page.setDefaultTimeout(8000)
   page.on('pageerror',err=>errors.push(err.message))
@@ -37,13 +37,20 @@ async function device(ios,width) {
     store.delete(name)
     return {}
   })
-  await page.addInitScript(ios=>{
-    if(ios)window.webkit={messageHandlers:{folders:{postMessage:window.files}}}
+  await page.addInitScript(platform=>{
+    if(platform==='ios')window.webkit={messageHandlers:{folders:{postMessage:window.files}}}
+    else if(platform==='android')window.AndroidFolders={send(id,message){
+      window.files(JSON.parse(message)).then(reply=>window.folderReply(id,reply))
+    }}
     else window.SatzTatzeFiles={call:window.files}
-  },ios)
+  },platform)
   await page.route('https://example.invalid/**',route=>route.fulfill({json:{choices:[{
     message:{content:route.request().postDataJSON().messages[0].content.includes('Explain one')?'狐狸叫 Finn。':'我们跑向长椅。'}
   }]}}))
+  if(platform==='android'){
+    await page.goto(server.resolvedUrls.local[0])
+    return page
+  }
   await page.goto(server.resolvedUrls.local[0]+'#shelf')
   await click(page,'.folder-link')
   await click(page,'.choose-folder')
@@ -52,7 +59,7 @@ async function device(ios,width) {
   return page
 }
 const sync=async p=>{
-  if(!await p.locator('dialog[open]').count())await click(p,'.folder-link')
+  if(!await p.locator('.folder-options').count())await click(p,'.folder-link')
   await click(p,'.check-folder')
   await check(p,'.folder-options [role=status]','已同步')
   await p.keyboard.press('Escape')
@@ -63,10 +70,11 @@ const enable=async p=>{
   await p.keyboard.press('Escape')
 }
 try{
-  const a=await device(true,390)
+  const a=await device('ios',390)
   assert.equal(folder.size,1)
   await enable(a)
   await click(a,'.tile a')
+  await click(a,'.reader-menu')
   await click(a,'.ai-settings')
   await click(a,'#ai-enabled')
   await a.locator('#ai-provider').selectOption('custom')
@@ -84,12 +92,13 @@ try{
   await check(a,'.meaning',answer)
   await click(a,'.save')
   await click(a,'.next')
+  await click(a,'.reader-menu')
   await click(a,'.bookmark')
   await a.locator('.bookmark[aria-pressed=true]').waitFor()
   await click(a,'nav a[href="#shelf"]')
   await sync(a)
   assert.equal(folder.size,2)
-  const b=await device(false,320)
+  const b=await device('mac',320)
   await enable(b)
   assert.equal(folder.size,3)
   await check(b,'.tile','读到第 2 页')
@@ -105,6 +114,7 @@ try{
   await check(b,'.meaning',answer)
   await click(b,'.explain')
   await check(b,'.explanation',note)
+  await click(b,'.reader-menu')
   await click(b,'nav a[href="#shelf"]')
   await sync(b)
   await rerun(a)
@@ -112,6 +122,7 @@ try{
   await check(a,'.pageNumber','2 / 3')
   await click(a,'.resume-sync')
   await check(a,'.pageNumber','1 / 3')
+  await click(a,'.reader-menu')
   await click(a,'nav a[href="#shelf"]')
   await sync(a)
   await check(a,'.tile','1 / 3 页')
@@ -138,9 +149,39 @@ try{
   const shared=epub('Per Mail','Guten Tag!')
   inbox.set('0'.repeat(36)+'-Mail.epub',shared.buffer)
   await rerun(a)
-  await check(a,'.contents','Per Mail')
+  await a.locator('.reader[aria-label="Per Mail"]').waitFor()
   assert.equal(inbox.size,0)
   assert.equal(folder.size,4)
+  await a.close()
+  await b.close()
+
+  // An Android VIEW can arrive before the reader starts, with no linked folder.
+  // A second VIEW arrives with a fresh private filename for the same book.
+  inbox.set('1'.repeat(36)+'-Post.epub',shared.buffer)
+  const android=await device('android',390)
+  await android.locator('.reader[aria-label="Per Mail"]').waitFor()
+  assert.equal(inbox.size,0)
+  await click(android,'.next')
+  await check(android,'.pageNumber','2 / 3')
+  await click(android,'.reader-menu')
+  await click(android,'nav a[href="#shelf"]')
+  await click(android,'.folder-link')
+  assert.doesNotMatch(await android.locator('.folder-options').innerText(),/iCloud/)
+  await android.keyboard.press('Escape')
+  inbox.set('2'.repeat(36)+'-Post.epub',shared.buffer)
+  await rerun(android)
+  await android.locator('.reader[aria-label="Per Mail"]').waitFor()
+  await check(android,'.pageNumber','2 / 3')
+  assert.equal(inbox.size,0)
+  if(process.env.SNAPSHOTS)await android.screenshot({path:'artifacts/android-epub.png'})
+  await click(android,'.reader-menu')
+  await click(android,'nav a[href="#shelf"]')
+  await check(android,'.tile.imported','Per Mail')
+  assert.equal(await android.locator('.tile.imported').count(),1)
+  inbox.set('3'.repeat(36)+'-Broken.epub',Buffer.from('broken'))
+  await rerun(android)
+  await check(android,'[role=status]','未能导入')
+  assert.equal(inbox.size,0)
   assert.deepEqual(errors,[])
-  console.log('Folder opt-in, independent devices, progress, bookmarks, stars, private cache reuse, removal, disconnect and shared EPUB passed')
+  console.log('Folder opt-in, independent devices, progress, bookmarks, stars, private cache reuse, removal, disconnect, iOS sharing and Android EPUB open/resume passed')
 } finally {await browser.close();await server.close()}

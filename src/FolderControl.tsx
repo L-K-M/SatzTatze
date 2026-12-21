@@ -1,7 +1,7 @@
 import {useEffect,useRef,useState} from 'preact/hooks'
 import {FolderSync,FolderOpen,RefreshCw} from 'lucide-preact'
 import {Dialog} from './common'
-import {command,folderAvailable,inboxAvailable,readFile,type Item} from './folders'
+import {command,folderAvailable,inboxAvailable,iosFolders,readFile,type Item} from './folders'
 import {importFile} from './import'
 import {addBook,read,write,library,syncing} from './storage'
 import {syncReading} from './sync'
@@ -24,7 +24,7 @@ async function receive() {
       const file=await readFile(item,true)
       const {entry,book}=await importFile(file).catch(async error=>{
         // Rejected EPUBs must not keep the inbox retrying a broken archive.
-        // Only discard the extension's private copy, never a user's original.
+        // Only discard the private copy, never a user's original.
         await command({op:'ack',name:item.name,inbox:true})
         throw error
       })
@@ -180,8 +180,8 @@ export function useFolders(ready:boolean,refresh:()=>Promise<void>,warn:(s:strin
       </button>}
     </>}>
       <div class="folder-options">
-        <p>{inboxAvailable?'从 iCloud 云盘选择一个文件夹。':'选择一个文件夹。'}打开应用或回到应用时，会自动导入其中的新 EPUB。移除书架上的书会保留原文件。</p>
-        {inboxAvailable && !name && <p>只想导入一本书？也可以在“文件”中分享 EPUB，选择 SatzTatze。</p>}
+        <p>{iosFolders?'从 iCloud 云盘选择一个文件夹。':'选择一个文件夹。'}打开应用或回到应用时，会自动导入其中的新 EPUB。移除书架上的书会保留原文件。</p>
+        {iosFolders && !name && <p>只想导入一本书？也可以在“文件”中分享 EPUB，选择 SatzTatze。</p>}
         {name && <>
           <div class="folder-name"><FolderOpen size={22}/><strong>{name}</strong></div>
           <label class="ai-switch">同步阅读数据

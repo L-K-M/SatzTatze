@@ -3,6 +3,7 @@
 import {createHash} from "node:crypto"
 import {readFileSync, existsSync, writeFileSync, mkdirSync, cpSync} from "node:fs"
 import {execFileSync} from "node:child_process"
+import {gunzipSync} from 'node:zlib'
 const files = JSON.parse(readFileSync("scripts/models.json"))
 mkdirSync("public/models", {recursive:true})
 cpSync("node_modules/@browsermt/bergamot-translator/worker","public/engine",{recursive:true})
@@ -15,3 +16,11 @@ for(const {hash,filename,location} of files) {
   if(digest(data) !== hash) throw new Error("Bad digest for "+filename)
   writeFileSync(path,data)
 }
+
+// OCR runs in a local worker with bundled German language data.
+mkdirSync('public/ocr',{recursive:true})
+cpSync('node_modules/tesseract.js/dist/worker.min.js','public/ocr/worker.min.js')
+for (const core of ['tesseract-core-lstm','tesseract-core-simd-lstm'])
+  for(const ext of ['js','wasm'])
+    cpSync('node_modules/tesseract.js-core/'+core+'.'+ext,'public/ocr/'+core+'.'+ext)
+writeFileSync('public/ocr/deu.traineddata',gunzipSync(readFileSync('node_modules/@tesseract.js-data/deu/4.0.0_best_int/deu.traineddata.gz')))

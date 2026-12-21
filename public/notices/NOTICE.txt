@@ -7,3 +7,15 @@ https://github.com/mozilla/translations
 https://firefox.settings.services.mozilla.com/v1/buckets/main/collections/translations-models/records
 Model URLs and SHA-256 checksums are listed in models.json relative to https://firefox-settings-attachments.cdn.mozilla.net/
 Literata and Nunito, Latin variable fonts via Fontsource 5.3.1. See licenses and digests alongside this notice.
+
+On-device German text recognition
+Tesseract.js 7.0.0 and tesseract.js-core 6.1.2, Apache License 2.0
+https://github.com/naptha/tesseract.js
+https://github.com/naptha/tesseract.js-core
+German language data from @tesseract.js-data/deu 1.0.0 (4.0.0_best_int)
+https://github.com/naptha/tessdata
+https://github.com/tesseract-ocr/tessdata_fast
+See Apache-2.0.txt and tesseract-worker.txt for license and worker notices.
+WebAssembly feature detection: wasm-feature-detect 1.10.1, Apache License 2.0
+https://github.com/GoogleChromeLabs/wasm-feature-detect
+Android also bundles Tesseract4Android 4.9.0. See ocr-android.txt and Apache-2.0.txt.

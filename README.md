@@ -3,13 +3,14 @@
 打开书，点一句德语，就能看到中文。再点一次，译文就会收起来。
 
 - **导入 EPUB** 可以一次选多本书。也可以把文件拖到电脑窗口里。
+- 在扫描页上，直接点图片里的德语句子。第一次会弹出文字识别进度，点 **取消** 可以停止。识别后，句子会标成黄色，同时显示中文。再点一次收起译文。也可以点右下角的 **点译** 看整页文字，点 **原图** 回到图片。手写字和插图附近的文字可能认错。
 - 在 **书架** 上按书名或作者查找。第一次来，可以先读《小狐狸》。
 - 在 iPhone 或 iPad 上，也可以在“文件”或“邮件”中分享 EPUB，选择 **SatzTatze**，点 **完成**，再打开应用。
 - 要自动导入新书，点 **书架 → 连接图书文件夹 → 选择文件夹**，选一个 iCloud 云盘文件夹。把 EPUB 直接放在这个文件夹里。打开应用或回到应用时，书架会自动更新。
-- 点译文旁的喇叭听德语。点星星收藏句子，点页面顶部的书签记下这一页。两者都可以在 **收藏** 里找到。
-- 左右滑动或点底部的箭头翻页。点书名或页码选章节，或跳到某一页。点 **Aa** 改字号或字体。点 **朗读** 听这一页。
+- 点译文旁的喇叭听德语。点星星收藏句子，点 **菜单 → 添加书签** 记下这一页。两者都可以在 **收藏** 里找到。
+- 左右滑动或点底部的箭头翻页。点页码选章节，或跳到某一页。点小狐狸旁的 **菜单 → 阅读设置** 改字号或字体。点 **朗读** 听这一页。
 - 默认只在本机保存阅读数据。在多台设备上选择同一个文件夹，开启 **同步阅读数据**，即可同步进度、书签、收藏和缓存的译文与讲解。能打开文件夹的人也能看到这些内容。
-- 默认使用离线翻译。家长可点右上角的齿轮打开 **翻译设置**，开启 **智能翻译与讲解**，选择服务商并填写 API 密钥。点 **加载模型**，从列表中选择模型，也可以手动输入模型名称。点 **测试连接** 后再 **保存**。
+- 默认使用离线翻译。家长可点 **菜单 → 翻译设置**，开启 **智能翻译与讲解**，选择服务商并填写 API 密钥。点 **加载模型**，从列表中选择模型，也可以手动输入模型名称。点 **测试连接** 后再 **保存**。
 - 开启后，点句子看译文，点 **讲解** 学词语和语法。打开一本书后，可以在翻译设置里填写这本书的人物译名和故事备注。请勿填写个人信息。
 - 智能翻译和讲解会把选中的句子、前后各两句、书名、作者、章节和备注发给所选服务。服务可能收费。关闭功能并保存即可删除密钥。机器翻译和讲解都可能出错。
 
@@ -17,9 +18,13 @@
 
 ## Reading and privacy
 
-Select one or more DRM-free, text-based EPUB files with **导入 EPUB**. The Mac app also supports drag and drop and Command-O. Swipe left or right, tap the arrows at the bottom of the page, or use the left and right arrow keys to turn pages. On Android, the back gesture closes an open sheet before it leaves the reader. Tap a sentence for its Simplified Chinese translation. Four original illustrated stories include sentence-aligned translations so a child can try the reader before importing a book.
+Select one or more DRM-free EPUB files with **导入 EPUB**. You can turn scanned pages and pinch to zoom. The Mac app also supports drag and drop and Command-O. Swipe left or right, tap the arrows at the bottom of the page, or use the left and right arrow keys to turn pages. Tap the page number to jump to a page or chapter. Tap the fox or the blank middle of the page for the bookshelf, favorites, bookmarks and settings. Tapping empty space at either edge turns the page. On Android, swipe in from a screen edge to reveal the system bars. The back gesture closes an open sheet before it leaves the reader. Tap a sentence for its Simplified Chinese translation. Four original illustrated stories include sentence-aligned translations so a child can try the reader before importing a book.
 
 By default, translation runs locally with [Bergamot](https://github.com/browsermt/bergamot-translator) and [Mozilla translation models](https://github.com/mozilla/translations), first from German to English, then from English to Simplified Chinese. Names, idioms and pronouns can change in either step. A machine translation is marked 机器翻译. The voice controls use a local German voice if installed. Audio is independent of translation.
+
+On a scanned page, tap a German sentence directly in the picture. The first tap starts text recognition for that page. The progress dialog closes automatically when recognition finishes. Tap **取消** to stop it. The sentence is highlighted in yellow and the translation appears alongside the recognized German. Tap the sentence again to close it, or tap another sentence to translate it. The speaker plays the German. To read the whole page as text, tap **点译** at the bottom right. Tap **原图** to return to the picture. The bookmark control is in the fox menu. Handwriting, ruled lines and illustrations can cause recognition errors.
+
+Recognition runs locally using the bundled German model. Android uses native Tesseract. Other platforms and the Android fallback use WebAssembly with SIMD acceleration where available. The page image stays on the device. While the book is open, tapping another sentence on a recognized page reuses the text and word positions in memory. If you enable the optional online translation service, tapping a sentence uses the same text and context settings as other books. Saved sentences and translations follow the usual storage and sync settings.
 
 The app stores a reading copy in IndexedDB. It saves the current page per book, display preferences and last book in local storage. Each app, device, user profile and web origin has its own data by default. Keep the original EPUBs. Clearing app or site storage removes local reading copies and saved sentences. Removing an imported book deletes its local reading data and leaves the original file intact.
 
@@ -27,13 +32,15 @@ The app stores a reading copy in IndexedDB. It saves the current page per book, 
 
 ## Adding books and reading across devices
 
+**On Android**, open an EPUB in GoodDrive or a file manager and choose **SatzTatze**. The reader imports a local copy and opens it. Opening the same file again resumes your saved page. You don’t need to link a folder.
+
 **For a single book on iPhone or iPad**, share an EPUB from Files or Mail, choose **SatzTatze**, tap **完成** and open the app to finish importing. When iOS offers **Open in SatzTatze**, including for an AirDrop transfer, you can open the EPUB directly. These imports are local copies.
 
 **For a family library**, create a folder such as `SatzTatze` in iCloud Drive and put the EPUBs directly inside it. On each iPhone, iPad or Mac, go to **书架 → 连接图书文件夹 → 选择文件夹** and select that folder. Android and browsers with a directory picker can also link folders. To include them in the same library, use a storage provider that makes the same folder accessible on all devices.
 
 SatzTatze checks for new books when you open or return to the app and about every 45 seconds while it's active. Use **同步文件夹 → 立即检查** for a manual scan. Cloud files may take time to arrive. Subfolders are skipped. The app never moves, deletes or uploads EPUBs. If you remove a reading copy, use **导入 EPUB** to restore it. To make a manually imported book available everywhere, put the original in the linked folder.
 
-**Reading sync is optional.** Turn on **同步阅读数据** on each device to share progress, page bookmarks, starred sentences and cached translations and explanations for the folder's books and the built-in stories. The bookmark at the top of the page saves it. The star beside a translation saves a sentence. Both appear under **收藏**. If another device has a newer position while you're reading, tap the prompt to continue there.
+**Reading sync is optional.** Turn on **同步阅读数据** on each device to share progress, page bookmarks, starred sentences and cached translations and explanations for the folder's books and the built-in stories. Choose **菜单 → 添加书签** to bookmark a page. The star beside a translation saves a sentence. Both appear under **收藏**. If another device has a newer position while you're reading, tap the prompt to continue there.
 
 Choose a trusted folder. Each device writes a readable `satztatze-<device-id>.json` file. Anyone with folder access can read saved text and answers. API keys, provider settings and the notes field stay out of these files. Progress and bookmarks take priority over older cached answers within the 8 MiB limit per file. A paired device can reuse new answers without a key. **断开连接** stops folder access and keeps imported copies and existing files.
 
@@ -43,7 +50,7 @@ Choose a trusted folder. Each device writes a readable `satztatze-<device-id>.js
 
 [See a sample translation and explanation on a phone](docs/explanation.png). The example uses a simulated response to show how the surrounding sentences clarify the meaning of *Bank*.
 
-Open **翻译设置** with the 文A button at the top of the shelf or reader, and enable **智能翻译与讲解**. Select a provider and enter its API key, or leave a saved key in place. Tap **加载模型** to fetch the provider’s list. Search longer lists by model ID, tap a model, then choose **测试连接** and **保存**. The refresh button reloads the list. You can always type the model ID yourself.
+Open **翻译设置** from the bookshelf or the reader’s **菜单**, and enable **智能翻译与讲解**. Select a provider and enter its API key, or leave a saved key in place. Tap **加载模型** to fetch the provider’s list. Search longer lists by model ID, tap a model, then choose **测试连接** and **保存**. The refresh button reloads the list. You can always type the model ID yourself.
 
 [See the model picker](docs/models.png). Loading the list sends a GET request to the provider with no book text, notes or translation prompt. Changing the provider, address or key clears the list. The app filters out models it can identify as unavailable or unsuited to chat. A listed model may still be incompatible with the translation request or require additional permissions. The connection test sends a sample about a sleeping dog and may incur a charge. Set spending limits with the provider.
 
@@ -66,7 +73,7 @@ For a custom server, enter the full HTTPS endpoint or a base ending in `/v1`. A 
 
 ## Format and limits
 
-The book importer runs in a worker. It uses the EPUB container, package metadata, manifest and linear spine. Each text document becomes a chapter. The app repaginates the text for learning, with up to five sentences on a page. Page numbers belong to this edition. It supports local raster covers and selected inline pictures. It does not reproduce publisher CSS, tables, embedded fonts, scripted content, fixed layouts or every illustration. Scans need a text layer. DRM, OCR and remote catalogs are outside this build.
+The book importer runs in a worker. It uses the EPUB container, package metadata, manifest and linear spine. The app repaginates EPUB text with up to five sentences per page. Text recognized from a scan stays on its original page and scrolls vertically. Standalone local raster images, including scans referenced by SVG image elements, get their own pages in reading order. A book that previously opened as a single page can recover additional pictures from its local reading copy in the order they were stored. Page numbers belong to this edition. The app does not reproduce publisher CSS, tables, embedded fonts, scripted content, complex fixed layouts or every illustration. DRM and remote catalogs are outside this build.
 
 Each file can be up to 64 MiB compressed and 128 MiB expanded. Individual entries are limited to 24 MiB, markup to 6 MiB per file, and raster pictures to 10 MiB. Imports are sequential. An invalid file is reported separately. Reimporting identical bytes leaves progress intact.
 
@@ -96,7 +103,7 @@ The script regenerates the Xcode project from `ios/project.yml`. It unsets `XCOD
 
 ### Android
 
-Build the web assets first. Use JDK 21, Android SDK 37 and a current Android System WebView. The WebView loads bundled resources only. The app uses the system document picker and requests Internet permission for the optional HTTPS translation bridge.
+Build the web assets first. Use JDK 21, Android SDK 37 and a current Android System WebView. Gradle fetches [Tesseract4Android](https://github.com/adaptech-cz/Tesseract4Android) from JitPack on the first build. The WebView loads bundled resources only. The app uses the system document picker and requests Internet permission for the optional HTTPS translation bridge.
 
 ```sh
 cd android
@@ -105,13 +112,15 @@ cd android
 
 The development APK is android/app/build/outputs/apk/debug/app-debug.apk. Keep the same signing key for updates.
 
+With the APK installed, set `ANDROID_SERIAL` to the test device and run `sh tests/android-open.sh` with `adb` on your path. This checks Android’s app chooser matching without opening a book.
+
 ### Apple silicon Mac
 
 The Mac build uses Electron. Set SIGN_IDENTITY to the SHA-1 of a valid Apple Development identity and BUILD_TMP to a writable scratch directory. Run npm run mac after npm run build. The signed app is written under artifacts/SatzTatze-darwin-arm64. This is a local development build.
 
 ### Tests
 
-Install Playwright Chromium with npx playwright install chromium or point CHROME at an existing headless Chromium executable. Run npm test after the production build. The test generates EPUBs in memory, checks imports, translation, saved sentences, progress and removal, then opens the app offline in a fresh tab and translates a new sentence. The provider, model picker and lesson tests intercept API calls with synthetic responses. They cover catalog pagination, selection, keyless custom servers and switching providers during a refresh. They verify request formats, timeout behavior, cache reuse and deletion, with no paid keys. Run node tests/screen.mjs to check narrow and wide layouts. On a Mac with the app installed in /Applications, node tests/mac.mjs opens a disposable profile and exercises the packaged translation engine, German voice and an authenticated loopback test server using a disposable key.
+Install Playwright Chromium with npx playwright install chromium or point CHROME at an existing headless Chromium executable. Run npm test after the production build. The test suite generates EPUBs in memory, checks imports, local scan recognition, translation, saved sentences, progress and removal, then opens the app offline in a fresh tab and translates a new sentence. The provider, model picker and lesson tests intercept API calls with synthetic responses. They cover catalog pagination, selection, keyless custom servers and switching providers during a refresh. They verify request formats, timeout behavior, cache reuse and deletion, with no paid keys. Run node tests/screen.mjs to check narrow and wide layouts. On a Mac with the app installed in /Applications, node tests/mac.mjs opens a disposable profile and exercises the packaged translation engine, German voice and an authenticated loopback test server using a disposable key.
 
 The sync test in `npm test` connects two independent browser profiles to a simulated shared folder. It checks automatic imports, progress, bookmarks, stars, keyless cache reuse, privacy, disconnect and an incoming shared book. The Mac test also checks folder access across reloads with a temporary directory.
 
@@ -119,4 +128,4 @@ Run `tests/webkit.sh` on macOS to check the native inbox and folder access, bund
 
 ## License
 
-The original SatzTatze code is released under [the Unlicense](LICENSE). Third-party components retain their own licenses. See the [notices](public/notices/NOTICE.txt) and [license files](public/notices/) for the translation engine, models, fonts and libraries.
+The original SatzTatze code is released under [the Unlicense](LICENSE). Third-party components retain their own licenses. See the [notices](public/notices/NOTICE.txt) and [license files](public/notices/) for the translation and recognition engines, models, fonts and libraries.

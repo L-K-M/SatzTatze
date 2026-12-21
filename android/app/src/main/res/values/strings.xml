@@ -1,0 +1,4 @@
+<resources>
+    <string name="open_epub_failed">无法读取这本书。请下载 EPUB 后从书架导入。</string>
+    <string name="epub_too_large">这本书太大了。请选择不超过 64 MB 的 EPUB。</string>
+</resources>

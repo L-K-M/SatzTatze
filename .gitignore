@@ -3,6 +3,7 @@ dist/
 artifacts/
 public/engine/
 public/models/
+public/ocr/
 android/.gradle/
 android/build/
 android/app/build/

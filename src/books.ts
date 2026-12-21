@@ -2,6 +2,7 @@ import fox from './fox.json'
 import others from './stories.json'
 import {read} from './storage'
 
+// An empty de with an image represents a standalone illustrated page.
 export interface Sentence { de: string; zh?: string; image?: string }
 export interface Chapter { title: string; chinese?: string; lines: Sentence[] }
 export interface Entry { id: string; title: string; author: string; filenameTitle?:boolean; cover?: Blob; imported?: number }
@@ -25,7 +26,7 @@ export function paginate(book:Book) {
     let current: Sentence[] = []
     let chars = 0
     for (const sentence of lines) {
-      if (!current.length || current.length === 5 || chars + sentence.de.length > 400 || sentence.image) {
+      if (!current.length || !current[0].de || current.length === 5 || chars + sentence.de.length > 400 || sentence.image) {
         current = []
         pages.push({chapter,lines:current})
         chars = 0
@@ -34,6 +35,19 @@ export function paginate(book:Book) {
       chars += sentence.de.length
     }
   })
+  // Older imports kept the pictures in encounter order (cover first), but
+  // sometimes only indexed a title page. Recover the missing pages in memory
+  // without rewriting the user's book. One unreferenced cover is normal.
+  if (pages.length===1) {
+    const title=pages[0]
+    const attached=title.lines[0].image
+    const paths=Object.keys(book.images)
+    if (paths.length - Number(!!attached) > 1) {
+      const recovered=paths.map(image=>image===attached ? title : {chapter:0,lines:[{de:'',image}]})
+      if (!attached) recovered.unshift(title)
+      return recovered
+    }
+  }
   return pages
 }
 

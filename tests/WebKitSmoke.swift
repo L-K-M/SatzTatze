@@ -66,6 +66,7 @@ struct Smoke {
                 precondition(AIBridge.catalogURL(messages, "models?after_id=id-5")?.absoluteString == "https://example.invalid/v1/models?after_id=id-5")
                 loadReader()
                 let data = try Data(contentsOf: URL(fileURLWithPath: CommandLine.arguments[1]))
+                let scan = try Data(contentsOf: URL(fileURLWithPath: CommandLine.arguments[2]))
                 for _ in 0..<100 {
                     try await Task.sleep(for: .milliseconds(100))
                     if try await view.evaluateJavaScript("!!document.querySelector('.answer')") as? Bool == true { break }
@@ -82,7 +83,7 @@ struct Smoke {
                     async function wait(sel, text="") {
                       for (let i=0; i<300; i++) {
                         if(one(sel)?.innerText.includes(text)) return one(sel)
-                        if(one("dialog") || testErrors.length) break
+                        if(testErrors.length) break
                         await new Promise(r=>setTimeout(r,100))
                       }
                       throw new Error([sel, document.body.innerText, testErrors].join(" | "))
@@ -107,16 +108,36 @@ struct Smoke {
                     if(!result.includes("狗")) throw Error(result)
                     one('.save').click()
                     await wait('.save[aria-pressed=true]')
-                    one('nav a[href="#saved"]').click()
+                    one('.reader-menu').click()
+                    ;(await wait('dialog[open] a[href="#saved"]')).click()
                     await wait('.saved','狗')
+                    const scans = new DataTransfer()
+                    scans.items.add(new File([Uint8Array.from(atob(scan), c=>c.charCodeAt(0))],
+                      "Scan.epub", {type:"application/epub+zip"}))
+                    input.files=scans.files
+                    input.dispatchEvent(new Event("change",{bubbles:true}))
+                    ;(await wait('.tile a','Bildertest')).click()
+                    const img=await wait('.scan .line img')
+                    await img.decode()
+                    const rect=img.getBoundingClientRect()
+                    const scale=Math.min(rect.width/960,rect.height/1200)
+                    img.dispatchEvent(new MouseEvent('click',{bubbles:true,detail:1,
+                      clientX:rect.left+rect.width/2+(290-480)*scale,
+                      clientY:rect.top+rect.height/2+(920-600)*scale}))
+                    await wait('.scan-answer p','Hund')
+                    await wait('.meaning','狗')
                     if(testErrors.length) throw Error(testErrors.join())
                     return result
-                    """, arguments: ["epub": data.base64EncodedString()], in: nil, contentWorld: .page)
-                print("WebKit EPUB import, German translation and saved sentence passed.", answer ?? "")
+                    """, arguments: ["epub": data.base64EncodedString(), "scan": scan.base64EncodedString()], in: nil, contentWorld: .page)
+                print("WebKit EPUB import, German translation, saved sentence and scan OCR passed.", answer ?? "")
                 if ProcessInfo.processInfo.environment["CHECK_PUBLIC_MODELS"] == "1" {
                     let count = try await view.callAsyncJavaScript("""
                         const q = sel=>document.querySelector(sel)
                         const tick = ()=>new Promise(resolve=>setTimeout(resolve,100))
+                        location.hash='#read/fox/0'
+                        for(let i=0;i<80 && !q('.reader-menu');i++) await tick()
+                        q('.reader-menu').click()
+                        for(let i=0;i<80 && !q('dialog[open] .ai-settings');i++) await tick()
                         q('.ai-settings').click()
                         await tick()
                         q('#ai-enabled').click()

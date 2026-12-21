@@ -1,6 +1,7 @@
 package ch.lkmc.satztatze;
 
 import android.annotation.SuppressLint;
+import android.content.Intent;
 import android.net.Uri;
 import android.os.Bundle;
 import android.speech.tts.TextToSpeech;
@@ -16,7 +17,9 @@ import androidx.activity.OnBackPressedCallback;
 import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
+import androidx.core.view.WindowCompat;
 import androidx.core.view.WindowInsetsCompat;
+import androidx.core.view.WindowInsetsControllerCompat;
 
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
@@ -27,6 +30,7 @@ public final class MainActivity extends ComponentActivity {
     private static final String HOST = "appassets.androidplatform.net";
     private WebView web;
     private AIBridge ai;
+    private OcrBridge ocr;
     private FolderBridge folders;
     private ValueCallback<Uri[]> selection;
     private TextToSpeech speech;
@@ -143,8 +147,16 @@ public final class MainActivity extends ComponentActivity {
         web.addJavascriptInterface(new Shell(), "SatzTatzeShell");
         ai = new AIBridge(web);
         web.addJavascriptInterface(ai, "AndroidAI");
+        ocr = new OcrBridge(web);
+        web.addJavascriptInterface(ocr, "AndroidOcr");
+        if (state == null) folders.open(getIntent());
         if (state == null || web.restoreState(state) == null)
             web.loadUrl("https://" + HOST + "/index.html");
+    }
+
+    @Override protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        folders.open(intent);
     }
 
     private static boolean local(Uri uri) {
@@ -176,6 +188,19 @@ public final class MainActivity extends ComponentActivity {
     }
     public final class Shell {
         @JavascriptInterface public String insets() { return insets; }
+        @JavascriptInterface public void reading(boolean active) {
+            runOnUiThread(() -> {
+                if (web == null) return;
+                WindowInsetsControllerCompat bars = WindowCompat.getInsetsController(getWindow(), web);
+                if (active) {
+                    bars.setSystemBarsBehavior(WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+                    bars.hide(WindowInsetsCompat.Type.systemBars());
+                } else {
+                    bars.setSystemBarsBehavior(WindowInsetsControllerCompat.BEHAVIOR_DEFAULT);
+                    bars.show(WindowInsetsCompat.Type.systemBars());
+                }
+            });
+        }
         @JavascriptInterface public void sync(boolean open) {
             runOnUiThread(() -> { modal = open; updateBack(); });
         }
@@ -201,6 +226,7 @@ public final class MainActivity extends ComponentActivity {
         if (speech!=null) { speech.stop(); speech.shutdown(); speech=null; }
         folders.close();
         ai.close();
+        ocr.close();
         web.destroy();
         web=null;
         super.onDestroy();

@@ -12,7 +12,8 @@ await page.waitForTimeout(650)
 console.log(width,await page.evaluate(()=>[document.body.scrollWidth,document.body.scrollHeight,document.querySelector('h1')?.textContent]))
 await page.screenshot({path:'artifacts/'+width+'.png',fullPage:true})
 if(width===1440) {
- await page.locator('nav a').first().click()
+ await page.locator('.reader-menu').click()
+ await page.locator('nav a[href="#shelf"]').click()
  await page.waitForTimeout(250)
  await page.screenshot({path:'artifacts/shelf.png'})
 }

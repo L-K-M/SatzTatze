@@ -42,6 +42,7 @@ try {
   const p=await ctx.newPage()
   const L=sel=>p.locator(`${sel}:visible`).first()
   await p.goto(url)
+  await L('.reader-menu').click()
   await L('.ai-settings').click()
   const dialog=p.locator('dialog:visible').first()
   const enabled=dialog.locator('#ai-enabled:visible').first()

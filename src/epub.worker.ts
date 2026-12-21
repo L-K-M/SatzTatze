@@ -5,6 +5,7 @@ import {parseDocument} from 'htmlparser2'
 import {isTag, isText, type AnyNode, type Element} from 'domhandler'
 import {findAll, textContent} from 'domutils'
 import type {Book, Chapter, Entry, Sentence} from './books'
+import {splitSentences} from './sentences'
 
 const MB = 1024 * 1024
 const tag = (el: Element) => el.name.toLowerCase().split(':').pop()!
@@ -13,26 +14,6 @@ const clean = (str: string) => str.replace(/[\u00ad\u200b]/g,'').replace(/\s+/g,
 const text = (node?: AnyNode) => node ? clean(textContent(node)) : ''
 const blocks = new Set('p div address aside blockquote li section article tr td dt dd h1 h2 h3 h4 h5 h6 br hr figcaption pre'.split(' '))
 const ignore = new Set('script style head iframe object audio video nav template noscript'.split(' '))
-const segmenter = typeof Intl.Segmenter === 'function' ? new Intl.Segmenter('de',{granularity:'sentence'}) : null
-
-function split(paragraph:string) {
-  const parts = segmenter ? Array.from(segmenter.segment(paragraph), p=>p.segment.trim())
-    : paragraph.split(/(?<=[.!?])\s+(?=[A-ZÄÖÜ„])/u)
-  const lines:string[] = []
-  for (let part of parts) {
-    if (/\b(?:Dr|Prof|Fr|Hr|Nr|bzw|z\.\s?B|usw)\.$/u.test(lines.at(-1) ?? '')) {
-      part = lines.pop() + ' ' + part
-    }
-    // Put an upper bound on a tap even for books with missing punctuation.
-    while(part.length > 500) {
-      const end = Math.max(part.lastIndexOf(' ',500),250)
-      lines.push(part.slice(0,end))
-      part = part.slice(end).trimStart()
-    }
-    if(part) lines.push(part)
-  }
-  return lines
-}
 
 function resolve(base:string, link:string) {
   if (!link || /^(?:[a-z][\w+.-]*:|\/\/)/i.test(link)) return ''
@@ -89,18 +70,35 @@ function parse(bytes: Uint8Array, filename:string, id:string) {
     const item = manifest.get(ref.attribs.idref)
     if (!item || item.properties?.split(/\s+/).includes('nav') || ref.attribs.linear==='no') continue
     const path = resolve(opf,item.href)
-    if (!get(path) || !/html|xml/i.test(item['media-type'] ?? path)) continue
+    if (!get(path)) continue
+    const fallback = '第 '+(chapters.length+1)+' 章'
+    if (!/html|xml/i.test(item['media-type'] ?? path)) {
+      // Some fixed-layout books put a raster file directly in the spine.
+      if (image(path)) {
+        entry.cover ??= images[path]
+        chapters.push({title:fallback,lines:[{de:'',image:path}]})
+      }
+      continue
+    }
     const doc = markup(path,false)
     const body = elements(doc,'body')[0] ?? doc
     const heading = elements(body,'h1')[0] ?? elements(body,'h2')[0]
     const lines: Sentence[] = []
     let paragraph = '', picture:string|undefined
+    // A picture normally accompanies the next sentence. If another picture
+    // or the end of the document comes first, keep it as a page of its own.
+    const flushPicture = () => {
+      if (!picture) return
+      if (++n > 150000) throw Error('large')
+      lines.push({de:'',image:picture})
+      picture = undefined
+    }
     const flush = () => {
       const p = clean(paragraph)
       paragraph = ''
       if (!p) return
       if ((length += p.length)>10000000) throw Error('large')
-      for (const de of split(p)) {
+      for (const de of splitSentences(p)) {
         if(++n > 150000) throw Error('large')
         lines.push({de,image:picture})
         picture = undefined
@@ -113,7 +111,10 @@ function parse(bytes: Uint8Array, filename:string, id:string) {
       if (ignore.has(name) || 'hidden' in node.attribs || node.attribs['aria-hidden']==='true') return
       if (name==='img' || name==='image') {
         const src = resolve(path,node.attribs.src || node.attribs.href || node.attribs['xlink:href'])
-        if (image(src)) picture = src
+        if (image(src)) {
+          if (picture) { flush(); flushPicture() }
+          picture = src
+        }
         return
       }
       if (blocks.has(name)) flush()
@@ -122,11 +123,10 @@ function parse(bytes: Uint8Array, filename:string, id:string) {
     }
     for (const child of body.children) walk(child)
     flush()
-    if (!lines.length) {
-      if(!entry.cover && picture) entry.cover = images[picture]
-      continue
-    }
-    const title = text(heading) || text(elements(doc,'title')[0]) || '第 '+(chapters.length+1)+' 章'
+    flushPicture()
+    if (!lines.length) continue
+    if (!lines[0].de && lines[0].image) entry.cover ??= images[lines[0].image]
+    const title = text(heading) || text(elements(doc,'title')[0]) || fallback
     if(heading && lines.length>1 && lines[0].de === title && !lines[0].image) lines.shift()
     chapters.push({title, lines})
   }

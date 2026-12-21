@@ -2,7 +2,7 @@
 // SatzTatzeShell is undefined and these functions do nothing.
 declare global {
   interface Window {
-    SatzTatzeShell?: { insets(): string; sync(modal: boolean): void }
+    SatzTatzeShell?: { insets(): string; sync(modal: boolean): void; reading?(active: boolean): void }
     shellInsets?: (json: string) => void; shellBack?: (progress: number) => void
   }
 }
