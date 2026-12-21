@@ -1,6 +1,6 @@
 const {contextBridge,ipcRenderer}=require('electron')
 contextBridge.exposeInMainWorld('SatzTatzeAudio',{
-  speak:(text,id)=>ipcRenderer.send('readAloud',text,id),
+  speak:(text,id,lang)=>ipcRenderer.send('readAloud',text,id,lang),
   stop:()=>ipcRenderer.send('readAloud')
 })
 ipcRenderer.on('finished',(_,id,ok)=>window.dispatchEvent(new CustomEvent('speechDone',{detail:{id,ok}})))

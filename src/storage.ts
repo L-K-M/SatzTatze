@@ -1,5 +1,6 @@
 import {openDB, type DBSchema} from 'idb'
-import type {Entry, Book, Saved} from './books'
+import {savedKey as makeSavedKey, type Entry, type Book, type Saved} from './books'
+import {builtInPair,validPairKey} from './languages'
 
 interface Library extends DBSchema {
   folders: {key:string, value:FileSystemDirectoryHandle}
@@ -9,16 +10,103 @@ interface Library extends DBSchema {
   books: {key: string, value: Book}
   saved: {key: string, value: Saved, indexes:{byBook: string}}
 }
-export const library = openDB<Library>('satztatze',3,{
-  upgrade(db,oldVersion,_newVersion,tx) {
-    db.createObjectStore('folders')
-    db.createObjectStore('removed')
-    if(oldVersion<2) db.createObjectStore('lessons')
-    tx.objectStore('lessons').createIndex('lookup','lookup')
-    if(oldVersion>=1) return
-    db.createObjectStore('shelf',{keyPath:'id'})
-    db.createObjectStore('books',{keyPath:'id'})
-    db.createObjectStore('saved',{keyPath:'key'}).createIndex('byBook','book')
+
+type LegacyLine={de?:string; zh?:string; text?:string; translation?:string; image?:string}
+type LegacyChapter={title:string; chinese?:string; translation?:string; lines?:LegacyLine[]}
+type LegacyBook={id:string; lang?:string; chapters?:LegacyChapter[]; images?:Record<string,Blob>}
+type LegacyEntry={id:string; lang?:string; [key:string]:unknown}
+type LegacySaved={
+  key:string; book:string; page:number; index:number; bookmark?:boolean
+  de?:string; zh?:string; text?:string; translation?:string
+  source?:'ai'|'offline'; origin?:'ai'|'offline'; pair?:string; date:number
+}
+
+export function normalizeBook(value:LegacyBook):Book {
+  const chapters=(value.chapters??[]).map(chapter=>{
+    const lines=(chapter.lines??[]).map(line=>{
+      const next:SentenceLike={text:line.text??line.de??'', ...(line.image?{image:line.image}:{})}
+      const translation=line.translation??line.zh
+      if(translation!==undefined)next.translation=translation
+      return next
+    })
+    const next:ChapterLike={title:chapter.title, lines}
+    const translation=chapter.translation??chapter.chinese
+    if(translation!==undefined)next.translation=translation
+    return next
+  })
+  return {id:value.id, lang:value.lang||'de', chapters, images:value.images??{}}
+}
+
+type SentenceLike={text:string; translation?:string; image?:string}
+type ChapterLike={title:string; translation?:string; lines:SentenceLike[]}
+
+export function normalizeSaved(value:LegacySaved):Saved {
+  const pair=validPairKey(value.pair)?value.pair:builtInPair
+  const bookmark=!!value.bookmark
+  return {
+    key:makeSavedKey(value.book,value.page,value.index,bookmark,pair),
+    book:value.book, page:value.page, index:value.index,
+    ...(bookmark?{bookmark:true}:{}),
+    text:value.text??value.de??'', translation:value.translation??value.zh??'',
+    origin:value.origin??value.source, pair, date:value.date
+  }
+}
+
+// Run inside the versionchange transaction with the raw IDB objects. Using
+// cursor callbacks (not promises) keeps the upgrade transaction active until
+// every legacy record has been rewritten.
+function migrateLegacy(raw:IDBTransaction) {
+  const shelf=raw.objectStore('shelf')
+  const entries=shelf.openCursor()
+  entries.onsuccess=()=>{
+    const cursor=entries.result
+    if(!cursor)return
+    const value=cursor.value as LegacyEntry
+    if(value && !value.lang) cursor.update({...value,lang:'de'})
+    cursor.continue()
+  }
+  const books=raw.objectStore('books')
+  const bookRows=books.openCursor()
+  bookRows.onsuccess=()=>{
+    const cursor=bookRows.result
+    if(!cursor)return
+    const value=cursor.value as LegacyBook
+    const normalized=normalizeBook(value)
+    if(JSON.stringify(value)!==JSON.stringify(normalized)) cursor.update(normalized)
+    cursor.continue()
+  }
+  const saved=raw.objectStore('saved')
+  const savedRows=saved.openCursor()
+  savedRows.onsuccess=()=>{
+    const cursor=savedRows.result
+    if(!cursor)return
+    const value=cursor.value as LegacySaved
+    const normalized=normalizeSaved(value)
+    if(value.key!==normalized.key) {
+      cursor.delete()
+      saved.put(normalized)
+    } else if(!('text' in value)||!('translation' in value)||value.pair===undefined) {
+      cursor.update(normalized)
+    }
+    cursor.continue()
+  }
+}
+
+export const library = openDB<Library>('satztatze',4,{
+  upgrade(db,oldVersion,_newVersion,tx,event) {
+    if(!db.objectStoreNames.contains('folders')) db.createObjectStore('folders')
+    if(!db.objectStoreNames.contains('removed')) db.createObjectStore('removed')
+    if(!db.objectStoreNames.contains('shelf')) db.createObjectStore('shelf',{keyPath:'id'})
+    if(!db.objectStoreNames.contains('books')) db.createObjectStore('books',{keyPath:'id'})
+    if(!db.objectStoreNames.contains('saved')) db.createObjectStore('saved',{keyPath:'key'}).createIndex('byBook','book')
+    if(!db.objectStoreNames.contains('lessons')) db.createObjectStore('lessons')
+    const lessons=tx.objectStore('lessons')
+    if(!lessons.indexNames.contains('lookup')) lessons.createIndex('lookup','lookup')
+    if(oldVersion>0 && oldVersion<4) {
+      const raw=(event.target as IDBOpenDBRequest).transaction
+      if(!raw) throw Error('migration transaction unavailable')
+      migrateLegacy(raw)
+    }
   }
 })
 export async function addBook(entry: Entry, book: Book) {

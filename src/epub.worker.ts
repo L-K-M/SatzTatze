@@ -6,6 +6,7 @@ import {isTag, isText, type AnyNode, type Element} from 'domhandler'
 import {findAll, textContent} from 'domutils'
 import type {Book, Chapter, Entry, Sentence} from './books'
 import {splitSentences} from './sentences'
+import {language} from './languages'
 
 const MB = 1024 * 1024
 const tag = (el: Element) => el.name.toLowerCase().split(':').pop()!
@@ -29,7 +30,7 @@ function resolve(base:string, link:string) {
   return parts.join('/')
 }
 
-function parse(bytes: Uint8Array, filename:string, id:string) {
+function parse(bytes: Uint8Array, filename:string, id:string, requestedLang:string, ui:'zh'|'en') {
   let size = 0, count = 0
   const files = unzipSync(bytes,{filter({name,originalSize}) {
     if (++count > 10000 || originalSize > 24*MB || (size += originalSize) > 128*MB) throw Error('large')
@@ -59,9 +60,11 @@ function parse(bytes: Uint8Array, filename:string, id:string) {
     if (type) return images[path] = new Blob([data.slice()],{type:'image/'+type})
   }
   const title = text(elements(pkg,'title')[0])
+  const metadataLang=language(text(elements(pkg,'language')[0]))?.code
+  const bookLang=metadataLang??language(requestedLang)?.code??'de'
   const entry: Entry = {
     id, filenameTitle: !title, title: title || filename.replace(/\.epub$/i,''),
-    author: text(elements(pkg,'creator')[0]), imported:Date.now(),
+    author: text(elements(pkg,'creator')[0]), imported:Date.now(), lang:bookLang,
     cover: cover && image(resolve(opf,cover.href))
   }
   const chapters:Chapter[] = []
@@ -71,12 +74,12 @@ function parse(bytes: Uint8Array, filename:string, id:string) {
     if (!item || item.properties?.split(/\s+/).includes('nav') || ref.attribs.linear==='no') continue
     const path = resolve(opf,item.href)
     if (!get(path)) continue
-    const fallback = '第 '+(chapters.length+1)+' 章'
+    const fallback = ui==='zh'?'第 '+(chapters.length+1)+' 章':'Chapter '+(chapters.length+1)
     if (!/html|xml/i.test(item['media-type'] ?? path)) {
       // Some fixed-layout books put a raster file directly in the spine.
       if (image(path)) {
         entry.cover ??= images[path]
-        chapters.push({title:fallback,lines:[{de:'',image:path}]})
+        chapters.push({title:fallback,lines:[{text:'',image:path}]})
       }
       continue
     }
@@ -90,7 +93,7 @@ function parse(bytes: Uint8Array, filename:string, id:string) {
     const flushPicture = () => {
       if (!picture) return
       if (++n > 150000) throw Error('large')
-      lines.push({de:'',image:picture})
+      lines.push({text:'',image:picture})
       picture = undefined
     }
     const flush = () => {
@@ -98,9 +101,9 @@ function parse(bytes: Uint8Array, filename:string, id:string) {
       paragraph = ''
       if (!p) return
       if ((length += p.length)>10000000) throw Error('large')
-      for (const de of splitSentences(p)) {
+      for (const text of splitSentences(p,bookLang)) {
         if(++n > 150000) throw Error('large')
-        lines.push({de,image:picture})
+        lines.push({text,image:picture})
         picture = undefined
       }
     }
@@ -125,23 +128,24 @@ function parse(bytes: Uint8Array, filename:string, id:string) {
     flush()
     flushPicture()
     if (!lines.length) continue
-    if (!lines[0].de && lines[0].image) entry.cover ??= images[lines[0].image]
+    if (!lines[0].text && lines[0].image) entry.cover ??= images[lines[0].image]
     const title = text(heading) || text(elements(doc,'title')[0]) || fallback
-    if(heading && lines.length>1 && lines[0].de === title && !lines[0].image) lines.shift()
+    if(heading && lines.length>1 && lines[0].text === title && !lines[0].image) lines.shift()
     chapters.push({title, lines})
   }
   if(!chapters.length) throw Error('empty')
-  const book:Book = {id,chapters,images}
+  const book:Book = {id,lang:bookLang,chapters,images}
   return {entry,book}
 }
 
-self.onmessage = async ({data:file}:MessageEvent<File>) => {
+self.onmessage = async ({data}:MessageEvent<{file:File;lang?:string;ui?:'zh'|'en'}>) => {
+  const {file,lang='de',ui='zh'}=data
   try {
     if(file.size>64*MB) throw Error('large')
     const bytes = new Uint8Array(await file.arrayBuffer())
     const hash = new Uint8Array(await crypto.subtle.digest('SHA-256',bytes))
     const id = Array.from(hash,x=>x.toString(16).padStart(2,'0')).join('')
-    self.postMessage(parse(bytes,file.name,id))
+    self.postMessage(parse(bytes,file.name,id,lang,ui))
   } catch(e) {
     self.postMessage({error:e instanceof Error ? e.message : 'format'})
   }

@@ -2,12 +2,16 @@ import type {ComponentChildren} from 'preact'
 import {useLayoutEffect,useRef} from 'preact/hooks'
 import {X} from 'lucide-preact'
 import type {Scan} from './scan'
+import {messages} from './i18n'
+import {language} from './languages'
 
-type Props={scan:Scan;index:number;close:()=>void;children:ComponentChildren}
+type Props={scan:Scan;index:number;lang:string;close:()=>void;children:ComponentChildren}
 
-export function ScanAnswer({scan,index,close,children}:Props) {
+export function ScanAnswer({scan,index,lang,close,children}:Props) {
   const panel=useRef<HTMLElement>(null)
-  const {de,boxes}=scan.lines[index]
+  const m=messages()
+  const dir=language(lang)?.dir??'ltr'
+  const {text,boxes}=scan.lines[index]
   useLayoutEffect(()=>{
     const el=panel.current!
     const frame=el.parentElement!
@@ -50,9 +54,9 @@ export function ScanAnswer({scan,index,close,children}:Props) {
     <svg class="scan-mark" aria-hidden="true" viewBox={'0 0 '+scan.width+' '+scan.height}>
       {boxes.map(({x0,y0,x1,y1})=><rect x={x0-3} y={y0-2} width={x1-x0+6} height={y1-y0+4} rx={4}/>)}
     </svg>
-    <section class="scan-answer" aria-label="译文" ref={panel}>
-      <button class="icon-btn" aria-label="收起译文" onClick={close}><X size={20}/></button>
-      <p lang="de">{de}</p>
+    <section class="scan-answer" aria-label={m.translationAria} ref={panel}>
+      <button class="icon-btn" aria-label={m.collapseTranslation} onClick={close}><X size={20}/></button>
+      <p lang={lang} dir={dir}>{text}</p>
       {children}
     </section>
   </>

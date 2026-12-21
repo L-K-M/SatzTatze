@@ -1,6 +1,6 @@
 import {useState,useEffect,useLayoutEffect,useRef,useMemo} from 'preact/hooks'
 import {List, Star, Type, Play, Square, ChevronRight, ChevronLeft, Pointer, LibraryBig, Languages, Bookmark, MonitorSmartphone, ScanText, Image as ImageIcon} from 'lucide-preact'
-import {paginate, type Book, type Entry, type Sentence, type Saved} from './books'
+import {paginate, savedKey as makeSavedKey, bookmarkKey as makeBookmarkKey, type Book, type Entry, type Sentence, type Saved} from './books'
 import {Answer} from './Answer'
 import type {Config} from './ai'
 import {read,write,progress} from './storage'
@@ -9,23 +9,33 @@ import {Dialog,Picture,reveal} from './common'
 import {scanTap,sentenceAt,type Scan,type ScanTap} from './scan'
 import {ScanAnswer} from './ScanAnswer'
 import {ScanProgress} from './ScanProgress'
+import {bookPair,languageName,uiLocale,type LanguageSettings} from './languages'
+import {messages} from './i18n'
 
 type Props = {
   entry:Entry; ai:Config|null; book:Book; requested:number; selected:number; saved:Saved[]
+  languages:LanguageSettings
   toggle:(value:Saved)=>void; jump:(page:number)=>void; warn:(message:string)=>void; configure:()=>void
 }
 
-const voiceError='没有可用的德语声音。请在设备的语音设置里下载德语语音。'
-const levels=['小','中','大','特大']
 // Direction of the last page turn. The next page reads it once to slide in from that side.
 let turned=0
 
-export function Reader({entry,ai,book,requested,selected,saved,toggle,jump,warn,configure}:Props) {
+export function Reader({entry,ai,book,requested,selected,saved,toggle,jump,warn,configure,languages}:Props) {
+  const m=messages()
+  const ui=uiLocale(languages)
+  const pair=bookPair(entry,languages)
+  const target=pair.target, native=pair.native
+  const targetName=languageName(target.code,ui)
+  const nativeName=languageName(native.code,ui)
+  const nativeWord=native.code==='zh-Hans'||native.code==='zh-Hant'?'中文':nativeName
+  const voiceError=m.voiceError(targetName)
+  const levels=[m.sizeSmall,m.sizeMedium,m.sizeLarge,m.sizeXLarge]
   const pages=useMemo(()=>paginate(book),[book])
   const number = Math.max(0,Math.min(requested,pages.length-1))
   const original=pages[number]
   const first=original.lines[0]
-  const picture=!first.de && first.image ? book.images[first.image] : undefined
+  const picture=!first.text && first.image ? book.images[first.image] : undefined
   const [mode,setMode]=useState<'image'|'text'|ScanTap>(picture && selected>=0?'text':'image')
   const [recognized,setRecognized]=useState<Scan>()
   const busy=!!picture && mode!=='image' && !recognized
@@ -44,15 +54,16 @@ export function Reader({entry,ai,book,requested,selected,saved,toggle,jump,warn,
   const [reading,setReading]=useState(false)
   const [hinted,setHinted]=useState(()=>!!read('tapped'))
   const tapped=useRef(false)
-  const previous=useRef(ai)
+  const previous=useRef({ai,key:pair.key})
   useLayoutEffect(()=>{
-    if(previous.current!==ai) {
-      previous.current=ai
+    if(previous.current.ai!==ai || previous.current.key!==pair.key) {
+      previous.current={ai,key:pair.key}
       tapped.current=false
       setActive(-1)
+      setRecognized(undefined)
       if(typeof mode==='object')setMode('image')
     }
-  },[ai])
+  },[ai,pair.key])
   const audioSession=useRef(0)
   const article=useRef<HTMLElement>(null)
   const [zoomed,setZoomed]=useState(()=>(window.visualViewport?.scale??1)>1.01)
@@ -67,11 +78,12 @@ export function Reader({entry,ai,book,requested,selected,saved,toggle,jump,warn,
   const swipe=useRef<{x:number;y:number;t:number;id:number;moving:boolean}|null>(null)
   const swiped=useRef(-1e9)
   const key=book.id+'/'+number+'/'+active
-  const star=saved.find(s=>s.key===key && (!recognized || s.de===page.lines[active]?.de))
-  const bookmarkKey=book.id+'/'+number+'/mark'
+  const savedRecordKey=makeSavedKey(book.id,number,active,false,pair.key)
+  const star=saved.find(s=>s.key===savedRecordKey && (!recognized || s.text===page.lines[active]?.text))
+  const bookmarkKey=makeBookmarkKey(book.id,number)
   const bookmark=saved.find(s=>s.key===bookmarkKey)
   const toggleBookmark=()=>toggle(bookmark??{key:bookmarkKey,bookmark:true,book:book.id,page:number,index:-1,
-    de:original.lines[0].de||'第 '+(number+1)+' 页',zh:'',date:Date.now()})
+    text:original.lines[0].text||m.pageFallback(number+1),translation:'',pair:pair.key,date:Date.now()})
   // The page saved by another device through the synced folder, if it differs from this one.
   const [remote,setRemote]=useState(number)
   function silence() {
@@ -82,7 +94,7 @@ export function Reader({entry,ai,book,requested,selected,saved,toggle,jump,warn,
   }
   useEffect(()=>()=>{ ++audioSession.current; stop() },[])
   useLayoutEffect(()=>{
-    if (!progress(book.id,number)) warn('无法保存进度。请检查设备的存储空间。')
+    if (!progress(book.id,number)) warn(m.progressSaveError)
     write('pages-'+book.id,String(pages.length))
     write('last',book.id)
     write('started','yes')
@@ -91,10 +103,10 @@ export function Reader({entry,ai,book,requested,selected,saved,toggle,jump,warn,
   useLayoutEffect(()=>{
     setRemote(Number(read('page-'+book.id)??number))
   },[saved,number,book.id])
-  function go(target:number) {
-    if(target<0 || target>=pages.length || target===number) return
-    turned=target>number?1:-1
-    jump(target)
+  function go(pageNumber:number) {
+    if(pageNumber<0 || pageNumber>=pages.length || pageNumber===number) return
+    turned=pageNumber>number?1:-1
+    jump(pageNumber)
   }
   useEffect(()=>{
     function keydown(e:KeyboardEvent) {
@@ -116,7 +128,7 @@ export function Reader({entry,ai,book,requested,selected,saved,toggle,jump,warn,
       for(let i=index;i<(all?page.lines.length:index+1);i++) {
         setPlaying(i)
         if(all) reveal(document.getElementById('line-'+i))
-        if(!await say(page.lines[i].de) || token!==audioSession.current) return
+        if(!await say(page.lines[i].text,target.tts) || token!==audioSession.current) return
       }
     } catch {if(token===audioSession.current) warn(voiceError)}
     if(token===audioSession.current) silence()
@@ -136,13 +148,13 @@ export function Reader({entry,ai,book,requested,selected,saved,toggle,jump,warn,
     if(i<0) {
       silence()
       setActive(-1)
-      warn('这里没认出句子。试试点别的字，或点右下角的「点译」。')
+      warn(m.noSentenceRecognized)
     } else choose(i)
   },[recognized,mode])
   function answer(item:Sentence,i:number) {
-    return <Answer key={key} {...{entry,chapter,item,ai}} tapped={tapped.current} saved={star}
+    return <Answer key={key+'/'+pair.key} {...{entry,chapter,item,ai,pair}} tapped={tapped.current} saved={star}
       playing={playing===i} listen={()=>listen(i)} inline={!scan}
-      save={(zh,source)=>toggle(star??{key,book:book.id,page:number,index:i,de:item.de,zh,source,date:Date.now()})}/>
+      save={(translation,origin)=>toggle(star??{key:makeSavedKey(book.id,number,i,false,pair.key),book:book.id,page:number,index:i,text:item.text,translation,origin,pair:pair.key,date:Date.now()})}/>
   }
   // A horizontal swipe on the page turns it. Vertical movement keeps scrolling,
   // and swipes from the screen edges are left to the system back gesture.
@@ -208,45 +220,45 @@ export function Reader({entry,ai,book,requested,selected,saved,toggle,jump,warn,
     onClick={tapPage} onClickCapture={e=>{if(e.detail && e.timeStamp-swiped.current<400){e.stopPropagation();e.preventDefault()}}}>
     {remote!==number && remote>=0 && remote<pages.length && read('page-'+book.id)!==null &&
       <button class="btn tonal resume-sync" onClick={()=>go(remote)}>
-        <MonitorSmartphone size={20}/>从其他设备的第 {remote+1} 页继续阅读
+        <MonitorSmartphone size={20}/>{m.resumeOtherPage(remote+1)}
       </button>}
     <article ref={article} class={'page'+(serif?'':' sans')+(enter>0?' from-next':enter<0?' from-prev':'')} style={{'--level':size}}>
       <header class={opening&&!picture?'chapter':'sr-only'}>
         {opening && !entry.imported && <div class={'banner '+book.id} aria-hidden="true"><div class="art"/></div>}
-        <p class="chapter-no">第 {page.chapter+1} 章</p>
-        <h1 tabIndex={-1} lang="de">{chapter.title}</h1>
-        {chapter.chinese && <p class="chapter-zh">{chapter.chinese}</p>}
+        <p class="chapter-no">{m.chapterNo(page.chapter+1)}</p>
+        <h1 tabIndex={-1} lang={target.code} dir={target.dir??'ltr'}>{chapter.title}</h1>
+        {chapter.translation && <p class="chapter-zh" lang={native.code} dir={native.dir??'ltr'}>{chapter.translation}</p>}
       </header>
-      {!scan && recognized ? <p class="hint" role="status"><Pointer size={18}/>点一句看中文。识别的文字可能有误。</p>
-        : !scan && !hinted && <p class="hint"><Pointer size={18}/>点句子看中文，再点一次就收起</p>}
+      {!scan && recognized ? <p class="hint" role="status"><Pointer size={18}/>{m.hintRecognized(nativeWord)}</p>
+        : !scan && !hinted && <p class="hint"><Pointer size={18}/>{m.hintTap(nativeWord)}</p>}
       <div class="passage">
         {(scan?original:page).lines.map((item:Sentence,i:number)=><div class="line" key={i}>
-          {item.image && <Picture blob={book.images[item.image]} alt={scan?'第 '+(number+1)+' 页':'插图'}/>}
-          {scan && recognized?.lines[active] && <ScanAnswer key={key} scan={recognized} index={active}
+          {item.image && <Picture blob={book.images[item.image]} alt={scan?m.pageAlt(number+1):m.illustrationAlt}/>}
+          {scan && recognized?.lines[active] && <ScanAnswer key={key+'/'+pair.key} scan={recognized} index={active} lang={target.code}
             close={()=>{silence();setActive(-1)}}>{answer(recognized.lines[active],active)}</ScanAnswer>}
-          {item.de && <button id={'line-'+i} lang="de" aria-expanded={active===i}
+          {item.text && <button id={'line-'+i} lang={target.code} dir={target.dir??'ltr'} aria-expanded={active===i}
             class={'sentence'+(playing===i?' playing':'')} onClick={()=>choose(i)}>
-            <span>{item.de}</span>
+            <span>{item.text}</span>
           </button>}
-          {item.de && active===i && answer(item,i)}
+          {item.text && active===i && answer(item,i)}
         </div>)}
       </div>
-      {last && !scan && <p class="the-end"><img src="./fox.svg" alt=""/>全书完</p>}
+      {last && !scan && <p class="the-end"><img src="./fox.svg" alt=""/>{m.endOfBook}</p>}
     </article>
     <footer class="dock">
       <div class="reader-progress" aria-hidden="true"><i style={{width:100*(number+1)/pages.length+'%'}}/></div>
       <div class="reader-controls">
-        <button ref={tools} class="reader-menu" aria-label="菜单" aria-haspopup="dialog" onClick={()=>{if(busy)setMode('image');setMenu('tools')}}>
-          <img src="./fox.svg" alt=""/><span>菜单</span>
+        <button ref={tools} class="reader-menu" aria-label={m.menu} aria-haspopup="dialog" onClick={()=>{if(busy)setMode('image');setMenu('tools')}}>
+          <img src="./fox.svg" alt=""/><span>{m.menu}</span>
         </button>
-        <div class="toolbar" role="group" aria-label="翻页">
-          <button class="icon-btn turn prev" disabled={!number} aria-label="上一页" onClick={()=>go(number-1)}><ChevronLeft/></button>
-          <button class="pageNumber" aria-haspopup="dialog" aria-label={'第 '+(number+1)+' 页，共 '+pages.length+' 页，打开目录'}
+        <div class="toolbar" role="group" aria-label={m.pageTurnGroup}>
+          <button class="icon-btn turn prev" disabled={!number} aria-label={m.prevPage} onClick={()=>go(number-1)}><ChevronLeft/></button>
+          <button class="pageNumber" aria-haspopup="dialog" aria-label={m.pageCountAria(number+1,pages.length)}
             onClick={()=>{if(busy)setMode('image');setMenu('toc')}}><b>{number+1}</b> <span>/ {pages.length}</span></button>
-          {last ? <a class="icon-btn turn next" aria-label="回到书架" title="回到书架" href="#shelf"><LibraryBig size={22}/></a>
-            : <button class="icon-btn turn next" aria-label="下一页" onClick={()=>go(number+1)}><ChevronRight/></button>}
+          {last ? <a class="icon-btn turn next" aria-label={m.backToShelf} title={m.backToShelf} href="#shelf"><LibraryBig size={22}/></a>
+            : <button class="icon-btn turn next" aria-label={m.nextPage} onClick={()=>go(number+1)}><ChevronRight/></button>}
         </div>
-        {picture ? <button class="scan-action" aria-label={scan?'识别整页文字，点句子看中文':'查看原图'}
+        {picture ? <button class="scan-action" aria-label={scan?m.scanRecognizeAria(nativeWord):m.viewOriginal}
           onClick={()=>{
             silence()
             setActive(-1)
@@ -255,51 +267,51 @@ export function Reader({entry,ai,book,requested,selected,saved,toggle,jump,warn,
             window.scrollTo(0,0)
           }}>
           {scan ? <ScanText size={21}/> : <ImageIcon size={20}/>}
-          <span>{scan?'点译':'原图'}</span>
-        </button> : <button class={'speak'+(reading?' on':'')} aria-label={reading?'停止朗读':'朗读本页'} onClick={()=>listen(0,true)}>
+          <span>{scan?m.scanText:m.originalImage}</span>
+        </button> : <button class={'speak'+(reading?' on':'')} aria-label={reading?m.stopReading:m.readPage} onClick={()=>listen(0,true)}>
           {reading ? <Square size={17} fill="currentColor"/> : <Play size={18} fill="currentColor"/>}
-          <span>{reading?'停止':'朗读'}</span>
+          <span>{reading?m.stopReadingShort:m.readAloud}</span>
         </button>}
       </div>
     </footer>
-    {busy && picture && <ScanProgress picture={picture} done={setRecognized} warn={warn}
+    {busy && picture && <ScanProgress picture={picture} lang={target.code} done={setRecognized} warn={warn}
       close={()=>{setMode('image');setActive(-1)}}
-      detail={typeof mode==='object'?'识别后会自动翻译你点的句子。'
-        :active>=0?'识别后会打开你收藏的句子。':'识别完，点哪句都能看中文。'}/>}
+      detail={typeof mode==='object'?m.scanDetailChosen
+        :active>=0?m.scanDetailSaved:m.scanDetailTap(nativeWord)}/>}
     {menu==='tools' && <Dialog title={entry.title} close={()=>setMenu(null)}>
-      <p class="current-chapter">第 {page.chapter+1} 章 · <span lang="de">{chapter.title}</span></p>
-      <nav class="reader-tools" aria-label="阅读菜单">
-        <button class="contents" aria-haspopup="dialog" onClick={()=>setMenu('toc')}><List/>目录</button>
-        <button class="bookmark" aria-pressed={!!bookmark} aria-label="书签" onClick={toggleBookmark}>
-          <Bookmark fill={bookmark?'currentColor':'none'}/>{bookmark?'移除书签':'添加书签'}
+      <p class="current-chapter">{m.chapterNo(page.chapter+1)} · <span lang={target.code} dir={target.dir??'ltr'}>{chapter.title}</span></p>
+      <nav class="reader-tools" aria-label={m.readingMenu}>
+        <button class="contents" aria-haspopup="dialog" onClick={()=>setMenu('toc')}><List/>{m.contents}</button>
+        <button class="bookmark" aria-pressed={!!bookmark} aria-label={m.bookmark} onClick={toggleBookmark}>
+          <Bookmark fill={bookmark?'currentColor':'none'}/>{bookmark?m.removeBookmarkMenu:m.addBookmark}
         </button>
-        <a href="#saved"><Star/>收藏</a>
-        <button class="font" aria-haspopup="dialog" onClick={()=>setMenu('size')}><Type/>阅读设置</button>
-        <button class="ai-settings" aria-haspopup="dialog" onClick={()=>{setMenu(null);configure()}}><Languages/>翻译设置</button>
-        <a href="#shelf"><LibraryBig/>书架</a>
+        <a href="#saved"><Star/>{m.favorites}</a>
+        <button class="font" aria-haspopup="dialog" onClick={()=>setMenu('size')}><Type/>{m.readingSettings}</button>
+        <button class="ai-settings" aria-haspopup="dialog" onClick={()=>{setMenu(null);configure()}}><Languages/>{m.translateSettings}</button>
+        <a href="#shelf"><LibraryBig/>{m.navShelf}</a>
       </nav>
     </Dialog>}
-    {menu==='toc' && <Dialog title="目录" close={()=>setMenu(null)}>
+    {menu==='toc' && <Dialog title={m.tocTitle} close={()=>setMenu(null)}>
       <form class="jump" onSubmit={e=>{e.preventDefault();goTo(Number(new FormData(e.currentTarget).get('p'))-1)}}>
-        <label>跳到第<input name="p" type="number" inputMode="numeric" enterKeyHint="go" required min={1} max={pages.length}
-          defaultValue={number+1}/>页</label>
-        <span class="of">共 {pages.length} 页</span>
-        <button class="btn tonal">跳转</button>
+        <label>{m.jumpToPage}<input name="p" type="number" inputMode="numeric" enterKeyHint="go" required min={1} max={pages.length}
+          defaultValue={number+1}/>{m.pageUnit}</label>
+        <span class="of">{m.ofPages(pages.length)}</span>
+        <button class="btn tonal">{m.jump}</button>
       </form>
       <ol class="toc-list">
         {pages.map(({chapter:c},i)=>i>0&&pages[i-1].chapter===c?null:<li key={i}>
           <button class="toc" aria-current={c===page.chapter} onClick={()=>goTo(i)}>
             <span class="toc-no">{c+1}</span>
-            <span class="toc-title"><b lang="de">{book.chapters[c].title}</b>
-              {book.chapters[c].chinese && <small>{book.chapters[c].chinese}</small>}</span>
+            <span class="toc-title"><b lang={target.code} dir={target.dir??'ltr'}>{book.chapters[c].title}</b>
+              {book.chapters[c].translation && <small lang={native.code} dir={native.dir??'ltr'}>{book.chapters[c].translation}</small>}</span>
             <span class="toc-page">{i+1}</span>
           </button>
         </li>)}
       </ol>
     </Dialog>}
-    {menu==='size' && <Dialog title="阅读设置" close={()=>setMenu(null)}>
+    {menu==='size' && <Dialog title={m.readingSettings} close={()=>setMenu(null)}>
       <div class="setting">
-        <span class="setting-label" id="size-label">字号</span>
+        <span class="setting-label" id="size-label">{m.fontSize}</span>
         <div class="segmented" role="radiogroup" aria-labelledby="size-label">
           {levels.map((name,value)=><label key={name} class="seg">
             <input type="radio" name="size" checked={size===value} onChange={()=>pickSize(value)}/><span>{name}</span>
@@ -307,15 +319,15 @@ export function Reader({entry,ai,book,requested,selected,saved,toggle,jump,warn,
         </div>
       </div>
       <div class="setting">
-        <span class="setting-label" id="font-label">字体</span>
+        <span class="setting-label" id="font-label">{m.font}</span>
         <div class="segmented" role="radiogroup" aria-labelledby="font-label">
           {[true,false].map(value=><label key={String(value)} class="seg">
             <input type="radio" name="font" checked={serif===value} onChange={()=>{setSerif(value);write('font',value?'serif':'sans')}}/>
-            <span><i class={value?'face serif':'face'} aria-hidden="true">Aa</i>{value?'衬线':'无衬线'}</span>
+            <span><i class={value?'face serif':'face'} aria-hidden="true">Aa</i>{value?m.serif:m.sansSerif}</span>
           </label>)}
         </div>
       </div>
-      <p lang="de" class={'preview'+(serif?'':' sans')} style={{'--level':size}}>{page.lines[0].de}</p>
+      <p lang={target.code} dir={target.dir??'ltr'} class={'preview'+(serif?'':' sans')} style={{'--level':size}}>{page.lines[0].text}</p>
     </Dialog>}
   </main>
 }

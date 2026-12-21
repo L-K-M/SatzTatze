@@ -8,8 +8,8 @@ android {
         applicationId = "ch.lkmc.satztatze"
         minSdk = 29
         targetSdk = 37
-        versionCode = 12
-        versionName = "1.5.3"
+        versionCode = 13
+        versionName = "1.6.0"
     }
     sourceSets["main"].assets.srcDir("../../dist")
     androidResources.noCompress += listOf("bin","spm","wasm")

@@ -5,18 +5,18 @@ import {type Config,type Provider,providers,destination,testConnection,saveConfi
 import {packaged,allowLoopback,RequestError} from './transport'
 import {read,write} from './storage'
 import type {Entry} from './books'
+import {
+  languages as languageList,normalizeSettings,saveLanguageSettings,bookLanguage,
+  languageName,uiLocale,makePair,type LanguageSettings
+} from './languages'
+import {messagesFor,type Messages} from './i18n'
 
-function failure(error:unknown) {
-  const status=error instanceof RequestError?error.status:0
-  if(status===401||status===403) return '密钥无效或没有权限。请检查 API 密钥和模型权限。'
-  if(status===429||status===402) return '服务已限流或余额不足，请检查账户。'
-  if(status===502) return '没有收到完整的中文译文，请检查模型。'
-  if(status===400||status===404) return '请检查模型名称和接口地址。'
-  return packaged?'连接失败，请检查网络和服务设置。':'连接失败，请检查网络和地址，并确认服务允许浏览器跨域访问。'
+type Props={
+  config:Config|null; languages:LanguageSettings; entry?:Entry
+  close:()=>void; apply:(value:Config|null)=>void; applyLanguages:(value:LanguageSettings)=>void
 }
 
-type Props={config:Config|null; entry?:Entry; close:()=>void; apply:(value:Config|null)=>void}
-export function AISettings({config,entry,close,apply}:Props) {
+export function AISettings({config,languages,entry,close,apply,applyLanguages}:Props) {
   const [on,enable]=useState(!!config)
   const [provider,select]=useState<Provider>(config?.provider??'openai')
   const [model,setModel]=useState(config?.model??providers.openai.model)
@@ -24,9 +24,15 @@ export function AISettings({config,entry,close,apply}:Props) {
   const [key,setKey]=useState('')
   const [reuse,setReuse]=useState(!!(config?.sealed||config?.key))
   const [note,setNote]=useState(entry?read(notesKey(entry.id))||'':'')
+  const [lang,setLang]=useState<LanguageSettings>(()=>normalizeSettings(languages))
+  const [initialBookLang]=useState(()=>entry?bookLanguage(entry):'')
+  const [bookLang,setBookLang]=useState(initialBookLang)
   const [status,report]=useState('')
   const [busy,setBusy]=useState<'test'|'save'|''>('')
   const [confirm,setConfirm]=useState(false)
+  const draftLang=normalizeSettings(lang)
+  const ui=uiLocale(draftLang)
+  const m:Messages=messagesFor(ui)
   const custom=provider==='custom'
   const keep=reuse && config?.provider===provider && config.endpoint===destination(provider,url) && !key
   function resetKey() {
@@ -38,85 +44,132 @@ export function AISettings({config,entry,close,apply}:Props) {
   const token=key.trim()
   const draft:Config={provider,endpoint,model:model.trim(),
     key:keep?config.key:token||undefined,sealed:keep?config.sealed:undefined}
-  const invalid=!endpoint?'请输入 HTTPS 接口地址，不要包含密码、参数或片段。':
-    token && !/^[!-~]+$/.test(token)?'请检查密钥中是否有空格或换行。':''
+  const pair=makePair(bookLang&&bookLang!==draftLang.native?bookLang:draftLang.target,draftLang.native)
+  const nativeName=languageName(draftLang.native,ui)
+  const targetName=languageName(pair.target.code,ui)
+  function failure(error:unknown) {
+    const status=error instanceof RequestError?error.status:0
+    if(status===401||status===403) return m.failAuth
+    if(status===429||status===402) return m.failQuota
+    if(status===502) return m.failIncomplete(nativeName)
+    if(status===400||status===404) return m.failEndpoint
+    return packaged?m.failPackaged:m.failWeb
+  }
+  const invalid=!endpoint?m.invalidEndpoint:
+    token && !/^[!-~]+$/.test(token)?m.invalidKey:''
   const missingKey=!keep && !token && !custom
   async function submit(test:boolean) {
     if(busy)return
     if(on) {
       if(invalid)return report(invalid)
-      if(missingKey)return report('请输入 API 密钥。')
-      if(!draft.model)return report('请输入模型名称。')
+      if(missingKey)return report(m.missingKey)
+      if(!draft.model)return report(m.missingModel)
     }
     report('')
     setBusy(test?'test':'save')
     try {
       if(test) {
-        const result=await testConnection(draft)
-        report('测试成功 · '+result)
+        const result=await testConnection(draft,pair)
+        report(m.testSuccess(result))
       } else {
         if(on && entry && !write(notesKey(entry.id),note.trim())) throw Error()
-        apply(await saveConfig(on?draft:null))
+        const savedConfig=await saveConfig(on?draft:null)
+        const savedLang=saveLanguageSettings(draftLang)
+        if(entry && bookLang && bookLang!==initialBookLang) write('book-lang-'+entry.id,bookLang)
+        applyLanguages(savedLang)
+        apply(savedConfig)
       }
     } catch(error) {
-      report(test?failure(error):'无法保存设置，请检查设备存储空间和密钥权限。')
+      report(test?failure(error):m.saveSettingsFailed)
     } finally {setBusy('')}
   }
-  return <Dialog title="翻译设置" locked={busy==='save'} close={()=>{if(busy!=='save')close()}} actions={<>
+  const languageNameFor=(code:string)=>languageName(code,ui)
+  return <Dialog title={m.settingsTitle} locked={busy==='save'} close={()=>{if(busy!=='save')close()}} actions={<>
     <div class="ai-status" role="status">{status}</div>
-    {on && <button class="btn tonal ai-test" disabled={!!busy} onClick={()=>submit(true)}>{busy==='test'?'正在测试…':'测试连接'}</button>}
-    <button class="btn filled ai-save" disabled={!!busy} onClick={()=>submit(false)}>{busy==='save'?'正在保存…':'保存'}</button>
+    {on && <button class="btn tonal ai-test" disabled={!!busy} onClick={()=>submit(true)}>{busy==='test'?m.settingsTesting:m.testConnection}</button>}
+    <button class="btn filled ai-save" disabled={!!busy} onClick={()=>submit(false)}>{busy==='save'?m.settingsSaving:m.save}</button>
   </>}>
     <div class="ai-form">
-      <label class="ai-switch">智能翻译与讲解
+      <section class="language-form" aria-labelledby="language-heading">
+        <h3 id="language-heading" class="setting-label">{m.languageSection}</h3>
+        <label>{m.nativeLanguage}
+          <select id="language-native" value={draftLang.native} onChange={e=>{
+            const native=e.currentTarget.value
+            const target=native===draftLang.target?(languageList.find(l=>l.code!==native)?.code??draftLang.target):draftLang.target
+            if(entry&&native===bookLang)setBookLang(languageList.find(l=>l.code!==native)?.code??bookLang)
+            setLang({...draftLang,native,target});report('')
+          }}>
+            {languageList.map(l=><option key={l.code} value={l.code} disabled={!!entry&&l.code===bookLang}>{languageNameFor(l.code)} · {l.native}</option>)}
+          </select>
+        </label>
+        <label>{m.targetLanguage}
+          <select id="language-target" value={draftLang.target} onChange={e=>{setLang({...draftLang,target:e.currentTarget.value});report('')}}>
+            {languageList.filter(l=>l.code!==draftLang.native).map(l=><option key={l.code} value={l.code}>{languageNameFor(l.code)} · {l.native}</option>)}
+          </select>
+        </label>
+        <label>{m.uiLanguage}
+          <select id="language-ui" value={draftLang.ui} onChange={e=>{setLang({...draftLang,ui:e.currentTarget.value as LanguageSettings['ui']});report('')}}>
+            <option value="auto">{m.uiAuto}</option>
+            <option value="zh">简体中文</option>
+            <option value="en">English</option>
+          </select>
+        </label>
+        {entry && bookLang && <label>{m.bookLanguage}
+          <select id="book-language" value={bookLang} onChange={e=>{setBookLang(e.currentTarget.value);report('')}}>
+            {languageList.map(l=><option key={l.code} value={l.code} disabled={l.code===draftLang.native}>{languageNameFor(l.code)} · {l.native}</option>)}
+          </select>
+        </label>}
+        <p><small>{m.languageNote}</small></p>
+      </section>
+      <label class="ai-switch">{m.aiSwitch}
         <input type="checkbox" role="switch" id="ai-enabled" disabled={!!busy} checked={on}
           onChange={e=>{enable(e.currentTarget.checked);report('')}}/>
       </label>
       {on ? <>
-        <p>请家长设置。点句子或讲解时，会把原句、前后各两句、书名、作者、章节和备注发给所选服务。服务可能收费，回答也可能有误。</p>
+        <p>{m.aiPrivacyNote}</p>
         <fieldset disabled={!!busy} onInput={()=>report('')}>
-          <label>服务商
+          <label>{m.provider}
             <select id="ai-provider" value={provider} onChange={e=>{
               const id=e.currentTarget.value as Provider
               select(id);setModel(providers[id].model);setUrl('');resetKey()
             }}>
-              {Object.entries(providers).map(([id,item])=><option key={id} value={id}>{item.name}</option>)}
+              {Object.entries(providers).map(([id,item])=><option key={id} value={id}>{id==='custom'?m.providerCustom:item.name}</option>)}
             </select>
           </label>
-          {custom && <label>接口地址
+          {custom && <label>{m.endpoint}
             <input id="ai-endpoint" inputMode="url" spellcheck={false} autoCapitalize="off" maxLength={512}
               value={url} placeholder="https://example.com/v1/chat/completions"
               onInput={e=>{setUrl(e.currentTarget.value);resetKey()}}/>
-            <small>支持 HTTPS 的 Chat Completions 完整地址或以 /v1 结尾的地址。{allowLoopback?'本机服务也可用 http://localhost。':''}</small>
+            <small>{m.endpointHelp(allowLoopback)}</small>
           </label>}
-          <label>API 密钥{custom?'（可选）':''}
+          <label>{m.apiKey}{custom?m.apiKeyOptional:''}
             <input id="ai-key" type="password" maxLength={2048} autoComplete="off" autoCapitalize="off"
-              spellcheck={false} placeholder={keep?'已设置，留空保留':'粘贴密钥'} value={key}
+              spellcheck={false} placeholder={keep?m.keyPlaceholderKeep:m.keyPlaceholderPaste} value={key}
               onInput={e=>setKey(e.currentTarget.value)}/>
-            <small>{packaged?'密钥在本机加密保存。关闭并保存会删除密钥。':'网页版仅在当前页面保留密钥，刷新后需要重新输入。'}</small>
+            <small>{packaged?m.keyHelpPackaged:m.keyHelpWeb}</small>
           </label>
-          {custom && reuse && <button class="btn text link" onClick={resetKey}>移除已保存的密钥</button>}
+          {custom && reuse && <button class="btn text link" onClick={resetKey}>{m.removeSavedKey}</button>}
           <ModelPicker draft={draft} model={model} choose={id=>{setModel(id);report('')}}
-            invalid={invalid || (missingKey && provider!=='venice'?'请先填写 API 密钥，再加载模型。':'')}/>
+            invalid={invalid || (missingKey && provider!=='venice'?m.keyFirstForModels:'')}/>
           {entry && <details>
-            <summary>本书的人物和故事备注</summary>
-            <label>《{entry.title}》
+            <summary>{m.notesSummary}</summary>
+            <label>{m.notesLabel(entry.title)}
               <textarea rows={3} maxLength={500} value={note} onInput={e=>setNote(e.currentTarget.value)}
-                placeholder="例如，Finn 译成芬恩，是一只小狐狸。请勿填写个人信息。"/>
+                placeholder={m.notesPlaceholder}/>
             </label>
           </details>}
         </fieldset>
-        <p>测试只发送一句示例德语。服务超时会自动使用离线翻译。</p>
-      </> : <p>目前只用离线翻译，书中内容不会发送到网上。{config?'保存后会移除 API 密钥。':'开启后，可以结合故事情节翻译，还能点“讲解”学词语和语法。'}</p>}
-      {config && !readyForAI(config) && on && !key && <p>重新输入密钥后即可继续联网翻译。已缓存的内容仍可使用。</p>}
+        <p>{m.testSampleNote(targetName)}</p>
+      </> : <p>{m.offlineOnlyBase}{config?m.offlineOnlyRemove:m.offlineOnlyEnable}</p>}
+      {config && !readyForAI(config) && on && !key && <p>{m.reenterKeyNote}</p>}
       <details class="cache-options" onToggle={()=>setConfirm(false)}>
-        <summary>管理本机缓存</summary>
-        <p>清除所有书的智能译文和讲解。收藏的句子会保留。</p>
+        <summary>{m.cacheSummary}</summary>
+        <p>{m.cacheText}</p>
         <button class={'btn text link'+(confirm?' danger-text':'')} disabled={!!busy} onClick={async()=>{
           if(!confirm) return setConfirm(true)
-          try {await clearCache();report('已清除缓存。')} catch {report('无法清除缓存。')}
+          try {await clearCache();report(m.cacheCleared)} catch {report(m.cacheClearFailed)}
           setConfirm(false)
-        }}>{confirm?'确认清除全部缓存':'清除缓存'}</button>
+        }}>{confirm?m.confirmClearCache:m.clearCache}</button>
       </details>
     </div>
   </Dialog>

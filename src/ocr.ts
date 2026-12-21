@@ -1,24 +1,25 @@
 import {createWorker, OEM, PSM, type Worker} from 'tesseract.js'
 import {simd} from 'wasm-feature-detect'
 import {scanSentences, type Scan, type ScanParagraph} from './scan'
+import {language} from './languages'
 
 type Reply=ScanParagraph[]|number|null
 declare global {
   interface Window {
-    AndroidOcr?:{recognize(id:number,png:string):void;cancel(id:number):void}
+    AndroidOcr?:{recognize(id:number,png:string,lang:string):void;cancel(id:number):void}
     ocrReply?:(id:number,result:Reply)=>void
   }
 }
 
 // Cache only while this reading copy is in memory. An image may occur on
 // multiple pages. The worker and its WASM heap are released after each page.
-const cache = new WeakMap<Blob,Scan>()
+const cache = new WeakMap<Blob,{lang:string;scan:Scan}>()
 
 // Android recognizes the same bounded, white-backed raster off the UI thread.
 // A null reply means the native engine is unavailable. An empty page is a
 // valid result and must not trigger a second recognition pass.
 let serial=crypto.getRandomValues(new Uint32Array(1))[0]>>>1
-function nativeScan(image:HTMLCanvasElement,signal:AbortSignal,report?:(value:number)=>void) {
+function nativeScan(image:HTMLCanvasElement,signal:AbortSignal,ocrCode:string,report?:(value:number)=>void) {
   const bridge=window.AndroidOcr
   if(!bridge)return null
   const id=serial=(serial+1)&0x7fffffff
@@ -41,7 +42,7 @@ function nativeScan(image:HTMLCanvasElement,signal:AbortSignal,report?:(value:nu
     // Encode the bounded canvas directly in the format the bridge expects.
     signal.addEventListener('abort',abort,{once:true})
     window.ocrReply=reply
-    try {bridge.recognize(id,image.toDataURL('image/png').split(',')[1])}
+    try {bridge.recognize(id,image.toDataURL('image/png').split(',')[1],ocrCode)}
     catch {finish(null)}
   })
 }
@@ -65,9 +66,12 @@ async function raster(blob:Blob) {
   } finally {URL.revokeObjectURL(url)}
 }
 
-export async function recognizePage(blob:Blob,signal:AbortSignal,onProgress?:(value:number)=>void) {
+export async function recognizePage(blob:Blob,signal:AbortSignal,onProgress?:(value:number)=>void,langCode='de') {
+  const lang=language(langCode)??language('de')!
+  if(!lang.ocr||!lang.ocrBundled)throw Error('ocr-unavailable')
+  const ocrCode=lang.ocr
   const cached=cache.get(blob)
-  if(cached)return cached
+  if(cached&&cached.lang===lang.code)return cached.scan
   let worker:Worker|undefined
   let finished=false
   let timer:number|undefined
@@ -81,12 +85,12 @@ export async function recognizePage(blob:Blob,signal:AbortSignal,onProgress?:(va
   async function webScan(image:HTMLCanvasElement) {
     const core=await simd()?'tesseract-core-simd-lstm':'tesseract-core-lstm'
     if(cancel.signal.aborted)throw Error('cancelled')
-    worker=await createWorker('deu',OEM.LSTM_ONLY,{
+    worker=await createWorker(ocrCode as string,OEM.LSTM_ONLY,{
       workerPath:'./ocr/worker.min.js',workerBlobURL:false,corePath:'./ocr/'+core+'.js',
       langPath:'./ocr',gzip:false,cacheMethod:'none',errorHandler:stop,
       logger:({status,progress})=>{
-        // Initializing the engine and loading German each have their own
-        // 0–100% cycle. Only report progress for the page itself.
+        // Initializing the engine and loading language data each have their
+        // own 0–100% cycle. Only report progress for the page itself.
         if(!finished && !signal.aborted && status==='recognizing text' && progress>0)
           onProgress?.(Math.min(1,progress))
       }
@@ -99,11 +103,11 @@ export async function recognizePage(blob:Blob,signal:AbortSignal,onProgress?:(va
   async function run() {
     const image=await raster(blob)
     if(cancel.signal.aborted)throw Error('cancelled')
-    const paragraphs=await nativeScan(image,cancel.signal,onProgress)??await webScan(image)
+    const paragraphs=await nativeScan(image,cancel.signal,ocrCode as string,onProgress)??await webScan(image)
     if(cancel.signal.aborted)throw Error('cancelled')
-    const lines=scanSentences(paragraphs)
+    const lines=scanSentences(paragraphs,lang.code)
     const scan={width:image.width,height:image.height,lines}
-    if(lines.length)cache.set(blob,scan)
+    if(lines.length)cache.set(blob,{lang:lang.code,scan})
     return scan
   }
   try {

@@ -1,21 +1,25 @@
 import {useState,useEffect,useLayoutEffect,useRef} from 'preact/hooks'
 import {Volume2,Square,Star,RefreshCw,Lightbulb,ChevronDown} from 'lucide-preact'
 import type {Chapter,Entry,Sentence,Saved} from './books'
-import {translate} from './translate'
+import {translate,offlineSupported} from './translate'
 import {type Config,lesson,passage,sharedLesson} from './ai'
 import {reveal} from './common'
+import {languageName,uiLocale,getLanguageSettings,type Pair} from './languages'
+import {messages} from './i18n'
 
 type Props={
-  entry:Entry; chapter:Chapter; item:Sentence; ai:Config|null; tapped:boolean; inline:boolean
-  saved?:Saved; playing:boolean; listen:()=>void; save:(text:string,source:Saved['source'])=>void
+  entry:Entry; chapter:Chapter; item:Sentence; ai:Config|null; pair:Pair; tapped:boolean; inline:boolean
+  saved?:Saved; playing:boolean; listen:()=>void; save:(text:string,origin:Saved['origin'])=>void
 }
 
 // Keep one answer stable for as long as it is open. A late response populates
 // the cache in lesson() and can be used on the next tap.
-export function Answer({entry,chapter,item,ai,tapped,saved,playing,listen,save,inline}:Props) {
+export function Answer({entry,chapter,item,ai,pair,tapped,saved,playing,listen,save,inline}:Props) {
+  const m=messages()
+  const ui=uiLocale(getLanguageSettings())
   const bubble=useRef<HTMLDivElement>(null)
-  const [answer,setAnswer]=useState(()=>({text:item.zh||saved?.zh||'',source:saved?.source??'offline'}))
-  const [failed,setFailed]=useState(false)
+  const [answer,setAnswer]=useState(()=>({text:item.translation||saved?.translation||'',origin:saved?.origin??'offline'}))
+  const [problem,setProblem]=useState<''|'failed'|'unsupported'>('')
   const [retry,setRetry]=useState(0)
   const [open,expand]=useState(false)
   const [explanation,setExplanation]=useState('')
@@ -31,35 +35,41 @@ export function Answer({entry,chapter,item,ai,tapped,saved,playing,listen,save,i
   useEffect(()=>{
     if(ai)return
     let alive=true
-    sharedLesson(entry.id,'explain',passage(entry,chapter,item)).then(text=>{
+    sharedLesson(entry.id,'explain',passage(entry,chapter,item),pair).then(text=>{
       if(alive)setExplanation(text)
     }).catch(()=>{})
     return ()=>{alive=false}
   },[ai])
 
+  const sameLanguage=pair.target.code===pair.native.code
   useEffect(()=>{
-    if(item.zh || (saved && (!ai || !tapped || saved.source==='ai'))) return
+    if(sameLanguage)return
+    if(item.translation || (saved && (!ai || !tapped || saved.origin==='ai'))) return
     let alive=true
     let timer:number|undefined
     async function resolve() {
       if(!ai && tapped) {
-        const text=await sharedLesson(entry.id,'translate',passage(entry,chapter,item)).catch(()=>'')
+        const text=await sharedLesson(entry.id,'translate',passage(entry,chapter,item),pair).catch(()=>'')
         if(!alive)return
-        if(text) {setAnswer({text,source:'ai'});return}
+        if(text) {setAnswer({text,origin:'ai'});return}
       }
       if(ai && tapped) {
-        const online=lesson(ai,entry.id,'translate',passage(entry,chapter,item)).catch(()=>'')
+        const online=lesson(ai,entry.id,'translate',passage(entry,chapter,item),pair).catch(()=>'')
         const timeout=new Promise<string>(done=>{timer=window.setTimeout(()=>done(''),3000)})
         const text=await Promise.race([online,timeout])
         clearTimeout(timer)
         if(!alive)return
-        if(text) {setAnswer({text,source:'ai'});return}
+        if(text) {setAnswer({text,origin:'ai'});return}
         if(saved) return
       }
+      if(!offlineSupported(pair.target.code,pair.native.code)) {
+        if(alive)setProblem('unsupported')
+        return
+      }
       try {
-        const text=await translate(item.de)
-        if(alive)setAnswer({text,source:'offline'})
-      } catch {if(alive)setFailed(true)}
+        const text=await translate(item.text,pair.target.code,pair.native.code)
+        if(alive)setAnswer({text,origin:'offline'})
+      } catch {if(alive)setProblem('failed')}
     }
     void resolve()
     return ()=>{alive=false;clearTimeout(timer)}
@@ -69,7 +79,7 @@ export function Answer({entry,chapter,item,ai,tapped,saved,playing,listen,save,i
     if(!open || !ai || explanation) return
     let alive=true
     setExplainFailed(false)
-    lesson(ai,entry.id,'explain',passage(entry,chapter,item)).then(text=>{
+    lesson(ai,entry.id,'explain',passage(entry,chapter,item),pair).then(text=>{
       if(alive)setExplanation(text)
     }).catch(()=>{if(alive)setExplainFailed(true)})
     return ()=>{alive=false}
@@ -80,36 +90,42 @@ export function Answer({entry,chapter,item,ai,tapped,saved,playing,listen,save,i
     if(!el || !inline)return
     // Keep the answer clear of the floating page controls.
     reveal(el,el.previousElementSibling)
-  },[answer,failed,open,explanation,explainFailed])
+  },[answer,problem,open,explanation,explainFailed])
 
-  const label=answer.source==='ai'?'智能翻译':ai?'离线翻译':'机器翻译'
+  const label=answer.origin==='ai'?m.labelAi:ai?m.labelOffline:m.labelMachine
+  const native=pair.native
+  const listenLabel=playing?m.stopPlayback:m.listenIn(languageName(pair.target.code,ui))
   return <div ref={bubble} class="answer">
     <div class="meaning" aria-live="polite">
-      {failed ? <span class="answer-error">翻译失败。
-          <button class="btn text retry" onClick={()=>{setFailed(false);setSlow(false);setRetry(retry+1)}}><RefreshCw size={18}/>重试</button>
-        </span>
-        : answer.text || <span class="pending"><span class="dots" aria-hidden="true"><i/><i/><i/></span>
-          {slow?'还在翻译，请稍等…':'正在翻译…'}</span>}
+      {sameLanguage ? <span class="answer-error">{m.sameLanguageNote}</span>
+        : problem ? (problem==='unsupported'
+        ? <span class="answer-error">{m.offlineUnsupported}</span>
+        : <span class="answer-error">{m.translateFailed}
+            <button class="btn text retry" onClick={()=>{setProblem('');setSlow(false);setRetry(retry+1)}}><RefreshCw size={18}/>{m.retry}</button>
+          </span>)
+        : answer.text ? <span lang={native.code} dir={native.dir??'ltr'}>{answer.text}</span>
+        : <span class="pending"><span class="dots" aria-hidden="true"><i/><i/><i/></span>
+          {slow?m.translatingSlow:m.translating}</span>}
     </div>
     <span class="answer-actions">
-      <button class="icon-btn listen" aria-label={playing?'停止播放':'听德语'} title="听德语" onClick={listen}>
+      <button class="icon-btn listen" aria-label={listenLabel} title={listenLabel} onClick={listen}>
         {playing ? <Square size={18} fill="currentColor"/> : <Volume2 size={22}/>}
       </button>
-      <button class="icon-btn save" aria-label="收藏句子" title={saved?'取消收藏':'收藏句子'}
-        disabled={!answer.text} aria-pressed={!!saved} onClick={()=>save(answer.text,answer.source)}>
+      <button class="icon-btn save" aria-label={m.saveSentence} title={saved?m.unsaveSentence:m.saveSentence}
+        disabled={!answer.text} aria-pressed={!!saved} onClick={()=>save(answer.text,answer.origin)}>
         <Star size={22} fill={saved?'currentColor':'none'}/>
       </button>
     </span>
-    {(ai || explanation || (!item.zh && answer.text)) && <div class="answer-meta">
-      {!item.zh && answer.text && <span class="tag">{label}</span>}
+    {(ai || explanation || (!item.translation && answer.text)) && <div class="answer-meta">
+      {!item.translation && answer.text && <span class="tag">{label}</span>}
       {(ai || explanation) && <button class="chip explain" aria-expanded={open} onClick={()=>expand(!open)}>
-        <Lightbulb size={18}/>讲解<ChevronDown size={16}/>
+        <Lightbulb size={18}/>{m.explain}<ChevronDown size={16}/>
       </button>}
     </div>}
     {(ai || explanation) && open && <div class="explanation">
-      <div role="status">{explainFailed ? <>暂时无法讲解。
-          <button class="btn text link" onClick={()=>tryAgain(attempt+1)}>再试一次</button></>
-        : explanation || <span class="pending"><span class="dots" aria-hidden="true"><i/><i/><i/></span>正在准备讲解…</span>}</div>
+      <div role="status" lang={native.code} dir={native.dir??'ltr'}>{explainFailed ? <>{m.explainFailed}
+          <button class="btn text link" onClick={()=>tryAgain(attempt+1)}>{m.tryAgain}</button></>
+        : explanation || <span class="pending"><span class="dots" aria-hidden="true"><i/><i/><i/></span>{m.preparingExplanation}</span>}</div>
     </div>}
   </div>
 }

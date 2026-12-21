@@ -2,6 +2,7 @@ import {useEffect,useRef,useState} from 'preact/hooks'
 import type {ComponentChildren} from 'preact'
 import {X} from 'lucide-preact'
 import {trackModal} from './shell'
+import {messages} from './i18n'
 
 export function Picture({blob,alt=''}:{blob?:Blob;alt?:string}) {
   const [url,setUrl] = useState('')
@@ -109,6 +110,7 @@ export function Dialog({title,close,variant='sheet',actions,locked,children}:Dia
     } else el.style.transform = ''
   }
 
+  const m=messages()
   const grab = variant==='sheet' ? {onPointerDown:down,onPointerMove:move,onPointerUp:up,onPointerCancel:up} : {}
   return <dialog ref={ref} aria-labelledby="dialogTitle" aria-busy={locked||undefined}
     aria-describedby={variant==='progress'?'progressDescription':undefined}
@@ -119,7 +121,7 @@ export function Dialog({title,close,variant='sheet',actions,locked,children}:Dia
       <header class="panel-head" {...grab}>
         {variant==='sheet' && <span class="handle" aria-hidden="true"/>}
         <h2 id="dialogTitle">{title}</h2>
-        {variant==='sheet' && <button class="icon-btn" aria-label="关闭" disabled={locked} onClick={()=>dismiss()}><X/></button>}
+        {variant==='sheet' && <button class="icon-btn" aria-label={m.close} disabled={locked} onClick={()=>dismiss()}><X/></button>}
       </header>
       <div class="panel-body">{children}</div>
       {actions && <div class="panel-actions">{actions}</div>}
@@ -134,10 +136,11 @@ export function Snackbar({note,dismiss}:{note:Note;dismiss:()=>void}) {
     const timer = setTimeout(dismiss, note.action ? 8000 : 5000)
     return ()=>clearTimeout(timer)
   },[note.id])
+  const m=messages()
   return <div class="snackbar" role="status" key={note.id}>
     <span class="snackbar-text">{note.text}</span>
     {note.action && <button class="btn text" onClick={()=>{note.action!.run();dismiss()}}>{note.action.label}</button>}
-    <button class="icon-btn" aria-label="关闭提示" onClick={dismiss}><X size={20}/></button>
+    <button class="icon-btn" aria-label={m.closeNotice} onClick={dismiss}><X size={20}/></button>
   </div>
 }
 

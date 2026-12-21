@@ -1,6 +1,17 @@
 // Use the public Bergamot worker protocol. Transfer ownership of each binary to
 // the worker so the UI doesn't keep a second copy of the language models.
-const models = [{ from: 'de', to: 'en' }, { from: 'en', to: 'zh' }]
+type ModelPair={from:string;to:string}
+// Models currently shipped in public/models. Each model is usable on its own
+// or as a two-step pivot; pairs outside this table are unavailable offline.
+const routes:Record<string,ModelPair[]> = {
+  'de>en':[{from:'de',to:'en'}],
+  'en>zh-Hans':[{from:'en',to:'zh'}],
+  'de>zh-Hans':[{from:'de',to:'en'},{from:'en',to:'zh'}]
+}
+
+export function offlineSupported(target:string,native:string) {
+  return Object.hasOwn(routes,target+'>'+native)
+}
 
 async function binary(file: string) {
   const response = await fetch('./models/' + file)
@@ -12,6 +23,8 @@ class Engine {
   worker = new Worker('./engine/translator-worker.js')
   serial = 0
   pending = new Map<number, {resolve: (result: any) => void, reject: (error: Error) => void}>()
+  loaded = new Set<string>()
+  loading = new Map<string, Promise<void>>()
   ready = this.init()
   call(name: string, args: unknown[], transfers: ArrayBuffer[] = []) {
     return new Promise<any>((resolve, reject) => {
@@ -39,27 +52,41 @@ class Engine {
     }
     this.worker.onerror = event => this.stop(Error(event.message))
     await this.call('initialize', [{cacheSize: 256}])
-    for (const pair of models) {
-      const key = pair.from + pair.to
+  }
+  load(pair:ModelPair) {
+    const key=pair.from+pair.to
+    if(this.loaded.has(key))return Promise.resolve()
+    const existing=this.loading.get(key)
+    if(existing)return existing
+    const load=(async()=>{
       const [model, shortlist, ...vocabs] = await Promise.all([
         binary('model.'+key+'.intgemm.alphas.bin'),
         binary('lex.50.50.'+key+'.s2t.bin'),
         ...((key === 'deen' ? ['vocab'] : ['srcvocab','trgvocab']).map(prefix => binary(prefix+'.'+key+'.spm')))
       ])
       await this.call('loadTranslationModel', [pair, {model,shortlist,vocabs}], [model,shortlist,...vocabs])
-    }
+      this.loaded.add(key)
+    })().finally(()=>this.loading.delete(key))
+    this.loading.set(key,load)
+    return load
+  }
+  async ensure(route:ModelPair[]) {
+    await this.ready
+    await Promise.all(route.map(pair=>this.load(pair)))
   }
 }
 
 let engine: Engine | undefined
-export async function translate(text: string): Promise<string> {
+export async function translate(text:string,target:string,native:string):Promise<string> {
+  const route=routes[target+'>'+native]
+  if(!route)throw Error('offline-unavailable')
   const active = engine ??= new Engine()
   try {
-    await active.ready
-    const [result] = await active.call('translate', [{models, texts: [{text, html:false, qualityScores:false}]}])
-    const chinese = result.target.text.trim()
-    if (!chinese) throw Error('Empty translation')
-    return chinese
+    await active.ensure(route)
+    const [result] = await active.call('translate', [{models:route, texts: [{text, html:false, qualityScores:false}]}])
+    const output = result.target.text.trim()
+    if (!output) throw Error('Empty translation')
+    return output
   } catch (e) {
     active.stop(Error('Translation interrupted'))
     throw e

@@ -1,7 +1,7 @@
 const {app, BrowserWindow, protocol, ipcMain, Menu, session, nativeTheme} = require('electron')
 const {join,extname} = require('node:path')
 const {readFile} = require('node:fs/promises')
-const {spawn} = require('node:child_process')
+const {spawn,execFile} = require('node:child_process')
 
 const base='satztatze://reader/'
 protocol.registerSchemesAsPrivileged([{scheme:'satztatze',privileges:{
@@ -9,9 +9,41 @@ protocol.registerSchemesAsPrivileged([{scheme:'satztatze',privileges:{
 }}])
 const types={'.html':'text/html','.css':'text/css','.js':'text/javascript','.wasm':'application/wasm',
   '.woff2':'font/woff2','.svg':'image/svg+xml','.png':'image/png','.webmanifest':'application/manifest+json'}
-let win,utterance
+let win,utterance,voicePromise,speechSerial=0
 function stopSpeech() {
   if (utterance) {utterance.kill();utterance=undefined}
+}
+function loadVoices() {
+  if(voicePromise)return voicePromise
+  voicePromise=new Promise(resolve=>{
+    execFile('/usr/bin/say',['-v','?'],{encoding:'utf8',timeout:5000},(error,output)=>{
+      const voices=new Map()
+      if(error)voicePromise=undefined
+      if(!error && typeof output==='string') {
+        for(const line of output.split('\n')) {
+          const match=line.match(/^(.+?)\s+([a-z]{2,3}_[A-Za-z]{2,4})\s+#/)
+          if(!match)continue
+          const key=match[2].toLowerCase().replace('_','-')
+          const list=voices.get(key)||[]
+          list.push(match[1].trim())
+          voices.set(key,list)
+        }
+      }
+      resolve(voices)
+    })
+  })
+  return voicePromise
+}
+function voiceFor(voices,lang) {
+  if(!/^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8})*$/.test(lang))return undefined
+  const wanted=lang.toLowerCase().replace('_','-')
+  const base=wanted.split('-')[0]
+  const exact=voices.get(wanted)
+  if(exact)return exact.find(name=>!name.includes('('))||exact[0]
+  for(const [key,names] of voices) {
+    if(key.split('-')[0]===base)return names.find(name=>!name.includes('('))||names[0]
+  }
+  return undefined
 }
 function createWindow(){
   win=new BrowserWindow({width:1160,height:960,minWidth:380,minHeight:550,backgroundColor:nativeTheme.shouldUseDarkColors?'#0e1513':'#f4f8f6',
@@ -49,21 +81,34 @@ app.whenReady().then(()=>{
        event.senderFrame.url.split('#')[0]!==base+'index.html')return {status:403}
     return lesson(message)
   })
-  ipcMain.on('readAloud',(event,text,id)=>{
+  ipcMain.on('readAloud',(event,text,id,lang)=>{
     if(event.sender!==win?.webContents||!event.senderFrame?.url.startsWith(base))return
     stopSpeech()
+    const serial=++speechSerial
     if(typeof text!=='string'||!Number.isSafeInteger(id)||text.length>2000)return
-    const child=spawn('/usr/bin/say',['-v','Anna','-r','145'],{stdio:['pipe','ignore','ignore']})
-    utterance=child
-    child.stdin.on('error',()=>{})
-    child.stdin.end(text.replace(/\[\[/g,' '))
-    const end=ok=>{
-      if(utterance!==child)return
-      utterance=undefined
-      if(!event.sender.isDestroyed())event.sender.send('finished',id,ok)
+    if(typeof lang!=='string'||!/^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8})*$/.test(lang)) {
+      if(!event.sender.isDestroyed())event.sender.send('finished',id,false)
+      return
     }
-    child.on('error',()=>end(false))
-    child.on('close',code=>end(code===0))
+    loadVoices().then(voices=>{
+      if(serial!==speechSerial || event.sender.isDestroyed())return
+      const voice=voiceFor(voices,lang)
+      if(!voice) {
+        event.sender.send('finished',id,false)
+        return
+      }
+      const child=spawn('/usr/bin/say',['-v',voice,'-r','145'],{stdio:['pipe','ignore','ignore']})
+      utterance=child
+      child.stdin.on('error',()=>{})
+      child.stdin.end(text.replace(/\[\[/g,' '))
+      const end=ok=>{
+        if(utterance!==child)return
+        utterance=undefined
+        if(!event.sender.isDestroyed())event.sender.send('finished',id,ok)
+      }
+      child.on('error',()=>end(false))
+      child.on('close',code=>end(code===0))
+    })
   })
   Menu.setApplicationMenu(Menu.buildFromTemplate([
     {role:'appMenu'},
@@ -78,6 +123,7 @@ app.whenReady().then(()=>{
       {type:'separator'},{role:'zoomIn'},{role:'zoomOut'},{role:'resetZoom'},{role:'togglefullscreen'}]},
     {role:'windowMenu'}
   ]))
+  void loadVoices()
   createWindow()
   app.on('activate',()=>{if(!win)createWindow()})
 })

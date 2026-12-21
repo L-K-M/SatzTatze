@@ -2,12 +2,12 @@ import {zipSync,strToU8} from 'fflate'
 import {readFileSync} from 'node:fs'
 import sharp from 'sharp'
 
-export function epub(title,body) {
+export function epub(title,body,language) {
   const files={
     mimetype:'application/epub+zip',
     'META-INF/container.xml':'<container><rootfiles><rootfile full-path="OPS/package.opf"/></rootfiles></container>',
     'OPS/package.opf': `<package xmlns:dc="http://purl.org/dc/elements/1.1/">
-      <metadata><dc:title>${title}</dc:title><dc:creator>Lena</dc:creator></metadata>
+      <metadata><dc:title>${title}</dc:title><dc:creator>Lena</dc:creator>${language?`<dc:language>${language}</dc:language>`:''}</metadata>
       <manifest><item id="b" href="text/zwei.xhtml" media-type="application/xhtml+xml"/>
         <item id="a" href="text/mit%20Leerzeichen.xhtml" media-type="application/xhtml+xml"/>
         <item id="c" href="img/a.png" media-type="image/png" properties="cover-image"/></manifest>
@@ -74,13 +74,13 @@ function scanSvg(){
     `<g stroke="none">${rows}</g><circle cx="650" cy="580" r="65" fill="none" stroke="black" stroke-width="8"/></svg>`
 }
 
-export async function scanEpub(title='Bildertest'){
+export async function scanEpub(title='Bildertest',language='de'){
   const png=await sharp(Buffer.from(scanSvg())).png().toBuffer()
   const files={
     mimetype:'application/epub+zip',
     'META-INF/container.xml':'<container><rootfiles><rootfile full-path="OPS/package.opf"/></rootfiles></container>',
     'OPS/package.opf': `<package xmlns:dc="http://purl.org/dc/elements/1.1/">
-      <metadata><dc:title>${title}</dc:title><dc:creator>Lena</dc:creator></metadata>
+      <metadata><dc:title>${title}</dc:title><dc:creator>Lena</dc:creator>${language?`<dc:language>${language}</dc:language>`:''}</metadata>
       <manifest><item id="doc" href="text/page.xhtml" media-type="application/xhtml+xml"/>
         <item id="page" href="img/page.png" media-type="image/png"/></manifest>
       <spine><itemref idref="doc"/></spine></package>`,

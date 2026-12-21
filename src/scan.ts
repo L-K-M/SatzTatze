@@ -1,7 +1,8 @@
 import type {Bbox,Word} from 'tesseract.js'
 import {splitSentences} from './sentences'
+import {language} from './languages'
 
-export type ScanSentence={de:string;boxes:Bbox[]}
+export type ScanSentence={text:string;boxes:Bbox[]}
 export type Scan={width:number;height:number;lines:ScanSentence[]}
 export type ScanTap={x:number;y:number;width:number;height:number}
 export type ScanParagraph={lines:{text:string;confidence:number;words:Pick<Word,'text'|'confidence'|'bbox'>[]}[]}
@@ -11,17 +12,19 @@ const clean=(text:string)=>text.replace(/[_\s]+/g,' ').trim()
 
 // Preserve the word positions through line breaks, split words and sentence
 // segmentation. A printed row may contain parts of several sentences.
-export function scanSentences(paragraphs:ScanParagraph[]) {
+export function scanSentences(paragraphs:ScanParagraph[],langCode='de') {
+  const lang=language(langCode)??language('de')!
+  const spaced=lang.spaces!==false
   const result:ScanSentence[]=[]
   let text='',row=0
   let spans:Span[]=[]
   function flush() {
     let offset=0
-    for(const de of splitSentences(text)) {
+    for(const sentence of splitSentences(text,lang.code)) {
       if(result.length===200)break
-      const start=text.indexOf(de,offset)
+      const start=text.indexOf(sentence,offset)
       if(start<0)continue
-      offset=start+de.length
+      offset=start+sentence.length
       const boxes:Bbox[]=[]
       let lastRow=-1
       for(const span of spans) {
@@ -36,7 +39,7 @@ export function scanSentences(paragraphs:ScanParagraph[]) {
         } else boxes.push({...box})
         lastRow=span.row
       }
-      result.push({de,boxes})
+      result.push({text:sentence,boxes})
     }
     text=''
     spans=[]
@@ -50,22 +53,40 @@ export function scanSentences(paragraphs:ScanParagraph[]) {
       const heights=line.words.map(w=>w.bbox.y1-w.bbox.y0).sort((a,b)=>a-b)
       const typical=heights[Math.floor((heights.length-1)/2)]
       const words=line.words.filter(w=>w.confidence>=60 || w.bbox.y1-w.bbox.y0<=typical*2.5)
-      const part=clean(words.length===line.words.length?line.text:words.map(w=>w.text).join(' '))
-      if(!/[a-zäöüß]{2}/i.test(part))continue
-      // A drawing or a ruled line can split one sentence into two blocks.
-      const lower=/^[a-zäöüß]/.test(part)
-      if(first && text && !(lower && /[\p{L},-]$/u.test(text)))flush()
+      let part:string
+      let tokens:{token:string;box:Bbox}[]=[]
+      if(spaced) {
+        part=clean(words.length===line.words.length?line.text:words.map(w=>w.text).join(' '))
+      } else {
+        for(const word of words) {
+          const token=clean(word.text).replace(/\s+/g,'')
+          if(token)tokens.push({token,box:word.bbox})
+        }
+        part=tokens.map(t=>t.token).join('')
+      }
+      if(spaced ? !/\p{L}{2,}/u.test(part) : !/\p{L}/u.test(part))continue
+      const firstLetter=part.match(/\p{L}/u)?.[0]??''
+      const lower=spaced && /\p{Ll}/u.test(firstLetter)
+      if(first && text && (spaced ? !(lower && /[\p{L},-]$/u.test(text)) : true))flush()
       if(result.length===200)return result
-      if(lower && /[-‐‑–—]$/.test(text))text=text.slice(0,-1)
-      else if(text)text+=' '
-      let from=0
-      for(const word of words) {
-        const token=clean(word.text)
-        if(!token)continue
-        const index=part.indexOf(token,from)
-        if(index<0)continue
-        from=index+token.length
-        spans.push({start:text.length+index,end:text.length+from,row,box:word.bbox})
+      if(spaced && lower && /[-‐‑–—]$/.test(text))text=text.slice(0,-1)
+      else if(text)text+=spaced?' ':''
+      if(spaced) {
+        let from=0
+        for(const word of words) {
+          const token=clean(word.text)
+          if(!token)continue
+          const index=part.indexOf(token,from)
+          if(index<0)continue
+          from=index+token.length
+          spans.push({start:text.length+index,end:text.length+from,row,box:word.bbox})
+        }
+      } else {
+        let offset=0
+        for(const {token,box} of tokens) {
+          spans.push({start:text.length+offset,end:text.length+offset+token.length,row,box})
+          offset+=token.length
+        }
       }
       text+=part
       first=false

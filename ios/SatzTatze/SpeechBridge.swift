@@ -15,7 +15,7 @@ final class SpeechBridge: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerD
         scripts.add(bridge, name: "speech")
         let source = """
             window.SatzTatzeAudio = {
-              speak: (text,id) => window.webkit.messageHandlers.speech.postMessage({text,id}),
+              speak: (text,id,lang) => window.webkit.messageHandlers.speech.postMessage({text,id,lang}),
               stop: () => window.webkit.messageHandlers.speech.postMessage({})
             }
             """
@@ -30,13 +30,23 @@ final class SpeechBridge: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerD
         current = nil
         voice.stopSpeaking(at: .immediate)
         guard let id = body["id"] as? Int else { return }
-        guard let text = body["text"] as? String, !text.isEmpty, text.count <= 2000,
-              let german = AVSpeechSynthesisVoice(language: "de-DE") else {
+        let language = body["lang"] as? String ?? "de-DE"
+        let valid = language.range(of: #"^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8})*$"#, options: .regularExpression) != nil
+        guard let text = body["text"] as? String, !text.isEmpty, text.count <= 2000, valid else {
+            complete(id, ok: false)
+            return
+        }
+        let base = String(language.split(separator: "-").first ?? "").lowercased()
+        let voices = AVSpeechSynthesisVoice.speechVoices()
+        let selected = AVSpeechSynthesisVoice(language: language)
+            ?? voices.first(where: { $0.language.lowercased() == language.lowercased() })
+            ?? voices.first(where: { $0.language.lowercased().hasPrefix(base + "-") || $0.language.lowercased() == base })
+        guard let selectedVoice = selected else {
             complete(id, ok: false)
             return
         }
         let utterance = AVSpeechUtterance(string: text)
-        utterance.voice = german
+        utterance.voice = selectedVoice
         utterance.rate = AVSpeechUtteranceDefaultSpeechRate * 0.82
         current = (utterance, id)
         voice.speak(utterance)

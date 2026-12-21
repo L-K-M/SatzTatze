@@ -5,6 +5,8 @@ import {command,folderAvailable,inboxAvailable,iosFolders,readFile,type Item} fr
 import {importFile} from './import'
 import {addBook,read,write,library,syncing} from './storage'
 import {syncReading} from './sync'
+import {getLanguageSettings,uiLocale} from './languages'
+import {messages} from './i18n'
 
 type Seen=[string,string,string]
 function previousFiles():Map<string,Seen> {
@@ -22,7 +24,7 @@ async function receive() {
   for(const item of files) {
     try {
       const file=await readFile(item,true)
-      const {entry,book}=await importFile(file).catch(async error=>{
+      const {entry,book}=await importFile(file,getLanguageSettings()).catch(async error=>{
         // Rejected EPUBs must not keep the inbox retrying a broken archive.
         // Only discard the private copy, never a user's original.
         await command({op:'ack',name:item.name,inbox:true})
@@ -53,7 +55,7 @@ async function scan(files:Item[],force:boolean) {
       if(old && old[1]===stamp && !force && file.stamp && file.stamp!=='0') {
         id=old[2]
       }else{
-        const {entry,book}=await importFile(await readFile(file))
+        const {entry,book}=await importFile(await readFile(file),getLanguageSettings())
         id=book.id
         // Removing a reading copy does not authorize deleting its source or
         // immediately re-importing that same file on the next scan.
@@ -82,6 +84,7 @@ export function useFolders(ready:boolean,refresh:()=>Promise<void>,warn:(s:strin
   const lastInboxError=useRef(0)
 
   async function check(action:'auto'|'choose'|'unlink'|'now'|'toggle'='auto') {
+    const m=messages()
     if(gate.current){pending.current=true;return}
     gate.current=true
     setBusy(true)
@@ -109,9 +112,9 @@ export function useFolders(ready:boolean,refresh:()=>Promise<void>,warn:(s:strin
             await refresh()
             location.hash=count===1?'#read/'+last+'/'+(read('page-'+last)||0):'#shelf'
           }
-          if(failures!==lastInboxError.current && failures)warn('有 '+failures+' 本分享的书未能导入，请检查 EPUB 文件。')
+          if(failures!==lastInboxError.current && failures)warn(m.sharedImportFailed(failures))
           lastInboxError.current=failures
-        } catch {warn('暂时无法读取分享的书，请稍后再试。')}
+        } catch {warn(m.sharedReadFailed)}
       }
       const {name:linked}=await command({op:'status'})
       setName(linked||'')
@@ -123,14 +126,15 @@ export function useFolders(ready:boolean,refresh:()=>Promise<void>,warn:(s:strin
         if(syncing())issues=await syncReading(files,ids)
       } finally {
         if(count||syncing())await refresh()
-        if(count)warn('从文件夹导入了 '+count+' 本书')
+        if(count)warn(m.folderImported(count))
       }
-      const time=new Date().toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit'})
-      setStatus(time+' · 已检查 '+ids.size+' 本书'+(syncing()&&!issues?'，阅读数据已同步':''))
-      problem(errors.length?'有 '+errors.length+' 本书无法导入，请检查文件是否完整并已下载。'+errors.slice(0,3).join('、'):
-        issues?'部分同步数据无法读取或过大，请检查文件夹。':'')
+      const ui=uiLocale(getLanguageSettings())
+      const time=new Date().toLocaleTimeString(ui==='zh'?'zh-CN':'en-US',{hour:'2-digit',minute:'2-digit'})
+      setStatus(m.folderStatus(time,ids.size,syncing()&&!issues))
+      problem(errors.length?m.folderErrors(errors.length,errors.slice(0,3).join(ui==='zh'?'、':', ')):
+        issues?m.folderSyncIssues:'')
     } catch {
-      problem('无法访问文件夹或同步数据，请检查权限和网络，或重新选择文件夹。')
+      problem(m.folderAccessError)
     } finally {
       gate.current=false
       setBusy(false)
@@ -167,30 +171,31 @@ export function useFolders(ready:boolean,refresh:()=>Promise<void>,warn:(s:strin
   },[])
 
   if(!folderAvailable)return null
+  const m=messages()
   return <>
     <button class={'chip folder-link'+(error?' error':'')} aria-haspopup="dialog" onClick={()=>show(true)}>
-      <FolderSync size={18}/><span>{error?'检查同步文件夹':name?'同步文件夹 · '+name:'连接图书文件夹'}</span>
+      <FolderSync size={18}/><span>{error?m.folderCheckError:name?m.folderSyncName(name):m.connectFolder}</span>
     </button>
-    {open && <Dialog title="图书文件夹" close={()=>show(false)} actions={<>
-      {name && <button disabled={busy} class="btn text unlink" onClick={()=>check('unlink')}>断开连接</button>}
+    {open && <Dialog title={m.folderDialogTitle} close={()=>show(false)} actions={<>
+      {name && <button disabled={busy} class="btn text unlink" onClick={()=>check('unlink')}>{m.disconnect}</button>}
       {!name||error ? <button class="btn filled choose-folder" disabled={busy} onClick={()=>check('choose')}>
-        <FolderOpen size={20}/>{name?'重新选择':'选择文件夹'}
+        <FolderOpen size={20}/>{name?m.reselect:m.selectFolder}
       </button> : <button class="btn filled check-folder" disabled={busy} onClick={()=>check('now')}>
-        <RefreshCw size={18}/>立即检查
+        <RefreshCw size={18}/>{m.checkNow}
       </button>}
     </>}>
       <div class="folder-options">
-        <p>{iosFolders?'从 iCloud 云盘选择一个文件夹。':'选择一个文件夹。'}打开应用或回到应用时，会自动导入其中的新 EPUB。移除书架上的书会保留原文件。</p>
-        {iosFolders && !name && <p>只想导入一本书？也可以在“文件”中分享 EPUB，选择 SatzTatze。</p>}
+        <p>{iosFolders?m.folderChooseIos:m.folderChooseOther}{m.folderIntro}</p>
+        {iosFolders && !name && <p>{m.folderSingleIos}</p>}
         {name && <>
           <div class="folder-name"><FolderOpen size={22}/><strong>{name}</strong></div>
-          <label class="ai-switch">同步阅读数据
+          <label class="ai-switch">{m.syncReading}
             <input type="checkbox" role="switch" checked={share} disabled={busy} onChange={()=>check('toggle')}/>
           </label>
-          <p>在各台设备上选择同一个云端文件夹并开启同步。文件夹中的书和内置故事会同步进度、书签、收藏和缓存的译文与讲解。</p>
-          <p>能打开文件夹的人也能读取这些数据。密钥和人物备注只留在本机。断开连接会保留原有文件。</p>
+          <p>{m.syncIntro}</p>
+          <p>{m.syncPrivacy}</p>
         </>}
-        <div class={'folder-status'+(error&&!busy?' error':'')} role="status">{busy?'正在检查…':error||status}</div>
+        <div class={'folder-status'+(error&&!busy?' error':'')} role="status">{busy?m.checking:error||status}</div>
       </div>
     </Dialog>}
   </>

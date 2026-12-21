@@ -2,7 +2,7 @@ import {render} from 'preact'
 import {useState,useEffect,useRef} from 'preact/hooks'
 import {BookOpen, LibraryBig, Star, FileUp} from 'lucide-preact'
 import {samples,shelf, type Book as Story, type Entry, type Saved} from './books'
-import {library,addBook,read,removeBook,write,saveMark,changed} from './storage'
+import {library,addBook,read,removeBook,write,saveMark,changed,normalizeBook,normalizeSaved} from './storage'
 import {useFolders} from './FolderControl'
 import {importFile} from './import'
 import {Reader} from './Reader'
@@ -10,25 +10,25 @@ import {Library} from './Library'
 import {Favorites} from './Favorites'
 import {Dialog,Loading,Snackbar,type Note} from './common'
 import {AISettings} from './AISettings'
-import {loadConfig,notesKey,settingsKey,invalidate} from './ai'
+import {loadConfig,notesKey,settingsKey,invalidate,type Config} from './ai'
 import {syncBack} from './shell'
+import {
+  getLanguageSettings,builtInStoriesAvailable,languageSettingsKey,uiLocale,builtInPair,type LanguageSettings
+} from './languages'
+import {messages} from './i18n'
 import './style.css'
 
-const errorMessage = '无法保存，请检查设备的存储空间后再试。'
 const resume=(id=read('last')||'fox')=>'#read/'+id+'/'+(read('page-'+id)||0)
 const valid=(value:string)=>/^\d{1,7}$/.test(value)
 const first = !location.hash && !read('started') && !read('last')
 if(!location.hash) history.replaceState(null,'',resume())
-const nav = [
-  {id:'shelf',name:'书架',Icon:LibraryBig},
-  {id:'read',name:'阅读',Icon:BookOpen},
-  {id:'saved',name:'收藏',Icon:Star}
-]
 type Problem = {name:string; reason:string}
 let notes = 0
 
 function App() {
+  const m=messages()
   const [ai,setAI]=useState(loadConfig)
+  const [languages,setLanguages]=useState(getLanguageSettings)
   const [settings,showSettings]=useState(false)
   const [route,setRoute]=useState(location.hash)
   const [view,id,p,i]=route.slice(1).split('/')
@@ -52,17 +52,21 @@ function App() {
   const warn=(text:string)=>text?notify(text):setNote(null)
   async function reloadSaved() {
     const db=await library
-    setSaved((await db.getAll('saved')).sort((a,b)=>b.date-a.date))
+    setSaved((await db.getAll('saved')).map(value=>normalizeSaved(value as never)).sort((a,b)=>b.date-a.date))
   }
   async function refresh(){
     const db=await library
     const imported=(await db.getAll('shelf')).sort((a,b)=>b.imported!-a.imported!)
-    setEntries([...imported,...shelf])
+    setEntries([...imported,...(builtInStoriesAvailable(getLanguageSettings())?shelf:[])])
     await reloadSaved()
   }
   const folder=useFolders(ready,refresh,warn)
   useEffect(()=>{
-    refresh().catch(()=>warn('无法读取书架。请允许使用本地存储。')).finally(()=>setReady(true))
+    document.documentElement.lang=uiLocale(languages)==='zh'?'zh-Hans':'en'
+    document.documentElement.dir='ltr'
+  },[languages.ui,languages.native])
+  useEffect(()=>{
+    refresh().catch(()=>warn(messages().shelfLoadError)).finally(()=>setReady(true))
     const onRoute=()=>{
       firstLine.current=false
       showSettings(false)
@@ -75,6 +79,7 @@ function App() {
     }
     const storage=(e:StorageEvent)=>{
       if(!e.key || e.key===settingsKey){invalidate();setAI(loadConfig());showSettings(false)}
+      if(!e.key || e.key===languageSettingsKey){setLanguages(getLanguageSettings())}
     }
     window.addEventListener('storage',storage)
     window.addEventListener('hashchange',onRoute)
@@ -90,6 +95,13 @@ function App() {
     }
   },[])
   useEffect(()=>{
+    if(!ready)return
+    refresh().catch(()=>warn(messages().shelfLoadError))
+    if(view==='read' && shelf.some(e=>e.id===id) && !builtInStoriesAvailable(languages)) {
+      location.hash='shelf'
+    }
+  },[ready,languages.native,languages.target])
+  useEffect(()=>{
     window.SatzTatzeShell?.reading?.(view==='read')
     // The reader has its own footer. Measure the tabs only where they appear.
     const tabs=bar.current
@@ -102,17 +114,18 @@ function App() {
     if(!ready) return
     let alive=true
     document.title='SatzTatze'
-    if(view==='read' && entry) {
+    if(view==='read') {
+      if(!entry) { location.hash='shelf'; return }
       const sample=samples.find(b=>b.id===id)
       if(sample) setBook(sample)
       else if(book?.id!==id) library.then(db=>db.get('books',id)).then(result=>{
         if(!alive)return
-        if(result)setBook(result)
+        if(result)setBook(normalizeBook(result as never))
         else throw Error('missing')
-      }).catch(()=>{if(alive){warn('这本书打不开，请重新导入。');location.hash='shelf'}})
+      }).catch(()=>{if(alive){warn(messages().bookOpenError);location.hash='shelf'}})
     } else if(view!=='shelf' && view!=='saved') location.hash='shelf'
     return ()=>{alive=false}
-  },[view,id,ready])
+  },[view,id,ready,entry])
   useEffect(()=>{
     if(!ready)return
     const heading=document.querySelector<HTMLElement>('main h1')
@@ -121,17 +134,18 @@ function App() {
   async function add(list:File[]) {
     if(importing.current||!list.length)return
     importing.current=true
+    const m=messages()
     const problems:Problem[]=[]
     let added=0
     for(const [index,file] of list.entries()) {
-      setBusy('正在导入 '+(index+1)+' / '+list.length)
+      setBusy(m.importing(index+1,list.length))
       try {
-        const {entry,book} = await importFile(file)
-        if(await addBook(entry,book).catch(()=>{throw Error(errorMessage)})) added++
-        else problems.push({name:file.name,reason:'书架上已经有这本书。'})
-      } catch(e){problems.push({name:file.name,reason:e instanceof Error?e.message:errorMessage})}
+        const {entry,book} = await importFile(file,getLanguageSettings())
+        if(await addBook(entry,book).catch(()=>{throw Error(m.saveError)})) added++
+        else problems.push({name:file.name,reason:m.duplicateBook})
+      } catch(e){problems.push({name:file.name,reason:e instanceof Error?e.message:m.saveError})}
     }
-    try {await refresh()} catch {problems.push({name:'',reason:errorMessage})}
+    try {await refresh()} catch {problems.push({name:'',reason:m.saveError})}
     setBusy('')
     importing.current=false
     setQuery('')
@@ -142,12 +156,13 @@ function App() {
       window.scrollTo(0,0)
       syncBack()
       // When some files failed, the dialog reports both results instead of a snackbar behind it.
-      if(!problems.length) notify('已导入 '+added+' 本书')
+      if(!problems.length) notify(m.importedCount(added))
     }
     setAdded(added)
     setErrors(problems)
   }
   async function remove(item:Entry) {
+    const m=messages()
     try {
       invalidate()
       await removeBook(item.id)
@@ -159,32 +174,54 @@ function App() {
       if(book?.id===item.id)setBook(undefined)
       await refresh()
       setAsk(undefined)
-    } catch {warn('无法移除这本书，请稍后再试。')}
+    } catch {warn(m.removeBookError)}
   }
   async function toggle(value:Saved) {
     try {
-      await saveMark(value,saved.some(s=>s.key===value.key))
+      await saveMark(value,saved.some(s=>s.key===value.key && (value.bookmark || (s.pair||builtInPair)===(value.pair||builtInPair))))
       await reloadSaved()
-    }catch{warn('无法更新收藏，请稍后再试。')}
+    }catch{warn(messages().updateSavedError)}
   }
   async function unsave(value:Saved) {
+    const m=messages()
     try {
       await saveMark(value,true)
       await reloadSaved()
-      notify(value.bookmark?'已移除书签':'已取消收藏',{label:'撤销',run:async()=>{
-        try {await saveMark(value,false);await reloadSaved()} catch {warn(value.bookmark?'无法恢复这个书签。':'无法恢复这句收藏。')}
+      notify(value.bookmark?m.removedBookmark:m.unsaved,{label:m.undo,run:async()=>{
+        try {await saveMark(value,false);await reloadSaved()} catch {warn(value.bookmark?m.restoreBookmarkError:m.restoreSavedError)}
       }})
-    }catch{warn('无法更新收藏，请稍后再试。')}
+    }catch{warn(m.updateSavedError)}
+  }
+  function applyLanguages(next:LanguageSettings) {
+    const pairChanged=next.native!==languages.native||next.target!==languages.target
+    setLanguages(next)
+    if(pairChanged)invalidate()
+  }
+  function applyConfig(value:Config|null) {
+    const configChanged=!!value!==!!ai || value?.provider!==ai?.provider || value?.model!==ai?.model
+      || value?.endpoint!==ai?.endpoint || value?.sealed!==ai?.sealed
+    const nextLang=getLanguageSettings()
+    const langChanged=nextLang.native!==languages.native||nextLang.target!==languages.target||nextLang.ui!==languages.ui
+    setLanguages(nextLang)
+    setAI(value)
+    showSettings(false)
+    if(configChanged)notify(value?messages().aiEnabledNotice:messages().offlineNotice)
+    else if(langChanged)notify(messages().languageSavedNotice)
   }
   const page=valid(p)?Number(p):0
   const selected=valid(i)?Number(i):firstLine.current?1:-1
   const pick=()=>input.current?.click()
+  const nav=[
+    {id:'shelf',name:m.navShelf,Icon:LibraryBig},
+    {id:'read',name:m.navRead,Icon:BookOpen},
+    {id:'saved',name:m.navSaved,Icon:Star}
+  ]
   return <div class={view==='read'?'app reading':'app'} onDragOver={e=>{e.preventDefault();setDrag(true)}} onDragLeave={e=>{if(!e.relatedTarget)setDrag(false)}}
     onDrop={e=>{e.preventDefault();setDrag(false);if(e.dataTransfer)void add(Array.from(e.dataTransfer.files))}}>
     <div class="status-scrim" aria-hidden="true"/>
     {view!=='read' && <>
-    <a class="rail-brand" href="#shelf" aria-label="SatzTatze 书架" title="SatzTatze"><img alt="" src="./fox.svg"/></a>
-    <nav ref={bar} class="nav" aria-label="主要">
+    <a class="rail-brand" href="#shelf" aria-label={m.brandAria} title="SatzTatze"><img alt="" src="./fox.svg"/></a>
+    <nav ref={bar} class="nav" aria-label={m.mainNavAria}>
       {nav.map(({name,Icon,id:tab})=><a key={tab} class="nav-item" aria-current={view===tab?'page':undefined}
         href={tab==='read'?resume():'#'+tab}>
         <span class="nav-icon"><Icon size={24} strokeWidth={view===tab?2.25:1.75}/></span>
@@ -193,32 +230,32 @@ function App() {
     </nav>
     </>}
     <div class="content">
-      {!ready ? <Loading label="正在打开书架…"/> : view==='read' ?
-        book?.id===id && entry ? <Reader key={route} {...{book,entry,saved,toggle,warn,selected,ai}} requested={page}
+      {!ready ? <Loading label={m.loadingShelf}/> : view==='read' ?
+        book?.id===id && entry ? <Reader key={route} {...{book,entry,saved,toggle,warn,selected,ai,languages}} requested={page}
           configure={()=>showSettings(true)}
           jump={value=>{history.replaceState(null,'','#read/'+id+'/'+value);firstLine.current=false;setRoute(location.hash);window.scrollTo(0,0)}}/>
-        : <Loading label="正在打开书本…"/> :
+        : <Loading label={m.loadingBook}/> :
       view==='shelf' ? <Library {...{entries,query,setQuery,pick,busy,folder}} ask={setAsk} href={resume} configure={()=>showSettings(true)}/>
       : <Favorites {...{saved,entries,unsave}} start={resume()}/>}
     </div>
-    {settings && <AISettings config={ai} entry={entry} close={()=>showSettings(false)}
-      apply={value=>{setAI(value);showSettings(false);notify(value?'已开启智能翻译与讲解':'已使用离线翻译')}}/>}
-    {ask && <Dialog variant="alert" title={'移除《'+ask.title+'》？'} close={()=>setAsk(undefined)} actions={<>
-      <button class="btn text" onClick={()=>setAsk(undefined)}>取消</button>
-      <button class="btn danger" onClick={()=>remove(ask)}>移除这本书</button>
+    {settings && <AISettings config={ai} languages={languages} entry={entry} close={()=>showSettings(false)}
+      applyLanguages={applyLanguages} apply={applyConfig}/>}
+    {ask && <Dialog variant="alert" title={m.removeBookTitle(ask.title)} close={()=>setAsk(undefined)} actions={<>
+      <button class="btn text" onClick={()=>setAsk(undefined)}>{m.cancel}</button>
+      <button class="btn danger" onClick={()=>remove(ask)}>{m.removeBookButton}</button>
     </>}>
-      <p>这本书的阅读进度和收藏的句子会一起删除。原来的 EPUB 文件不受影响。</p>
+      <p>{m.removeBookNote}</p>
     </Dialog>}
-    {errors.length>0 && <Dialog variant="alert" title={errors.length===1?'这个文件没有导入':'这 '+errors.length+' 个文件没有导入'}
-      close={()=>setErrors([])} actions={<button class="btn filled" onClick={()=>setErrors([])}>知道了</button>}>
+    {errors.length>0 && <Dialog variant="alert" title={errors.length===1?m.importFailedTitleOne:m.importFailedTitle(errors.length)}
+      close={()=>setErrors([])} actions={<button class="btn filled" onClick={()=>setErrors([])}>{m.gotIt}</button>}>
       <ul class="problems">{errors.map((problem,index)=><li key={index}>
         {problem.name && <b>{problem.name}</b>}<span>{problem.reason}</span>
       </li>)}</ul>
-      {added>0 && <p class="problems-rest">其余 {added} 本书已经导入。</p>}
+      {added>0 && <p class="problems-rest">{m.othersImported(added)}</p>}
     </Dialog>}
-    {drag && <div class="drop" aria-hidden="true"><FileUp size={40} strokeWidth={1.75}/>松开以导入 EPUB</div>}
+    {drag && <div class="drop" aria-hidden="true"><FileUp size={40} strokeWidth={1.75}/>{m.dropEpub}</div>}
     {note && <Snackbar note={note} dismiss={()=>setNote(null)}/>}
-    <input ref={input} type="file" hidden multiple accept=".epub,application/epub+zip" aria-label="选择 EPUB 文件"
+    <input ref={input} type="file" hidden multiple accept=".epub,application/epub+zip" aria-label={m.chooseEpub}
       onChange={e=>{void add(Array.from(e.currentTarget.files||[]));e.currentTarget.value=''}}/>
   </div>
 }

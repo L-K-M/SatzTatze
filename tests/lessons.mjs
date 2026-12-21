@@ -27,9 +27,9 @@ try {
     calls.push({explain,context})
     const send=content=>route.fulfill({json:{choices:[{message:{content},finish_reason:'stop'}]}})
     if(explain) return failExplain?route.fulfill({status:503,body:'busy'}):send('“Bank”在这里指公园里可以坐的长椅。')
-    if(context.target.startsWith('Wo ist'))return route.fulfill({status:429,body:'slow down'})
-    if(context.target.startsWith('Die Sonne'))return send('<b>太阳</b>')
-    if(context.target.startsWith('Heute'))return new Promise(resolve=>{
+    if(context.text.startsWith('Wo ist'))return route.fulfill({status:429,body:'slow down'})
+    if(context.text.startsWith('Die Sonne'))return send('<b>太阳</b>')
+    if(context.text.startsWith('Heute'))return new Promise(resolve=>{
       slow=async()=>{await send('我今天累坏啦。');resolve()}
     })
     return send('我们跑向长椅。')
@@ -111,7 +111,7 @@ try {
   await click('#line-1')
   await check('.answer','智能翻译')
   assert.equal(calls.length,3)
-  assert.deepEqual(calls.at(-1).context,{target:'Wir liefen zur Bank.',book:'Im Park',author:'Lena',
+  assert.deepEqual(calls.at(-1).context,{text:'Wir liefen zur Bank.',book:'Im Park',author:'Lena',
     chapter:'Am Morgen',notes:'Finn 是小狐狸。',before:['Wir waren müde.'],after:['Dort setzten wir uns hin.','Wo ist deine Katze?']})
   await click('.explain')
   await check('.explanation','长椅')

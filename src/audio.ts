@@ -1,6 +1,6 @@
 declare global {
   interface Window {
-    SatzTatzeAudio?: { speak(text:string,id:number):void; stop():void }
+    SatzTatzeAudio?: { speak(text:string,id:number,lang:string):void; stop():void }
     speechFinished?: (id:number,ok:boolean)=>void
   }
 }
@@ -12,7 +12,7 @@ export function stop() {
   window.speechSynthesis?.cancel()
 }
 
-export function say(text:string) {
+export function say(text:string,lang:string) {
   stop()
   const id = ++sequence
   return new Promise<boolean>((resolve,reject)=>{
@@ -28,10 +28,15 @@ export function say(text:string) {
     cancel = () => { resolve(false); done(true) }
     if(window.SatzTatzeAudio) {
       window.speechFinished = (token,ok)=> { if(id===token) done(ok) }
-      window.SatzTatzeAudio.speak(text,id)
+      window.SatzTatzeAudio.speak(text,id,lang)
     } else {
       const speech = window.speechSynthesis
-      const voice = speech?.getVoices().find(v=>v.localService && /^de(-|_|$)/i.test(v.lang))
+      const wanted = lang.toLowerCase().replace('_','-')
+      const base = wanted.split('-')[0]
+      const norm = (value:string)=>value.toLowerCase().replace('_','-')
+      const voices = speech?.getVoices().filter(v=>v.localService) ?? []
+      const voice = voices.find(v=>norm(v.lang)===wanted)
+        ?? voices.find(v=>norm(v.lang).split('-')[0]===base)
       if(!voice) return done(false)
       const u = new SpeechSynthesisUtterance(text)
       u.lang = voice.lang

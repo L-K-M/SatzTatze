@@ -1,10 +1,13 @@
 import {useEffect,useRef} from 'preact/hooks'
 import {Bookmark,Star} from 'lucide-preact'
-import type {Entry, Saved} from './books'
+import {bookmarkKey,type Entry,type Saved} from './books'
+import {bookLanguage,builtInPair,language} from './languages'
+import {messages} from './i18n'
 
 type Props = {saved:Saved[]; entries:Entry[]; unsave:(value:Saved)=>void; start:string}
 
 export function Favorites({saved,entries,unsave,start}:Props) {
+  const m=messages()
   // After a row is removed, keep focus in the list: on the row that took its place, or on the heading.
   const removed=useRef(-1)
   const list=useRef<HTMLUListElement>(null)
@@ -17,17 +20,21 @@ export function Favorites({saved,entries,unsave,start}:Props) {
   },[saved])
   return <main class="screen favorites">
     <header class="screen-head">
-      <h1 tabIndex={-1}>书签和收藏</h1>
-      {saved.length>0 && <span class="head-count">{saved.length} 条</span>}
+      <h1 tabIndex={-1}>{m.favoritesTitle}</h1>
+      {saved.length>0 && <span class="head-count">{m.favoritesCount(saved.length)}</span>}
     </header>
     {saved.length ? <ul class="list" ref={list}>{saved.map((s,index)=>{
-      const title=entries.find(b=>b.id===s.book)?.title
-      const label=s.bookmark?'移除书签':'取消收藏'
+      const book=entries.find(b=>b.id===s.book)
+      const title=book?.title
+      const titleLang=book?bookLanguage(book):'de'
+      const [savedLang,nativeLang]=(s.pair||builtInPair).split('>')
+      const source=language(savedLang), native=language(nativeLang)
+      const label=s.bookmark?m.removeBookmark:m.unsave
       return <li key={s.key} class={'saved'+(s.bookmark?' mark':'')}>
-        <a class="saved-link" href={'#read/'+s.key}>
-          <span class="saved-de" lang="de">{s.de}</span>
-          {!s.bookmark && <span class="saved-zh">{s.zh}</span>}
-          <span class="saved-meta">{s.bookmark && '书签 · '}{title && <><span lang="de">{title}</span> · </>}第 {s.page+1} 页</span>
+        <a class="saved-link" href={'#read/'+(s.bookmark?bookmarkKey(s.book,s.page):s.book+'/'+s.page+'/'+s.index)}>
+          <span class="saved-de" lang={source?.code??savedLang} dir={source?.dir??'ltr'}>{s.text}</span>
+          {!s.bookmark && <span class="saved-zh" lang={native?.code??nativeLang} dir={native?.dir??'ltr'}>{s.translation}</span>}
+          <span class="saved-meta">{s.bookmark && m.bookmarkDot}{title && <><span lang={titleLang}>{title}</span> · </>}{m.pageN(s.page+1)}</span>
         </a>
         <button class="icon-btn save" aria-label={label} title={label} onClick={()=>{removed.current=index;unsave(s)}}>
           {s.bookmark ? <Bookmark size={22} fill="currentColor"/> : <Star size={22} fill="currentColor"/>}
@@ -35,9 +42,9 @@ export function Favorites({saved,entries,unsave,start}:Props) {
       </li>
     })}</ul> : <div class="empty">
       <img class="empty-art" src="./fox.svg" alt=""/>
-      <h2>还没有书签或收藏</h2>
-      <p>阅读时点书签记下这一页，或点译文旁的星星收藏句子。</p>
-      <a class="btn filled" href={start}>去阅读</a>
+      <h2>{m.emptyFavoritesTitle}</h2>
+      <p>{m.emptyFavoritesText}</p>
+      <a class="btn filled" href={start}>{m.goRead}</a>
     </div>}
   </main>
 }

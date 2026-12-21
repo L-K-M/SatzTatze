@@ -17,10 +17,16 @@ for(const {hash,filename,location} of files) {
   writeFileSync(path,data)
 }
 
-// OCR runs in a local worker with bundled German language data.
+// OCR runs in a local worker with the bundled language data listed here.
+// The list also lives in src/ocr-models.json, which src/languages.ts imports.
+// Other target languages show a clear "OCR model not bundled" message instead of failing.
+const ocrLanguages=JSON.parse(readFileSync('src/ocr-models.json','utf8'))
 mkdirSync('public/ocr',{recursive:true})
 cpSync('node_modules/tesseract.js/dist/worker.min.js','public/ocr/worker.min.js')
 for (const core of ['tesseract-core-lstm','tesseract-core-simd-lstm'])
   for(const ext of ['js','wasm'])
     cpSync('node_modules/tesseract.js-core/'+core+'.'+ext,'public/ocr/'+core+'.'+ext)
-writeFileSync('public/ocr/deu.traineddata',gunzipSync(readFileSync('node_modules/@tesseract.js-data/deu/4.0.0_best_int/deu.traineddata.gz')))
+for(const lang of ocrLanguages) {
+  const source='node_modules/@tesseract.js-data/'+lang+'/4.0.0_best_int/'+lang+'.traineddata.gz'
+  writeFileSync('public/ocr/'+lang+'.traineddata',gunzipSync(readFileSync(source)))
+}

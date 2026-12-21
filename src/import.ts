@@ -1,15 +1,18 @@
 import type {Book,Entry} from './books'
+import {getLanguageSettings,uiLocale,type LanguageSettings} from './languages'
+import {messagesFor} from './i18n'
 
-export function importFile(file:File) {
+export function importFile(file:File, settings:LanguageSettings=getLanguageSettings()) {
+  const m=messagesFor(uiLocale(settings))
   return new Promise<{entry:Entry;book:Book}>((resolve,reject)=>{
     const worker = new Worker(new URL('./epub.worker.ts',import.meta.url),{type:'module'})
     const timer = setTimeout(()=>fail('large'),30000)
     function close() { clearTimeout(timer); worker.terminate() }
     function fail(reason:string) {
       close()
-      reject(Error(reason==='large'?'这本书太大了，请试试较小的 EPUB。':
-        reason==='empty'?'这本 EPUB 里没有可显示的文字或图片。':
-        '无法打开，请选择完整、未加密的 EPUB。'))
+      reject(Error(reason==='large'?m.importTooLarge:
+        reason==='empty'?m.importEmpty:
+        m.importInvalid))
     }
     worker.onmessage = ({data}) => {
       if (data.error) return fail(data.error)
@@ -17,6 +20,6 @@ export function importFile(file:File) {
       resolve(data)
     }
     worker.onerror = ()=>fail('format')
-    worker.postMessage(file)
+    worker.postMessage({file,lang:settings.target,ui:uiLocale(settings)})
   })
 }

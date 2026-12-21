@@ -31,7 +31,6 @@ final class OcrBridge {
     private final ThreadPoolExecutor executor = new ThreadPoolExecutor(1, 1, 10,
             TimeUnit.SECONDS, new ArrayBlockingQueue<>(1));
     private Job current; // WebView thread only
-    private static boolean modelReady;
 
     OcrBridge(WebView reader) {
         this.reader = reader;
@@ -43,14 +42,14 @@ final class OcrBridge {
         return url != null && url.split("#", 2)[0].equals("https://appassets.androidplatform.net/index.html");
     }
 
-    @JavascriptInterface public void recognize(int id, String png) {
+    @JavascriptInterface public void recognize(int id, String png, String lang) {
         reader.post(() -> {
             if (executor.isShutdown() || !local()) return;
             if (current != null) {
                 current.cancel();
                 executor.remove(current);
             }
-            current = new Job(id, png);
+            current = new Job(id, png, lang);
             executor.execute(current);
         });
     }
@@ -71,15 +70,15 @@ final class OcrBridge {
         executor.shutdownNow();
     }
 
-    private static synchronized String model(Context context) throws IOException {
+    private static synchronized String model(Context context, String lang) throws IOException {
+        if (!lang.matches("[a-z_]{3,15}")) throw new IOException();
         File root = new File(context.getCacheDir(), "ocr");
-        File data = new File(root, "tessdata/deu.traineddata");
-        if (!modelReady || !data.isFile()) {
+        File data = new File(root, "tessdata/" + lang + ".traineddata");
+        if (!data.isFile()) {
             Files.createDirectories(data.getParentFile().toPath());
-            try (InputStream source = context.getAssets().open("ocr/deu.traineddata")) {
+            try (InputStream source = context.getAssets().open("ocr/" + lang + ".traineddata")) {
                 Files.copy(source, data.toPath(), StandardCopyOption.REPLACE_EXISTING);
             }
-            modelReady = true;
         }
         return root.getPath();
     }
@@ -87,11 +86,12 @@ final class OcrBridge {
     private final class Job implements Runnable {
         final int id;
         final String png;
+        final String lang;
         volatile boolean canceled;
         TessBaseAPI running;
         int lastPercent;
 
-        Job(int id, String png) { this.id = id; this.png = png; }
+        Job(int id, String png, String lang) { this.id = id; this.png = png; this.lang = lang; }
 
         synchronized void cancel() {
             canceled = true;
@@ -110,7 +110,7 @@ final class OcrBridge {
         @Override public void run() {
             try {
                 if (canceled) return;
-                if (png == null || png.length() > 16 * 1024 * 1024) throw new IOException();
+                if (png == null || png.length() > 16 * 1024 * 1024 || lang == null) throw new IOException();
                 byte[] bytes = Base64.decode(png, Base64.NO_WRAP);
                 BitmapFactory.Options bounds = new BitmapFactory.Options();
                 bounds.inJustDecodeBounds = true;
@@ -127,7 +127,9 @@ final class OcrBridge {
                     }
                 });
                 try {
-                    if (!tess.init(model(context), "deu", TessBaseAPI.OEM_LSTM_ONLY)) throw new IOException();
+                    String code = lang;
+                    if (!code.matches("[a-z_]{3,15}")) throw new IOException();
+                    if (!tess.init(model(context, code), code, TessBaseAPI.OEM_LSTM_ONLY)) throw new IOException();
                     tess.setPageSegMode(TessBaseAPI.PageSegMode.PSM_AUTO);
                     Bitmap image = BitmapFactory.decodeByteArray(bytes, 0, bytes.length);
                     if (image == null) throw new IOException();

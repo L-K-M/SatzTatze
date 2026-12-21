@@ -1,16 +1,21 @@
 import {shelf,type Saved} from './books'
 import {command,readFile,stateName,type Item} from './folders'
-import {library,read,write,syncing} from './storage'
+import {library,read,write,syncing,normalizeSaved} from './storage'
+import {builtInPair,validPairKey} from './languages'
 
 type Page=[number,number]
 type RecordValue=Saved|number
 type Cached={text:string;time:number;lookup?:string}
 type Answer=[string,string,Cached]
-type Snapshot={version:1; pages:Record<string,Page>; marks:Record<string,RecordValue>; answers:Answer[]}
+type Snapshot={version:1|2; pages:Record<string,Page>; marks:Record<string,RecordValue>; answers:Answer[]}
 const digest=/^[a-f0-9]{64}$/
 const date=(value:RecordValue)=>typeof value==='number'?value:value.date
 const validTime=(t:number)=>Number.isSafeInteger(t)&&t>0&&t<Date.now()+24*3600*1000
 const validPage=(p:number)=>Number.isInteger(p)&&p>=0&&p<150000
+// Keep writing version 1: the shape is a compatible superset of the old
+// snapshot, so older readers still parse files and sync progress. Older
+// readers ignore the new saved-sentence fields until they are updated.
+const current=1 as const
 
 function deviceFile(){
   let id=read('sync-device')
@@ -25,19 +30,33 @@ function deviceFile(){
 // a shared directory. Reconstruct records so unrelated fields never propagate.
 function decode(text:string,allowed:Set<string>):Snapshot {
   const source=JSON.parse(text)
-  if(source?.version!==1 || !source.pages || !source.marks || !Array.isArray(source.answers))throw Error()
-  const result:Snapshot={version:1,pages:{},marks:{},answers:[]}
+  if((source?.version!==1 && source?.version!==2) || !source.pages || !source.marks || !Array.isArray(source.answers))throw Error()
+  const result:Snapshot={version:current,pages:{},marks:{},answers:[]}
   for(const [id,p] of Object.entries(source.pages)){
     if(allowed.has(id)&&Array.isArray(p)&&validPage(p[0])&&validTime(p[1]))result.pages[id]=[p[0],p[1]]
   }
-  for(const [key,v] of Object.entries(source.marks) as [string,RecordValue][]){
+  for(const [key,v] of Object.entries(source.marks) as [string,unknown][]){
     const [book,page,index]=key.split('/')
-    if(!allowed.has(book)||!validPage(+page)||!/^\w+\/(0|[1-9]\d*)\/(0|[1-9]\d?|1\d\d|mark)$/.test(key)||!v||!validTime(date(v)))continue
-    if(typeof v==='number'){result.marks[key]=v;continue}
-    if(typeof v.de!=='string'||v.de.length>600||typeof v.zh!=='string'||v.zh.length>1600)continue
+    const keyPattern=/^\w+\/(0|[1-9]\d*)\/((?:0|[1-9]\d?|1\d\d|mark)(?:@[A-Za-z0-9-]{2,16}>[A-Za-z0-9-]{2,16})?)$/
+    if(!allowed.has(book)||!validPage(+page)||!keyPattern.test(key)||!v)continue
+    if(typeof v==='number'){
+      if(validTime(v))result.marks[key]=v
+      continue
+    }
+    if(typeof v!=='object')continue
+    const saved=v as Record<string,unknown>
+    const stamp=typeof saved.date==='number'?saved.date:0
+    if(!validTime(stamp))continue
+    const textValue=typeof saved.text==='string'?saved.text:typeof saved.de==='string'?saved.de:undefined
+    const translation=typeof saved.translation==='string'?saved.translation:typeof saved.zh==='string'?saved.zh:undefined
+    if(typeof textValue!=='string'||textValue.length>600||typeof translation!=='string'||translation.length>1600)continue
     const bookmark=index==='mark'
-    result.marks[key]={key,book,page:+page,index:bookmark?-1:+index,bookmark,de:v.de,zh:v.zh,date:v.date,
-      source:v.source==='ai'?'ai':'offline'}
+    const keyPair=index.includes('@')?index.slice(index.indexOf('@')+1):undefined
+    if(keyPair&&!validPairKey(keyPair))continue
+    const pair=validPairKey(saved.pair)?saved.pair:keyPair&&validPairKey(keyPair)?keyPair:builtInPair
+    const finalKey=bookmark?key:key.includes('@')?key:key+'@'+pair
+    const origin=(saved.origin??saved.source)==='ai'?'ai':'offline'
+    result.marks[finalKey]={key:finalKey,book,page:+page,index:bookmark?-1:+Number(index.includes('@')?index.slice(0,index.indexOf('@')):index),bookmark,text:textValue,translation,origin,pair,date:stamp}
   }
   for(const a of source.answers){
     if(!Array.isArray(a))continue
@@ -58,7 +77,7 @@ function wins(incoming:RecordValue,local?:RecordValue){
 export async function syncReading(items:Item[],books:Set<string>) {
   const allowed=new Set([...shelf.map(e=>e.id),...books])
   const own=deviceFile()
-  const remote:Snapshot={version:1,pages:{},marks:{},answers:[]}
+  const remote:Snapshot={version:current,pages:{},marks:{},answers:[]}
   let previous='',issues=0
   for(const item of items.filter(f=>stateName.test(f.name))){
     try {
@@ -79,8 +98,8 @@ export async function syncReading(items:Item[],books:Set<string>) {
   const db=await library
   const tx=db.transaction(['saved','removed','lessons'],'readwrite')
   const saved=tx.objectStore('saved'),removed=tx.objectStore('removed'),lessons=tx.objectStore('lessons')
-  const out:Snapshot={version:1,pages:{},marks:{},answers:[]}
-  for(const row of await saved.getAll())if(allowed.has(row.book))out.marks[row.key]=row
+  const out:Snapshot={version:current,pages:{},marks:{},answers:[]}
+  for(const row of await saved.getAll())if(allowed.has(row.book))out.marks[row.key]=normalizeSaved(row as never)
   for(let cursor=await removed.openCursor();cursor;cursor=await cursor.continue()){
     if(allowed.has(cursor.key.split('/')[0]))out.marks[cursor.key]=cursor.value
   }

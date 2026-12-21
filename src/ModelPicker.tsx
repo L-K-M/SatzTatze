@@ -3,19 +3,20 @@ import {Check,ChevronUp,ListFilter,RefreshCw} from 'lucide-preact'
 import type {Config} from './ai'
 import {listModels} from './catalog'
 import {packaged,RequestError} from './transport'
+import {messages,type Messages} from './i18n'
 
-function message(error:unknown) {
+function message(error:unknown,m:Messages) {
   const status=error instanceof RequestError?error.status:0
-  if(status===401||status===403)return '无法获取模型，请检查 API 密钥和访问权限。'
-  if(status===429)return '请求过于频繁，请稍后重试。'
-  if(status===404||status===405)return '此接口没有提供模型列表，请手动输入模型名称。'
-  if(status===502)return '无法读取模型列表，请重试或手动输入模型名称。'
-  return packaged?'加载失败，请检查网络和接口地址，或手动输入模型名称。':
-    '加载失败，请检查网络和接口地址，或手动输入模型名称。部分服务不允许浏览器直接访问。'
+  if(status===401||status===403)return m.modelErrorAuth
+  if(status===429)return m.modelErrorRate
+  if(status===404||status===405)return m.modelErrorMissing
+  if(status===502)return m.modelErrorRead
+  return packaged?m.modelLoadFailedPackaged:m.modelLoadFailedWeb
 }
 
 type Props={draft:Config; invalid:string; model:string; choose:(id:string)=>void}
 export function ModelPicker({draft,invalid,model,choose}:Props) {
+  const m=messages()
   const [ids,setIDs]=useState<string[]>([])
   const [open,show]=useState(false)
   const [search,filter]=useState('')
@@ -44,11 +45,11 @@ export function ModelPicker({draft,invalid,model,choose}:Props) {
       if(controller.signal.aborted)return
       if(!result.length){
         setIDs([]);show(false)
-        return report('没有找到可用的对话模型，请手动输入模型名称。')
+        return report(m.noModels)
       }
       setIDs(result);filter('');show(true)
     }catch(error){
-      if(!controller.signal.aborted)report(message(error))
+      if(!controller.signal.aborted)report(message(error,m))
     }finally{
       if(!controller.signal.aborted)setLoading(false)
     }
@@ -65,32 +66,32 @@ export function ModelPicker({draft,invalid,model,choose}:Props) {
     if(open && e.key==='Escape'){e.preventDefault();e.stopPropagation();close()}
   }}>
     <div class="model-label">
-      <label for="ai-model">模型</label>
+      <label for="ai-model">{m.modelLabel}</label>
       <div>
-        {ids.length>0 && <button type="button" class="icon-btn" aria-label="刷新模型列表"
-          title="刷新模型列表" disabled={loading} onClick={load}><RefreshCw size={17}/></button>}
+        {ids.length>0 && <button type="button" class="icon-btn" aria-label={m.refreshModels}
+          title={m.refreshModels} disabled={loading} onClick={load}><RefreshCw size={17}/></button>}
         <button type="button" class="btn text" id="ai-load-models" ref={toggle} disabled={loading}
           aria-expanded={open} onClick={()=>open?close():ids.length?show(true):load()}>
           {open?<ChevronUp size={18}/>:<ListFilter size={18}/>}
-          {loading?'正在加载…':open?'收起列表':ids.length?'选择模型':'加载模型'}
+          {loading?m.loadingShort:open?m.collapseList:ids.length?m.chooseModel:m.loadModels}
         </button>
       </div>
     </div>
     <input id="ai-model" maxLength={160} autoCapitalize="off" autoComplete="off" spellcheck={false}
-      placeholder="输入模型名称" value={model} onInput={e=>{
+      placeholder={m.modelPlaceholder} value={model} onInput={e=>{
         choose(e.currentTarget.value);show(false);filter('');report('')
       }}/>
     {error && <small class="model-status" role="status">{error}</small>}
     {open && <div class="model-picker" ref={panel}>
-      {ids.length>6 && <input type="search" aria-label="搜索模型" autoComplete="off" spellcheck={false}
-        autoCapitalize="off" placeholder={'搜索 '+ids.length+' 个模型'} value={search}
+      {ids.length>6 && <input type="search" aria-label={m.searchModelsAria} autoComplete="off" spellcheck={false}
+        autoCapitalize="off" placeholder={m.searchModelsPlaceholder(ids.length)} value={search}
         onInput={e=>filter(e.currentTarget.value)}
         onKeyDown={e=>{
           if(e.isComposing)return
           if(e.key==='ArrowDown'){e.preventDefault();panel.current?.querySelector('button')?.focus()}
           if(e.key==='Enter' && results.length===1){e.preventDefault();choose(results[0]);close()}
         }}/>}
-      <div class="model-results" role="group" aria-label="可选模型" onKeyDown={e=>{
+      <div class="model-results" role="group" aria-label={m.availableModels} onKeyDown={e=>{
         if(!(e.target instanceof HTMLButtonElement) || (e.key!=='ArrowDown' && e.key!=='ArrowUp'))return
         e.preventDefault()
         const next=e.key==='ArrowDown'?e.target.nextElementSibling:e.target.previousElementSibling
@@ -101,7 +102,7 @@ export function ModelPicker({draft,invalid,model,choose}:Props) {
           {id}{model===id && <Check size={18}/>}
         </button>)}
       </div>
-      {!results.length && <small role="status">没有匹配的模型，请换个关键词。</small>}
+      {!results.length && <small role="status">{m.noMatchingModels}</small>}
     </div>}
   </div>
 }

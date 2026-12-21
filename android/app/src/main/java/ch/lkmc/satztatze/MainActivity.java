@@ -34,7 +34,7 @@ public final class MainActivity extends ComponentActivity {
     private FolderBridge folders;
     private ValueCallback<Uri[]> selection;
     private TextToSpeech speech;
-    private boolean german;
+    private boolean speechReady;
     private OnBackPressedCallback back;
     private boolean modal;
     // Latest system bar, cutout and keyboard insets in CSS pixels, read by src/shell.ts.
@@ -126,15 +126,9 @@ public final class MainActivity extends ComponentActivity {
         };
         getOnBackPressedDispatcher().addCallback(this, back);
         speech = new TextToSpeech(getApplicationContext(), status -> {
-            if (status != TextToSpeech.SUCCESS || speech == null || speech.getVoices() == null) return;
-            for (Voice voice : speech.getVoices()) {
-                if (!voice.getLocale().getLanguage().equals(Locale.GERMAN.getLanguage()) || voice.isNetworkConnectionRequired()) continue;
-                if (speech.setVoice(voice) == TextToSpeech.SUCCESS) {
-                    speech.setSpeechRate(.82f);
-                    german = true;
-                    break;
-                }
-            }
+            if (status != TextToSpeech.SUCCESS || speech == null) return;
+            speech.setSpeechRate(.82f);
+            speechReady = true;
         });
         speech.setOnUtteranceProgressListener(new UtteranceProgressListener() {
             public void onStart(String id) {}
@@ -206,9 +200,30 @@ public final class MainActivity extends ComponentActivity {
         }
     }
     public final class Audio {
-        @JavascriptInterface public void speak(String text,int id) {
+        @JavascriptInterface public void speak(String text,int id,String lang) {
             runOnUiThread(() -> {
-                if (!german || speech==null || speech.speak(text,TextToSpeech.QUEUE_FLUSH,null,Integer.toString(id))==TextToSpeech.ERROR)
+                if (!speechReady || speech==null || lang==null
+                        || !lang.matches("[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8})*")) {
+                    finished(id,false);
+                    return;
+                }
+                Locale wanted = Locale.forLanguageTag(lang);
+                String base = wanted.getLanguage().toLowerCase(Locale.ROOT);
+                Voice best = null;
+                int score = -1;
+                java.util.Set<Voice> voices = speech.getVoices();
+                if (voices != null) {
+                    for (Voice voice : voices) {
+                        if (voice.isNetworkConnectionRequired()) continue;
+                        Locale locale = voice.getLocale();
+                        if (!locale.getLanguage().equalsIgnoreCase(base)) continue;
+                        boolean exact = locale.equals(wanted);
+                        int rank = exact ? 3 : 1;
+                        if (rank > score) { score = rank; best = voice; }
+                    }
+                }
+                if (best==null || speech.setVoice(best)==TextToSpeech.ERROR
+                        || speech.speak(text,TextToSpeech.QUEUE_FLUSH,null,Integer.toString(id))==TextToSpeech.ERROR)
                     finished(id,false);
             });
         }
