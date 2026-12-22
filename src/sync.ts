@@ -1,4 +1,4 @@
-import {shelf,type Saved} from './books'
+import {shelf,savedKey,type Saved} from './books'
 import {command,readFile,stateName,type Item} from './folders'
 import {library,read,write,syncing,normalizeSaved} from './storage'
 import {builtInPair,validPairKey} from './languages'
@@ -16,6 +16,7 @@ const validPage=(p:number)=>Number.isInteger(p)&&p>=0&&p<150000
 // snapshot, so older readers still parse files and sync progress. Older
 // readers ignore the new saved-sentence fields until they are updated.
 const current=1 as const
+const markPattern=/^(\w+)\/(0|[1-9]\d*)\/(mark|0|[1-9]\d?|1\d\d)(?:@([A-Za-z0-9-]{2,16}>[A-Za-z0-9-]{2,16}))?$/
 
 function deviceFile(){
   let id=read('sync-device')
@@ -36,11 +37,18 @@ function decode(text:string,allowed:Set<string>):Snapshot {
     if(allowed.has(id)&&Array.isArray(p)&&validPage(p[0])&&validTime(p[1]))result.pages[id]=[p[0],p[1]]
   }
   for(const [key,v] of Object.entries(source.marks) as [string,unknown][]){
-    const [book,page,index]=key.split('/')
-    const keyPattern=/^\w+\/(0|[1-9]\d*)\/((?:0|[1-9]\d?|1\d\d|mark)(?:@[A-Za-z0-9-]{2,16}>[A-Za-z0-9-]{2,16})?)$/
-    if(!allowed.has(book)||!validPage(+page)||!keyPattern.test(key)||!v)continue
+    const parts=markPattern.exec(key)
+    if(!parts||!v)continue
+    const [,book,page,position,keyPair]=parts
+    const bookmark=position==='mark'
+    if(!allowed.has(book)||!validPage(+page)||(keyPair&&(bookmark||!validPairKey(keyPair))))continue
+    const index=bookmark?-1:Number(position)
+    const storedPair=typeof v==='object'&&'pair' in v&&(!bookmark||validPairKey(v.pair))?v.pair:undefined
+    if(storedPair!==undefined && (!validPairKey(storedPair)||(keyPair&&keyPair!==storedPair)))continue
+    const pair=keyPair??storedPair??builtInPair
+    const finalKey=savedKey(book,+page,index,bookmark,pair)
     if(typeof v==='number'){
-      if(validTime(v))result.marks[key]=v
+      if(validTime(v)&&wins(v,result.marks[finalKey]))result.marks[finalKey]=v
       continue
     }
     if(typeof v!=='object')continue
@@ -50,13 +58,9 @@ function decode(text:string,allowed:Set<string>):Snapshot {
     const textValue=typeof saved.text==='string'?saved.text:typeof saved.de==='string'?saved.de:undefined
     const translation=typeof saved.translation==='string'?saved.translation:typeof saved.zh==='string'?saved.zh:undefined
     if(typeof textValue!=='string'||textValue.length>600||typeof translation!=='string'||translation.length>1600)continue
-    const bookmark=index==='mark'
-    const keyPair=index.includes('@')?index.slice(index.indexOf('@')+1):undefined
-    if(keyPair&&!validPairKey(keyPair))continue
-    const pair=validPairKey(saved.pair)?saved.pair:keyPair&&validPairKey(keyPair)?keyPair:builtInPair
-    const finalKey=bookmark?key:key.includes('@')?key:key+'@'+pair
     const origin=(saved.origin??saved.source)==='ai'?'ai':'offline'
-    result.marks[finalKey]={key:finalKey,book,page:+page,index:bookmark?-1:+Number(index.includes('@')?index.slice(0,index.indexOf('@')):index),bookmark,text:textValue,translation,origin,pair,date:stamp}
+    const row:Saved={key:finalKey,book,page:+page,index,bookmark,text:textValue,translation,origin,pair,date:stamp}
+    if(wins(row,result.marks[finalKey]))result.marks[finalKey]=row
   }
   for(const a of source.answers){
     if(!Array.isArray(a))continue
@@ -101,7 +105,14 @@ export async function syncReading(items:Item[],books:Set<string>) {
   const out:Snapshot={version:current,pages:{},marks:{},answers:[]}
   for(const row of await saved.getAll())if(allowed.has(row.book))out.marks[row.key]=normalizeSaved(row as never)
   for(let cursor=await removed.openCursor();cursor;cursor=await cursor.continue()){
-    if(allowed.has(cursor.key.split('/')[0]))out.marks[cursor.key]=cursor.value
+    if(!allowed.has(cursor.key.split('/')[0]))continue
+    // The v4 upgrade renamed saved sentences but left their deletions under
+    // v3 keys. Merge those once with both local and remote changes.
+    if(/\/\d+$/.test(cursor.key)){
+      const key=cursor.key+'@'+builtInPair
+      if(wins(cursor.value,remote.marks[key]))remote.marks[key]=cursor.value
+      await cursor.delete()
+    }else out.marks[cursor.key]=cursor.value
   }
   for(const [key,value] of Object.entries(remote.marks)){
     if(!wins(value,out.marks[key]))continue

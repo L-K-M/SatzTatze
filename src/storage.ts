@@ -155,9 +155,11 @@ export async function saveMark(value:Saved,remove:boolean) {
   const tx=db.transaction(['saved','removed'],'readwrite')
   if(remove){
     await tx.objectStore('saved').delete(value.key)
-    await tx.objectStore('removed').put(Date.now(),value.key)
+    await tx.objectStore('removed').put(Math.max(Date.now(),value.date),value.key)
   }else{
-    await tx.objectStore('saved').put(value)
+    // Undo must beat an already published deletion, even in the same millisecond.
+    const removed=await tx.objectStore('removed').get(value.key)
+    await tx.objectStore('saved').put({...value,date:Math.max(Date.now(),value.date,(removed??0)+1)})
     await tx.objectStore('removed').delete(value.key)
   }
   await tx.done

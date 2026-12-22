@@ -155,6 +155,40 @@ try{
   await a.close()
   await b.close()
 
+  // Version 3 saved German-to-Chinese sentences without a pair suffix. Its
+  // deletions must still win against stale copies, both on disk and in IDB.
+  folder.clear()
+  const fixture=(id,marks)=>folder.set('satztatze-'+id.repeat(32)+'.json',
+    Buffer.from(JSON.stringify({version:1,pages:{},marks,answers:[]})))
+  const legacy={de:'Ein Satz.',zh:'旧句子',date:10}
+  fixture('a',{'fox/0/0':legacy,'fox/0/1':legacy,'fox/0/2':legacy,
+    'fox/0/3@de>en':{...legacy,pair:'de>zh-Hans'},'fox/0/mark@de>en':legacy})
+  fixture('b',{'fox/0/0':20})
+  const upgrade=await device('mac',390)
+  await upgrade.evaluate(async()=>{
+    const db=await new Promise(resolve=>{const r=indexedDB.open('satztatze');r.onsuccess=()=>resolve(r.result)})
+    const tx=db.transaction('removed','readwrite')
+    tx.objectStore('removed').put(20,'fox/0/1')
+    await new Promise(resolve=>{tx.oncomplete=resolve})
+    db.close()
+  })
+  await enable(upgrade)
+  await click(upgrade,'nav a[href="#saved"]')
+  await check(upgrade,'.saved a[href="#read/fox/0/2"]','旧句子')
+  assert.equal(await upgrade.locator('.saved').count(),1)
+  await click(upgrade,'.saved .save')
+  await upgrade.locator('.saved').waitFor({state:'detached'})
+  await click(upgrade,'nav a[href="#shelf"]')
+  await sync(upgrade)
+  await click(upgrade,'.snackbar .btn')
+  await sync(upgrade)
+  await click(upgrade,'nav a[href="#saved"]')
+  await check(upgrade,'.saved a[href="#read/fox/0/2"]','旧句子')
+  assert.equal(await upgrade.locator('.saved').count(),1,'undo survives sync with a published deletion')
+  await upgrade.close()
+  folder.clear()
+  console.log('Legacy removals, conflicting language tags and undo after sync passed')
+
   // An Android VIEW can arrive before the reader starts, with no linked folder.
   // A second VIEW arrives with a fresh private filename for the same book.
   inbox.set('1'.repeat(36)+'-Post.epub',shared.buffer)
