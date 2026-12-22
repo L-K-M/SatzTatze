@@ -13,7 +13,7 @@ import {AISettings} from './AISettings'
 import {loadConfig,notesKey,settingsKey,invalidate,type Config} from './ai'
 import {syncBack} from './shell'
 import {
-  getLanguageSettings,builtInStoriesAvailable,languageSettingsKey,uiLocale,builtInPair,type LanguageSettings
+  getLanguageSettings,builtInStoriesAvailable,languageSettingsKey,uiLocale,builtInPair
 } from './languages'
 import {messages} from './i18n'
 import './style.css'
@@ -32,7 +32,8 @@ function App() {
   const [settings,showSettings]=useState(false)
   const [route,setRoute]=useState(location.hash)
   const [view,id,p,i]=route.slice(1).split('/')
-  const [entries,setEntries]=useState<Entry[]>(shelf)
+  const [imported,setImported]=useState<Entry[]>([])
+  const entries=builtInStoriesAvailable(languages)?[...imported,...shelf]:imported
   const [book,setBook]=useState<Story>()
   const [saved,setSaved]=useState<Saved[]>([])
   const [ready,setReady]=useState(false)
@@ -57,7 +58,7 @@ function App() {
   async function refresh(){
     const db=await library
     const imported=(await db.getAll('shelf')).sort((a,b)=>b.imported!-a.imported!)
-    setEntries([...imported,...(builtInStoriesAvailable(getLanguageSettings())?shelf:[])])
+    setImported(imported)
     await reloadSaved()
   }
   const folder=useFolders(ready,refresh,warn)
@@ -79,7 +80,10 @@ function App() {
     }
     const storage=(e:StorageEvent)=>{
       if(!e.key || e.key===settingsKey){invalidate();setAI(loadConfig());showSettings(false)}
-      if(!e.key || e.key===languageSettingsKey){setLanguages(getLanguageSettings())}
+      if(!e.key || e.key===languageSettingsKey || e.key.startsWith('book-lang-')){
+        setLanguages(getLanguageSettings())
+        showSettings(false)
+      }
     }
     window.addEventListener('storage',storage)
     window.addEventListener('hashchange',onRoute)
@@ -95,13 +99,6 @@ function App() {
     }
   },[])
   useEffect(()=>{
-    if(!ready)return
-    refresh().catch(()=>warn(messages().shelfLoadError))
-    if(view==='read' && shelf.some(e=>e.id===id) && !builtInStoriesAvailable(languages)) {
-      location.hash='shelf'
-    }
-  },[ready,languages.native,languages.target])
-  useEffect(()=>{
     window.SatzTatzeShell?.reading?.(view==='read')
     // The reader has its own footer. Measure the tabs only where they appear.
     const tabs=bar.current
@@ -113,9 +110,9 @@ function App() {
   useEffect(()=>{
     if(!ready) return
     let alive=true
-    document.title='SatzTatze'
+    document.title=view==='read'&&entry?entry.title+' · SatzTatze':'SatzTatze'
     if(view==='read') {
-      if(!entry) { location.hash='shelf'; return }
+      if(!entry) { location.replace('#shelf'); return }
       const sample=samples.find(b=>b.id===id)
       if(sample) setBook(sample)
       else if(book?.id!==id) library.then(db=>db.get('books',id)).then(result=>{
@@ -167,6 +164,8 @@ function App() {
       invalidate()
       await removeBook(item.id)
       write(notesKey(item.id),'')
+      write('book-lang-'+item.id,'')
+      write('pages-'+item.id,'')
       write('page-'+item.id,'0')
       write('read-at-'+item.id,'0')
       changed()
@@ -192,11 +191,6 @@ function App() {
       }})
     }catch{warn(m.updateSavedError)}
   }
-  function applyLanguages(next:LanguageSettings) {
-    const pairChanged=next.native!==languages.native||next.target!==languages.target
-    setLanguages(next)
-    if(pairChanged)invalidate()
-  }
   function applyConfig(value:Config|null) {
     const configChanged=!!value!==!!ai || value?.provider!==ai?.provider || value?.model!==ai?.model
       || value?.endpoint!==ai?.endpoint || value?.sealed!==ai?.sealed
@@ -211,6 +205,9 @@ function App() {
   const page=valid(p)?Number(p):0
   const selected=valid(i)?Number(i):firstLine.current?1:-1
   const pick=()=>input.current?.click()
+  const last=read('last')
+  const nextBook=entries.find(e=>e.id===last)??entries[0]
+  const start=nextBook?resume(nextBook.id):'#shelf'
   const nav=[
     {id:'shelf',name:m.navShelf,Icon:LibraryBig},
     {id:'read',name:m.navRead,Icon:BookOpen},
@@ -222,8 +219,8 @@ function App() {
     {view!=='read' && <>
     <a class="rail-brand" href="#shelf" aria-label={m.brandAria} title="SatzTatze"><img alt="" src="./fox.svg"/></a>
     <nav ref={bar} class="nav" aria-label={m.mainNavAria}>
-      {nav.map(({name,Icon,id:tab})=><a key={tab} class="nav-item" aria-current={view===tab?'page':undefined}
-        href={tab==='read'?resume():'#'+tab}>
+      {nav.map(({name,Icon,id:tab})=>tab==='read'&&!nextBook?null:<a key={tab} class="nav-item" aria-current={view===tab?'page':undefined}
+        href={tab==='read'?start:'#'+tab}>
         <span class="nav-icon"><Icon size={24} strokeWidth={view===tab?2.25:1.75}/></span>
         <span class="nav-label">{name}</span>
       </a>)}
@@ -236,10 +233,10 @@ function App() {
           jump={value=>{history.replaceState(null,'','#read/'+id+'/'+value);firstLine.current=false;setRoute(location.hash);window.scrollTo(0,0)}}/>
         : <Loading label={m.loadingBook}/> :
       view==='shelf' ? <Library {...{entries,query,setQuery,pick,busy,folder}} ask={setAsk} href={resume} configure={()=>showSettings(true)}/>
-      : <Favorites {...{saved,entries,unsave}} start={resume()}/>}
+      : <Favorites {...{saved,entries,unsave,start,languages}}/>}
     </div>
     {settings && <AISettings config={ai} languages={languages} entry={entry} close={()=>showSettings(false)}
-      applyLanguages={applyLanguages} apply={applyConfig}/>}
+      apply={applyConfig}/>}
     {ask && <Dialog variant="alert" title={m.removeBookTitle(ask.title)} close={()=>setAsk(undefined)} actions={<>
       <button class="btn text" onClick={()=>setAsk(undefined)}>{m.cancel}</button>
       <button class="btn danger" onClick={()=>remove(ask)}>{m.removeBookButton}</button>

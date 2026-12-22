@@ -58,7 +58,9 @@ Open **翻译设置 → 语言** to choose:
 
 Translations, explanations, AI cache entries and synced saved sentences are scoped to the target → native language pair. Changing the pair does not reuse answers from another pair. Each book keeps its own language, so a German book can still be translated to your native language while the default learning language is set to English. Scanned-page OCR follows the book's language, sentence segmentation uses that language's rules, and text direction is set for right-to-left target languages such as Arabic, Hebrew and Persian. Fonts fall back to installed system fonts for scripts not covered by the bundled Latin fonts.
 
-Built-in illustrated stories are German text with prewritten Simplified Chinese translations and appear only when the pair is German → Simplified Chinese. The interface is available in Simplified Chinese and English; additional languages can be added in `src/languages.ts` and `src/i18n.ts`.
+Saved sentences appear for the current language pair of each book. Switch back to a previous pair to see its sentences again. Page bookmarks stay with the book across language changes.
+
+Built-in illustrated stories are German text with prewritten Simplified Chinese translations and appear only when the pair is German → Simplified Chinese. The interface is available in Simplified Chinese and English. Additional languages can be added in `src/languages.ts` and `src/i18n.ts`.
 
 ## Optional contextual translation
 
@@ -81,7 +83,7 @@ For a custom server, enter the full HTTPS endpoint or a base ending in `/v1`. A 
 
 - **Translation** asks for a translation from the book's language into the selected native language. Tapping **讲解** separately requests a short explanation of one expression or grammar point in the native language. Built-in translations stay intact and those stories support explanations too.
 - **Context** includes the sentence, up to two sentences on each side in the same chapter, title, author, chapter heading and any notes entered for that book. Open settings while reading to add names and story notes under **本书的人物和故事备注**. No automatic whole-book preparation runs. The provider receives the excerpts and may retain them under its policies. Only send text you are comfortable sharing.
-- **Fallback** starts local translation on failure or after three seconds. A later reply can be reused on the next tap without replacing the displayed answer. An unavailable explanation leaves the translation in place. Generated answers can be wrong.
+- **Fallback** starts local translation on failure or after three seconds when an offline model is available. A later reply can be reused on the next tap without replacing the displayed answer. For other pairs the reader waits for the provider and offers a retry on failure. An unavailable explanation leaves the translation in place. Generated answers can be wrong.
 - **Storage** keeps translations and explanations in local IndexedDB, separated by book, provider, endpoint, model, task, language pair and context. **管理本机缓存** clears this cache and keeps starred sentences. Deleting an imported book removes its cache, notes and starred sentences.
 - **Credentials** are encrypted on native apps using the device's Keychain or Android Keystore. Saved keys are bound to the endpoint. Turn the feature off and save to remove the key. On the web, a key stays only in page memory and must be re-entered after reload. Cached entries remain available offline while the feature is enabled. Web requests need a secure page and a provider that permits cross-origin requests. The native apps use their own network bridges.
 

@@ -1,13 +1,17 @@
 import {useEffect,useRef} from 'preact/hooks'
 import {Bookmark,Star} from 'lucide-preact'
 import {bookmarkKey,type Entry,type Saved} from './books'
-import {bookLanguage,builtInPair,language} from './languages'
+import {bookLanguage,bookPair,builtInPair,language,type LanguageSettings} from './languages'
 import {messages} from './i18n'
 
-type Props = {saved:Saved[]; entries:Entry[]; unsave:(value:Saved)=>void; start:string}
+type Props = {saved:Saved[]; entries:Entry[]; unsave:(value:Saved)=>void; start:string; languages:LanguageSettings}
 
-export function Favorites({saved,entries,unsave,start}:Props) {
+export function Favorites({saved:all,entries,unsave,start,languages}:Props) {
   const m=messages()
+  // A saved sentence opens in the reader's active pair. Page bookmarks
+  // follow the book even when the translation language changes.
+  const pairs=new Map(entries.map(entry=>[entry.id,bookPair(entry,languages).key]))
+  const saved=all.filter(s=>pairs.has(s.book)&&(s.bookmark||pairs.get(s.book)===(s.pair||builtInPair)))
   // After a row is removed, keep focus in the list: on the row that took its place, or on the heading.
   const removed=useRef(-1)
   const list=useRef<HTMLUListElement>(null)
@@ -17,7 +21,7 @@ export function Favorites({saved,entries,unsave,start}:Props) {
     const next=rows?.[Math.min(removed.current,rows.length-1)] ?? document.querySelector<HTMLElement>('main h1')
     removed.current=-1
     next?.focus({preventScroll:true})
-  },[saved])
+  },[all])
   return <main class="screen favorites">
     <header class="screen-head">
       <h1 tabIndex={-1}>{m.favoritesTitle}</h1>
@@ -44,7 +48,7 @@ export function Favorites({saved,entries,unsave,start}:Props) {
       <img class="empty-art" src="./fox.svg" alt=""/>
       <h2>{m.emptyFavoritesTitle}</h2>
       <p>{m.emptyFavoritesText}</p>
-      <a class="btn filled" href={start}>{m.goRead}</a>
+      <a class="btn filled" href={start}>{start==='#shelf'?m.navShelf:m.goRead}</a>
     </div>}
   </main>
 }

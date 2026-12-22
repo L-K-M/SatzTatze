@@ -13,10 +13,10 @@ import {messagesFor,type Messages} from './i18n'
 
 type Props={
   config:Config|null; languages:LanguageSettings; entry?:Entry
-  close:()=>void; apply:(value:Config|null)=>void; applyLanguages:(value:LanguageSettings)=>void
+  close:()=>void; apply:(value:Config|null)=>void
 }
 
-export function AISettings({config,languages,entry,close,apply,applyLanguages}:Props) {
+export function AISettings({config,languages,entry,close,apply}:Props) {
   const [on,enable]=useState(!!config)
   const [provider,select]=useState<Provider>(config?.provider??'openai')
   const [model,setModel]=useState(config?.model??providers.openai.model)
@@ -25,7 +25,7 @@ export function AISettings({config,languages,entry,close,apply,applyLanguages}:P
   const [reuse,setReuse]=useState(!!(config?.sealed||config?.key))
   const [note,setNote]=useState(entry?read(notesKey(entry.id))||'':'')
   const [lang,setLang]=useState<LanguageSettings>(()=>normalizeSettings(languages))
-  const [initialBookLang]=useState(()=>entry?bookLanguage(entry):'')
+  const [initialBookLang]=useState(()=>entry?.imported?bookLanguage(entry):'')
   const [bookLang,setBookLang]=useState(initialBookLang)
   const [status,report]=useState('')
   const [busy,setBusy]=useState<'test'|'save'|''>('')
@@ -58,9 +58,13 @@ export function AISettings({config,languages,entry,close,apply,applyLanguages}:P
   const invalid=!endpoint?m.invalidEndpoint:
     token && !/^[!-~]+$/.test(token)?m.invalidKey:''
   const missingKey=!keep && !token && !custom
+  // Web credentials are intentionally unavailable on reload. A language-only
+  // edit must not require the key or turn an authenticated server into a keyless one.
+  const preserveConfig=config && !readyForAI(config) && !key && provider===config.provider &&
+    endpoint===config.endpoint && draft.model===config.model
   async function submit(test:boolean) {
     if(busy)return
-    if(on) {
+    if(on && (test || !preserveConfig)) {
       if(invalid)return report(invalid)
       if(missingKey)return report(m.missingKey)
       if(!draft.model)return report(m.missingModel)
@@ -73,18 +77,20 @@ export function AISettings({config,languages,entry,close,apply,applyLanguages}:P
         report(m.testSuccess(result))
       } else {
         if(on && entry && !write(notesKey(entry.id),note.trim())) throw Error()
-        const savedConfig=await saveConfig(on?draft:null)
-        const savedLang=saveLanguageSettings(draftLang)
-        if(entry && bookLang && bookLang!==initialBookLang) write('book-lang-'+entry.id,bookLang)
-        applyLanguages(savedLang)
+        const savedConfig=on&&preserveConfig?config:await saveConfig(on?draft:null)
+        saveLanguageSettings(draftLang)
+        if(entry && bookLang && bookLang!==initialBookLang && !write('book-lang-'+entry.id,bookLang))throw Error()
         apply(savedConfig)
       }
     } catch(error) {
       report(test?failure(error):m.saveSettingsFailed)
     } finally {setBusy('')}
   }
-  const languageNameFor=(code:string)=>languageName(code,ui)
-  return <Dialog title={m.settingsTitle} locked={busy==='save'} close={()=>{if(busy!=='save')close()}} actions={<>
+  const languageOption=({code,native}:typeof languageList[number])=>{
+    const name=languageName(code,ui)
+    return <option key={code} value={code}>{name===native?name:name+' · '+native}</option>
+  }
+  return <Dialog title={m.settingsTitle} closeLabel={m.close} locked={busy==='save'} close={()=>{if(busy!=='save')close()}} actions={<>
     <div class="ai-status" role="status">{status}</div>
     {on && <button class="btn tonal ai-test" disabled={!!busy} onClick={()=>submit(true)}>{busy==='test'?m.settingsTesting:m.testConnection}</button>}
     <button class="btn filled ai-save" disabled={!!busy} onClick={()=>submit(false)}>{busy==='save'?m.settingsSaving:m.save}</button>
@@ -93,30 +99,29 @@ export function AISettings({config,languages,entry,close,apply,applyLanguages}:P
       <section class="language-form" aria-labelledby="language-heading">
         <h3 id="language-heading" class="setting-label">{m.languageSection}</h3>
         <label>{m.nativeLanguage}
-          <select id="language-native" value={draftLang.native} onChange={e=>{
+          <select id="language-native" disabled={!!busy} value={draftLang.native} onChange={e=>{
             const native=e.currentTarget.value
             const target=native===draftLang.target?(languageList.find(l=>l.code!==native)?.code??draftLang.target):draftLang.target
-            if(entry&&native===bookLang)setBookLang(languageList.find(l=>l.code!==native)?.code??bookLang)
             setLang({...draftLang,native,target});report('')
           }}>
-            {languageList.map(l=><option key={l.code} value={l.code} disabled={!!entry&&l.code===bookLang}>{languageNameFor(l.code)} · {l.native}</option>)}
+            {languageList.map(languageOption)}
           </select>
         </label>
         <label>{m.targetLanguage}
-          <select id="language-target" value={draftLang.target} onChange={e=>{setLang({...draftLang,target:e.currentTarget.value});report('')}}>
-            {languageList.filter(l=>l.code!==draftLang.native).map(l=><option key={l.code} value={l.code}>{languageNameFor(l.code)} · {l.native}</option>)}
+          <select id="language-target" disabled={!!busy} value={draftLang.target} onChange={e=>{setLang({...draftLang,target:e.currentTarget.value});report('')}}>
+            {languageList.filter(l=>l.code!==draftLang.native).map(languageOption)}
           </select>
         </label>
         <label>{m.uiLanguage}
-          <select id="language-ui" value={draftLang.ui} onChange={e=>{setLang({...draftLang,ui:e.currentTarget.value as LanguageSettings['ui']});report('')}}>
+          <select id="language-ui" disabled={!!busy} value={draftLang.ui} onChange={e=>{setLang({...draftLang,ui:e.currentTarget.value as LanguageSettings['ui']});report('')}}>
             <option value="auto">{m.uiAuto}</option>
             <option value="zh">简体中文</option>
             <option value="en">English</option>
           </select>
         </label>
         {entry && bookLang && <label>{m.bookLanguage}
-          <select id="book-language" value={bookLang} onChange={e=>{setBookLang(e.currentTarget.value);report('')}}>
-            {languageList.map(l=><option key={l.code} value={l.code} disabled={l.code===draftLang.native}>{languageNameFor(l.code)} · {l.native}</option>)}
+          <select id="book-language" disabled={!!busy} value={bookLang} onChange={e=>{setBookLang(e.currentTarget.value);report('')}}>
+            {languageList.map(languageOption)}
           </select>
         </label>}
         <p><small>{m.languageNote}</small></p>
@@ -149,7 +154,7 @@ export function AISettings({config,languages,entry,close,apply,applyLanguages}:P
             <small>{packaged?m.keyHelpPackaged:m.keyHelpWeb}</small>
           </label>
           {custom && reuse && <button class="btn text link" onClick={resetKey}>{m.removeSavedKey}</button>}
-          <ModelPicker draft={draft} model={model} choose={id=>{setModel(id);report('')}}
+          <ModelPicker m={m} draft={draft} model={model} choose={id=>{setModel(id);report('')}}
             invalid={invalid || (missingKey && provider!=='venice'?m.keyFirstForModels:'')}/>
           {entry && <details>
             <summary>{m.notesSummary}</summary>

@@ -3,7 +3,7 @@ import {Check,ChevronUp,ListFilter,RefreshCw} from 'lucide-preact'
 import type {Config} from './ai'
 import {listModels} from './catalog'
 import {packaged,RequestError} from './transport'
-import {messages,type Messages} from './i18n'
+import type {Messages} from './i18n'
 
 function message(error:unknown,m:Messages) {
   const status=error instanceof RequestError?error.status:0
@@ -14,9 +14,8 @@ function message(error:unknown,m:Messages) {
   return packaged?m.modelLoadFailedPackaged:m.modelLoadFailedWeb
 }
 
-type Props={draft:Config; invalid:string; model:string; choose:(id:string)=>void}
-export function ModelPicker({draft,invalid,model,choose}:Props) {
-  const m=messages()
+type Props={m:Messages; draft:Config; invalid:string; model:string; choose:(id:string)=>void}
+export function ModelPicker({m,draft,invalid,model,choose}:Props) {
   const [ids,setIDs]=useState<string[]>([])
   const [open,show]=useState(false)
   const [search,filter]=useState('')

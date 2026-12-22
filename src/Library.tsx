@@ -51,7 +51,7 @@ export function Library({entries,query,setQuery,pick,busy,ask,href,configure,fol
     {!imported && !query && <p class="shelf-hint">{hasStories?m.shelfHint:m.shelfHintImportOnly}</p>}
     {folder && <div class="shelf-tools">{folder}</div>}
     <p class="sr-only" role="status">{term ? filtered.length ? m.foundBooks(filtered.length) : m.notFound : ''}</p>
-    {!filtered.length && <div class="no-results">
+    {term && !filtered.length && <div class="no-results">
       <p>{m.noResults(query.trim())}</p>
       <button class="btn tonal" onClick={clear}>{m.showAll}</button>
     </div>}

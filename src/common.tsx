@@ -21,6 +21,7 @@ const docked = () => matchMedia('(max-width: 839px)').matches
 
 type DialogProps = {
   title: string
+  closeLabel?: string
   close: () => void
   // A sheet holds tools (contents, settings). An alert asks or tells one thing.
   variant?: 'sheet' | 'alert' | 'progress'
@@ -30,7 +31,7 @@ type DialogProps = {
   children: ComponentChildren
 }
 
-export function Dialog({title,close,variant='sheet',actions,locked,children}:DialogProps) {
+export function Dialog({title,close,closeLabel,variant='sheet',actions,locked,children}:DialogProps) {
   const ref = useRef<HTMLDialogElement>(null)
   const [closing,setClosing] = useState<''|'animated'|'dragged'>('')
   const closeRef = useRef(close)
@@ -121,7 +122,7 @@ export function Dialog({title,close,variant='sheet',actions,locked,children}:Dia
       <header class="panel-head" {...grab}>
         {variant==='sheet' && <span class="handle" aria-hidden="true"/>}
         <h2 id="dialogTitle">{title}</h2>
-        {variant==='sheet' && <button class="icon-btn" aria-label={m.close} disabled={locked} onClick={()=>dismiss()}><X/></button>}
+        {variant==='sheet' && <button class="icon-btn" aria-label={closeLabel??m.close} disabled={locked} onClick={()=>dismiss()}><X/></button>}
       </header>
       <div class="panel-body">{children}</div>
       {actions && <div class="panel-actions">{actions}</div>}

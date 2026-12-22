@@ -1,4 +1,5 @@
 import ocrModels from './ocr-models.json'
+import type {Entry} from './books'
 
 // Language metadata for the reader. Everything that depends on the language
 // pair (prompts, TTS, OCR, segmentation, validation and UI locale) reads from
@@ -114,17 +115,15 @@ const aliases:Record<string,string>={
   'hu-hu':'hu','ro-ro':'ro','bg-bg':'bg','hr-hr':'hr','sr-rs':'sr','el-gr':'el',
   'tr-tr':'tr','uk-ua':'uk','nl-nl':'nl'
 }
+for(const [alias,code] of Object.entries(aliases))byCode.set(alias,byCode.get(code.toLowerCase())!)
 
 export function language(code?:string|null):Language|undefined {
-  if(!code)return
+  if(typeof code!=='string')return
   const norm=code.trim().replace(/_/g,'-').toLowerCase()
-  if(!norm)return
-  const alias=aliases[norm]
-  if(alias)return byCode.get(alias.toLowerCase())
-  const exact=byCode.get(norm)
-  if(exact)return exact
-  const base=norm.split('-')[0]
-  return aliases[base]?byCode.get(aliases[base].toLowerCase()):byCode.get(base)
+  // Keep script and region distinctions in extended EPUB tags such as
+  // zh-Hant-TW and zh-HK-x-private before falling back to the base language.
+  const [base,variant]=norm.split('-',2)
+  return byCode.get(norm)??byCode.get(base+'-'+variant)??byCode.get(base)
 }
 
 export function languageCode(code?:string|null,fallback=defaultLanguages.target) {
@@ -193,8 +192,8 @@ export function makePair(target:string,native:string):Pair {
   return {native:n,target:t,key:t.code+'>'+n.code}
 }
 
-export function bookLanguage(entry?:{id?:string;lang?:string}|null,settings:LanguageSettings=getLanguageSettings()):string {
-  if(entry?.id) {
+export function bookLanguage(entry?:Entry|null,settings:LanguageSettings=getLanguageSettings()):string {
+  if(entry?.imported) {
     try {
       const override=localStorage.getItem('book-lang-'+entry.id)
       if(override&&language(override))return language(override)!.code
@@ -204,7 +203,7 @@ export function bookLanguage(entry?:{id?:string;lang?:string}|null,settings:Lang
   return settings.target
 }
 
-export function bookPair(entry?:{id?:string;lang?:string}|null,settings:LanguageSettings=getLanguageSettings()):Pair {
+export function bookPair(entry?:Entry|null,settings:LanguageSettings=getLanguageSettings()):Pair {
   return makePair(bookLanguage(entry,settings)||settings.target,settings.native)
 }
 

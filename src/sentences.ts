@@ -45,39 +45,28 @@ function isAbbreviation(previous:string,lang:Language) {
   }
 }
 
-function graphemes(text:string) {
-  if(typeof Intl.Segmenter==='function') {
-    try {
-      const segmenter=new Intl.Segmenter(undefined,{granularity:'grapheme'})
-      return Array.from(segmenter.segment(text),s=>s.segment)
-    } catch {}
-  }
-  return Array.from(text)
-}
-
+// A punctuation-free paragraph can span an entire chapter. Visit each
+// grapheme once instead of repeatedly copying the remaining chapter.
+const graphemes=typeof Intl.Segmenter==='function'?new Intl.Segmenter(undefined,{granularity:'grapheme'}):null
 function cutLong(part:string,max:number) {
+  if(part.length<=max)return [part]
   const pieces:string[]=[]
-  let rest=graphemes(part)
-  const lengthOf=(items:string[])=>items.reduce((sum,item)=>sum+item.length,0)
-  while(rest.length && lengthOf(rest)>max) {
-    let length=0,cut=0,spaceCut=0,spaceLength=0
-    for(let i=0;i<rest.length;i++) {
-      const next=length+rest[i].length
-      if(next>max)break
-      length=next;cut=i+1
-      if(/\s/u.test(rest[i])){spaceCut=i;spaceLength=length}
+  let start=0,end=0,space=-1
+  for(const item of graphemes?.segment(part)??part) {
+    const char=typeof item==='string'?item:item.segment
+    if(end>start && end+char.length-start>max) {
+      const cut=space-start>=max/2?space:end
+      pieces.push(part.slice(start,cut))
+      start=cut===space?space+1:cut
+      space=-1
     }
-    if(cut===0) {
-      pieces.push(rest[0])
-      rest=rest.slice(1)
-      continue
+    if(/^\s$/u.test(char)){
+      if(start===end)start++
+      else space=end
     }
-    if(spaceCut>0 && spaceLength>max/2){cut=spaceCut;length=spaceLength}
-    pieces.push(rest.slice(0,cut).join(''))
-    rest=rest.slice(cut)
-    while(rest.length && /^\s+$/u.test(rest[0]))rest=rest.slice(1)
+    end+=char.length
   }
-  if(rest.length)pieces.push(rest.join(''))
+  if(start<end)pieces.push(part.slice(start))
   return pieces
 }
 

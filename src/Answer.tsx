@@ -2,7 +2,7 @@ import {useState,useEffect,useLayoutEffect,useRef} from 'preact/hooks'
 import {Volume2,Square,Star,RefreshCw,Lightbulb,ChevronDown} from 'lucide-preact'
 import type {Chapter,Entry,Sentence,Saved} from './books'
 import {translate,offlineSupported} from './translate'
-import {type Config,lesson,passage,sharedLesson} from './ai'
+import {type Config,lesson,passage,sharedLesson,readyForAI} from './ai'
 import {reveal} from './common'
 import {languageName,uiLocale,getLanguageSettings,type Pair} from './languages'
 import {messages} from './i18n'
@@ -19,7 +19,7 @@ export function Answer({entry,chapter,item,ai,pair,tapped,saved,playing,listen,s
   const ui=uiLocale(getLanguageSettings())
   const bubble=useRef<HTMLDivElement>(null)
   const [answer,setAnswer]=useState(()=>({text:item.translation||saved?.translation||'',origin:saved?.origin??'offline'}))
-  const [problem,setProblem]=useState<''|'failed'|'unsupported'>('')
+  const [problem,setProblem]=useState<''|'failed'|'unsupported'|'missingKey'>('')
   const [retry,setRetry]=useState(0)
   const [open,expand]=useState(false)
   const [explanation,setExplanation]=useState('')
@@ -48,6 +48,7 @@ export function Answer({entry,chapter,item,ai,pair,tapped,saved,playing,listen,s
     let alive=true
     let timer:number|undefined
     async function resolve() {
+      const offline=offlineSupported(pair.target.code,pair.native.code)
       if(!ai && tapped) {
         const text=await sharedLesson(entry.id,'translate',passage(entry,chapter,item),pair).catch(()=>'')
         if(!alive)return
@@ -55,15 +56,18 @@ export function Answer({entry,chapter,item,ai,pair,tapped,saved,playing,listen,s
       }
       if(ai && tapped) {
         const online=lesson(ai,entry.id,'translate',passage(entry,chapter,item),pair).catch(()=>'')
-        const timeout=new Promise<string>(done=>{timer=window.setTimeout(()=>done(''),3000)})
-        const text=await Promise.race([online,timeout])
+        // The three-second timer starts the offline fallback. With no local
+        // model, allow the provider its normal timeout instead.
+        const text=offline?await Promise.race([online,new Promise<string>(done=>{
+          timer=window.setTimeout(()=>done(''),3000)
+        })]):await online
         clearTimeout(timer)
         if(!alive)return
         if(text) {setAnswer({text,origin:'ai'});return}
         if(saved) return
       }
-      if(!offlineSupported(pair.target.code,pair.native.code)) {
-        if(alive)setProblem('unsupported')
+      if(!offline) {
+        if(alive)setProblem(!ai?'unsupported':!readyForAI(ai)?'missingKey':'failed')
         return
       }
       try {
@@ -100,6 +104,7 @@ export function Answer({entry,chapter,item,ai,pair,tapped,saved,playing,listen,s
       {sameLanguage ? <span class="answer-error">{m.sameLanguageNote}</span>
         : problem ? (problem==='unsupported'
         ? <span class="answer-error">{m.offlineUnsupported}</span>
+        : problem==='missingKey'?<span class="answer-error">{m.reenterKeyNote}</span>
         : <span class="answer-error">{m.translateFailed}
             <button class="btn text retry" onClick={()=>{setProblem('');setSlow(false);setRetry(retry+1)}}><RefreshCw size={18}/>{m.retry}</button>
           </span>)

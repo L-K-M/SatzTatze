@@ -57,6 +57,7 @@ export function Reader({entry,ai,book,requested,selected,saved,toggle,jump,warn,
   const previous=useRef({ai,key:pair.key})
   useLayoutEffect(()=>{
     if(previous.current.ai!==ai || previous.current.key!==pair.key) {
+      silence()
       previous.current={ai,key:pair.key}
       tapped.current=false
       setActive(-1)
@@ -98,7 +99,6 @@ export function Reader({entry,ai,book,requested,selected,saved,toggle,jump,warn,
     write('pages-'+book.id,String(pages.length))
     write('last',book.id)
     write('started','yes')
-    document.title = entry.title+' · SatzTatze'
   },[number,book.id])
   useLayoutEffect(()=>{
     setRemote(Number(read('page-'+book.id)??number))
