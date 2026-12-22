@@ -10,11 +10,11 @@ const allowed=name=>typeof name==='string' && !/[\/\\\0]/.test(name) && !name.st
 
 // Only the main process knows the path. Never follow symlinks, and publish
 // each device's JSON file atomically after a complete write.
-module.exports=async function folder(win,{op,name,offset,text}) {
+module.exports=async function folder(win,{op,name,offset,text},locale) {
   const prefs=join(app.getPath('userData'),'reading-folder')
   try {
     if(op==='choose'){
-      const choice=await dialog.showOpenDialog(win,{title:'选择图书文件夹',properties:['openDirectory']})
+      const choice=await dialog.showOpenDialog(win,{title:locale==='en'?'Choose Book Folder':'选择图书文件夹',properties:['openDirectory']})
       if(choice.canceled || !choice.filePaths.length)return {cancelled:true}
       const path=await realpath(choice.filePaths[0])
       await writeFile(prefs,path,{mode:0o600})

@@ -58,6 +58,25 @@ function command(action) {
   win.focus()
   win.webContents.send('readerCommand',action)
 }
+let menuLocale
+function setMenu(locale) {
+  if(locale===menuLocale)return
+  menuLocale=locale
+  const en=locale==='en'
+  Menu.setApplicationMenu(Menu.buildFromTemplate([
+    {role:'appMenu'},
+    {label:en?'File':'文件',submenu:[
+      {id:'open',label:en?'Import EPUB…':'导入 EPUB…',accelerator:'Cmd+O',click:()=>command('open')},
+      {type:'separator'},{role:'close'}]},
+    {role:'editMenu'},
+    {label:en?'Reading':'阅读',submenu:[
+      {id:'shelf',label:en?'Library':'书架',accelerator:'Cmd+1',click:()=>command('shelf')},
+      {id:'read',label:en?'Read':'阅读',accelerator:'Cmd+2',click:()=>command('read')},
+      {id:'saved',label:en?'Saved':'收藏',accelerator:'Cmd+3',click:()=>command('saved')},
+      {type:'separator'},{role:'zoomIn'},{role:'zoomOut'},{role:'resetZoom'},{role:'togglefullscreen'}]},
+    {role:'windowMenu'}
+  ]))
+}
 app.whenReady().then(()=>{
   session.defaultSession.setPermissionRequestHandler((_,__,grant)=>grant(false))
   protocol.handle('satztatze',async request=>{
@@ -73,7 +92,7 @@ app.whenReady().then(()=>{
   ipcMain.handle('folder',(event,message)=>{
     if(event.sender!==win?.webContents || event.senderFrame!==win.webContents.mainFrame ||
        event.senderFrame.url.split('#')[0]!==base+'index.html')return {error:true}
-    return folder(win,message)
+    return folder(win,message,menuLocale)
   })
   const lesson=require('./ai.cjs')
   ipcMain.handle('lesson',(event,message)=>{
@@ -110,19 +129,11 @@ app.whenReady().then(()=>{
       child.on('close',code=>end(code===0))
     })
   })
-  Menu.setApplicationMenu(Menu.buildFromTemplate([
-    {role:'appMenu'},
-    {label:'文件',submenu:[
-      {label:'导入 EPUB…',accelerator:'Cmd+O',click:()=>command('open')},
-      {type:'separator'},{role:'close'}]},
-    {role:'editMenu'},
-    {label:'阅读',submenu:[
-      {label:'书架',accelerator:'Cmd+1',click:()=>command('shelf')},
-      {label:'阅读',accelerator:'Cmd+2',click:()=>command('read')},
-      {label:'收藏',accelerator:'Cmd+3',click:()=>command('saved')},
-      {type:'separator'},{role:'zoomIn'},{role:'zoomOut'},{role:'resetZoom'},{role:'togglefullscreen'}]},
-    {role:'windowMenu'}
-  ]))
+  ipcMain.on('readerLocale',(event,locale)=>{
+    if(event.sender===win?.webContents && event.senderFrame===win.webContents.mainFrame &&
+       (locale==='en'||locale==='zh-Hans'))setMenu(locale)
+  })
+  setMenu('zh-Hans')
   void loadVoices()
   createWindow()
   app.on('activate',()=>{if(!win)createWindow()})
