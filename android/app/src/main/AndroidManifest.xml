@@ -4,7 +4,8 @@
     <queries>
         <intent><action android:name="android.intent.action.TTS_SERVICE"/></intent>
     </queries>
-    <application android:icon="@mipmap/ic_launcher" android:label="SatzTatze" android:allowBackup="false" android:dataExtractionRules="@xml/backup"
+    <application android:icon="@mipmap/ic_launcher" android:label="SatzTatze" android:allowBackup="false"
+        android:fullBackupContent="false" android:dataExtractionRules="@xml/backup"
         android:usesCleartextTraffic="false" android:theme="@style/Theme.SatzTatze">
         <activity android:name=".MainActivity" android:exported="true" android:launchMode="singleTask"
             android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden"
