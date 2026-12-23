@@ -73,6 +73,7 @@ function setMenu(locale) {
       {id:'shelf',label:en?'Library':'书架',accelerator:'Cmd+1',click:()=>command('shelf')},
       {id:'read',label:en?'Read':'阅读',accelerator:'Cmd+2',click:()=>command('read')},
       {id:'saved',label:en?'Saved':'收藏',accelerator:'Cmd+3',click:()=>command('saved')},
+      {id:'cards',label:en?'Cards':'学习卡',accelerator:'Cmd+4',click:()=>command('cards')},
       {type:'separator'},{role:'zoomIn'},{role:'zoomOut'},{role:'resetZoom'},{role:'togglefullscreen'}]},
     {role:'windowMenu'}
   ]))

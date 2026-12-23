@@ -20,3 +20,8 @@ See Apache-2.0.txt and tesseract-worker.txt for license and worker notices.
 WebAssembly feature detection: wasm-feature-detect 1.10.1, Apache License 2.0
 https://github.com/GoogleChromeLabs/wasm-feature-detect
 Android also bundles Tesseract4Android 4.9.0. See ocr-android.txt and Apache-2.0.txt.
+
+Flashcard scheduling
+ts-fsrs 6.0.1, MIT and @open-spaced-repetition/srs-kit 1.0.1, BSD-3-Clause
+https://github.com/open-spaced-repetition/ts-fsrs
+See ts-fsrs.txt and srs-kit.txt.

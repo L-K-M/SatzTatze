@@ -1,12 +1,14 @@
 import {render} from 'preact'
 import {useState,useEffect,useRef} from 'preact/hooks'
-import {BookOpen, LibraryBig, Star, FileUp} from 'lucide-preact'
+import {BookOpen, LibraryBig, Star, FileUp, Layers} from 'lucide-preact'
 import {samples,shelf, type Book as Story, type Entry, type Saved} from './books'
 import {library,addBook,read,removeBook,write,saveMark,changed,normalizeBook,normalizeSaved} from './storage'
 import {useFolders} from './FolderControl'
 import {importFile} from './import'
 import {Reader} from './Reader'
 import {Library} from './Library'
+import {DueBadge} from './DueBadge'
+import {Flashcards} from './Flashcards'
 import {Favorites} from './Favorites'
 import {Dialog,Loading,Snackbar,type Note} from './common'
 import {AISettings} from './AISettings'
@@ -120,7 +122,7 @@ function App() {
         if(result)setBook(normalizeBook(result as never))
         else throw Error('missing')
       }).catch(()=>{if(alive){warn(messages().bookOpenError);location.hash='shelf'}})
-    } else if(view!=='shelf' && view!=='saved') location.hash='shelf'
+    } else if(view!=='shelf' && view!=='saved' && view!=='cards') location.hash='shelf'
     return ()=>{alive=false}
   },[view,id,ready,entry])
   useEffect(()=>{
@@ -211,7 +213,8 @@ function App() {
   const nav=[
     {id:'shelf',name:m.navShelf,Icon:LibraryBig},
     {id:'read',name:m.navRead,Icon:BookOpen},
-    {id:'saved',name:m.navSaved,Icon:Star}
+    {id:'saved',name:m.navSaved,Icon:Star},
+    {id:'cards',name:m.navCards,Icon:Layers}
   ]
   return <div class={view==='read'?'app reading':'app'} onDragOver={e=>{e.preventDefault();setDrag(true)}} onDragLeave={e=>{if(!e.relatedTarget)setDrag(false)}}
     onDrop={e=>{e.preventDefault();setDrag(false);if(e.dataTransfer)void add(Array.from(e.dataTransfer.files))}}>
@@ -221,7 +224,7 @@ function App() {
     <nav ref={bar} class="nav" aria-label={m.mainNavAria}>
       {nav.map(({name,Icon,id:tab})=>tab==='read'&&!nextBook?null:<a key={tab} class="nav-item" aria-current={view===tab?'page':undefined}
         href={tab==='read'?start:'#'+tab}>
-        <span class="nav-icon"><Icon size={24} strokeWidth={view===tab?2.25:1.75}/></span>
+        <span class="nav-icon"><Icon size={24} strokeWidth={view===tab?2.25:1.75}/>{tab==='cards'&&view!=='cards'&&<DueBadge/>}</span>
         <span class="nav-label">{name}</span>
       </a>)}
     </nav>
@@ -233,6 +236,7 @@ function App() {
           jump={value=>{history.replaceState(null,'','#read/'+id+'/'+value);firstLine.current=false;setRoute(location.hash);window.scrollTo(0,0)}}/>
         : <Loading label={m.loadingBook}/> :
       view==='shelf' ? <Library {...{entries,query,setQuery,pick,busy,folder}} ask={setAsk} href={resume} configure={()=>showSettings(true)}/>
+      : view==='cards' ? <Flashcards key={languages.target+languages.native} {...{start,languages,notify}}/>
       : <Favorites {...{saved,entries,unsave,start,languages}}/>}
     </div>
     {settings && <AISettings config={ai} languages={languages} entry={entry} close={()=>showSettings(false)}

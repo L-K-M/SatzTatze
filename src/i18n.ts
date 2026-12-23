@@ -3,7 +3,7 @@ import {getLanguageSettings,uiLocale,type UILocale} from './languages'
 const zh={
   close:'关闭',closeNotice:'关闭提示',
   saveError:'无法保存，请检查设备的存储空间后再试。',
-  navShelf:'书架',navRead:'阅读',navSaved:'收藏',
+  navShelf:'书架',navRead:'阅读',navSaved:'收藏',navCards:'学习卡',
   shelfLoadError:'无法读取书架。请允许使用本地存储。',
   bookOpenError:'这本书打不开，请重新导入。',
   importing:(i:number,n:number)=>`正在导入 ${i} / ${n}`,
@@ -162,7 +162,7 @@ export type Messages=typeof zh
 const en:Messages={
   close:'Close',closeNotice:'Dismiss',
   saveError:'Could not save. Check the device storage and try again.',
-  navShelf:'Library',navRead:'Read',navSaved:'Saved',
+  navShelf:'Library',navRead:'Read',navSaved:'Saved',navCards:'Cards',
   shelfLoadError:'Could not read the library. Allow local storage and try again.',
   bookOpenError:'This book could not be opened. Import it again.',
   importing:(i,n)=>`Importing ${i} / ${n}`,

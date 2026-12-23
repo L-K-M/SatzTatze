@@ -126,10 +126,24 @@ struct Smoke {
                       clientY:rect.top+rect.height/2+(920-600)*scale}))
                     await wait('.scan-answer p','Hund')
                     await wait('.meaning','狗')
+                    one('.scan-answer .add-word').click()
+                    await wait('dialog[open] .word-picker','Hund')
+                    Array.from(document.querySelectorAll('.word-picker button')).find(b=>b.textContent==='Hund').click()
+                    const meaning=await wait('#card-meaning')
+                    meaning.value='狗'
+                    meaning.dispatchEvent(new Event('input',{bubbles:true}))
+                    await new Promise(resolve=>setTimeout(resolve,50))
+                    one('.save-word').click()
+                    ;(await wait('.to-cards')).click()
+                    ;(await wait('.practise')).click()
+                    ;(await wait('.reveal')).click()
+                    await wait('.solution','狗')
+                    one('.grades button:nth-child(3)').click()
+                    await wait('.round-result','爪印')
                     if(testErrors.length) throw Error(testErrors.join())
                     return result
                     """, arguments: ["epub": data.base64EncodedString(), "scan": scan.base64EncodedString()], in: nil, contentWorld: .page)
-                print("WebKit EPUB import, German translation, saved sentence and scan OCR passed.", answer ?? "")
+                print("WebKit EPUB import, German translation, saved sentence scan OCR and word review passed.", answer ?? "")
                 if ProcessInfo.processInfo.environment["CHECK_PUBLIC_MODELS"] == "1" {
                     let count = try await view.callAsyncJavaScript("""
                         const q = sel=>document.querySelector(sel)

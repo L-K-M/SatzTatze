@@ -1,6 +1,7 @@
 import {useState,useEffect,useLayoutEffect,useRef,useMemo} from 'preact/hooks'
-import {List, Star, Type, Play, Square, ChevronRight, ChevronLeft, Pointer, LibraryBig, Languages, Bookmark, MonitorSmartphone, ScanText, Image as ImageIcon} from 'lucide-preact'
+import {Layers, List, Star, Type, Play, Square, ChevronRight, ChevronLeft, Pointer, LibraryBig, Languages, Bookmark, MonitorSmartphone, ScanText, Image as ImageIcon} from 'lucide-preact'
 import {paginate, savedKey as makeSavedKey, bookmarkKey as makeBookmarkKey, type Book, type Entry, type Sentence, type Saved} from './books'
+import {DueBadge} from './DueBadge'
 import {Answer} from './Answer'
 import type {Config} from './ai'
 import {read,write,progress} from './storage'
@@ -153,7 +154,7 @@ export function Reader({entry,ai,book,requested,selected,saved,toggle,jump,warn,
   },[recognized,mode])
   function answer(item:Sentence,i:number) {
     return <Answer key={key+'/'+pair.key} {...{entry,chapter,item,ai,pair}} tapped={tapped.current} saved={star}
-      playing={playing===i} listen={()=>listen(i)} inline={!scan}
+      silence={silence} playing={playing===i} listen={()=>listen(i)} inline={!scan}
       save={(translation,origin)=>toggle(star??{key:makeSavedKey(book.id,number,i,false,pair.key),book:book.id,page:number,index:i,text:item.text,translation,origin,pair:pair.key,date:Date.now()})}/>
   }
   // A horizontal swipe on the page turns it. Vertical movement keeps scrolling,
@@ -285,6 +286,7 @@ export function Reader({entry,ai,book,requested,selected,saved,toggle,jump,warn,
         <button class="bookmark" aria-pressed={!!bookmark} aria-label={m.bookmark} onClick={toggleBookmark}>
           <Bookmark fill={bookmark?'currentColor':'none'}/>{bookmark?m.removeBookmarkMenu:m.addBookmark}
         </button>
+        <a href="#cards" onClick={()=>write('deck',pair.key)}><Layers/>{m.navCards}<DueBadge pair={pair.key}/></a>
         <a href="#saved"><Star/>{m.favorites}</a>
         <button class="font" aria-haspopup="dialog" onClick={()=>setMenu('size')}><Type/>{m.readingSettings}</button>
         <button class="ai-settings" aria-haspopup="dialog" onClick={()=>{setMenu(null);configure()}}><Languages/>{m.translateSettings}</button>

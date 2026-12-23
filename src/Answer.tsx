@@ -3,18 +3,19 @@ import {Volume2,Square,Star,RefreshCw,Lightbulb,ChevronDown} from 'lucide-preact
 import type {Chapter,Entry,Sentence,Saved} from './books'
 import {translate,offlineSupported} from './translate'
 import {type Config,lesson,passage,sharedLesson,readyForAI} from './ai'
+import {AddWord} from './AddWord'
 import {reveal} from './common'
 import {languageName,uiLocale,getLanguageSettings,type Pair} from './languages'
 import {messages} from './i18n'
 
 type Props={
   entry:Entry; chapter:Chapter; item:Sentence; ai:Config|null; pair:Pair; tapped:boolean; inline:boolean
-  saved?:Saved; playing:boolean; listen:()=>void; save:(text:string,origin:Saved['origin'])=>void
+  silence:()=>void; saved?:Saved; playing:boolean; listen:()=>void; save:(text:string,origin:Saved['origin'])=>void
 }
 
 // Keep one answer stable for as long as it is open. A late response populates
 // the cache in lesson() and can be used on the next tap.
-export function Answer({entry,chapter,item,ai,pair,tapped,saved,playing,listen,save,inline}:Props) {
+export function Answer({entry,chapter,item,ai,pair,tapped,saved,playing,listen,save,inline,silence}:Props) {
   const m=messages()
   const ui=uiLocale(getLanguageSettings())
   const bubble=useRef<HTMLDivElement>(null)
@@ -121,7 +122,8 @@ export function Answer({entry,chapter,item,ai,pair,tapped,saved,playing,listen,s
         <Star size={22} fill={saved?'currentColor':'none'}/>
       </button>
     </span>
-    {(ai || explanation || (!item.translation && answer.text)) && <div class="answer-meta">
+    {(!sameLanguage || ai || explanation) && <div class="answer-meta">
+      {!sameLanguage && <AddWord {...{pair,entry,item,ai,silence}}/>}
       {!item.translation && answer.text && <span class="tag">{label}</span>}
       {(ai || explanation) && <button class="chip explain" aria-expanded={open} onClick={()=>expand(!open)}>
         <Lightbulb size={18}/>{m.explain}<ChevronDown size={16}/>

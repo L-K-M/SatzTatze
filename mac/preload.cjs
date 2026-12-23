@@ -7,7 +7,7 @@ ipcRenderer.on('finished',(_,id,ok)=>window.dispatchEvent(new CustomEvent('speec
 ipcRenderer.on('readerCommand',(_,action)=>{
   if(document.querySelector('dialog[open]'))return
   if(action==='open')document.querySelector('input[type=file]')?.click()
-  else if(action==='shelf'||action==='saved')location.hash=action
+  else if(action==='shelf'||action==='saved'||action==='cards')location.hash=action
   else if(action==='read'&&!document.querySelector('.reader')){
     const resume=document.querySelector('nav a[href^="#read/"]')
     if(resume)resume.click()

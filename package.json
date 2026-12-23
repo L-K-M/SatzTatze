@@ -1,9 +1,9 @@
 {
   "name": "satztatze",
-  "version": "1.6.1",
+  "version": "1.7.0",
   "description": "A local EPUB reader for language learning with tap-to-reveal translations in any supported language pair",
   "scripts": {
-    "test": "node tests/reader.mjs && node tests/image-pages.mjs && node tests/narrow.mjs && node tests/providers.mjs && node tests/model-list.mjs && node tests/lessons.mjs && node tests/languages.mjs && node tests/sync.mjs",
+    "test": "node tests/reader.mjs && node tests/image-pages.mjs && node tests/narrow.mjs && node tests/providers.mjs && node tests/model-list.mjs && node tests/lessons.mjs && node tests/languages.mjs && node tests/sync.mjs && node tests/cards.mjs",
     "dev": "vite --host 127.0.0.1",
     "build": "node scripts/models.mjs && tsc --noEmit && vite build && node scripts/offline.mjs",
     "preview": "vite preview --host 127.0.0.1",
@@ -33,6 +33,7 @@
     "preact": "^11.3.0",
     "tesseract.js": "7.0.0",
     "tesseract.js-core": "6.1.2",
+    "ts-fsrs": "6.0.1",
     "wasm-feature-detect": "1.10.1"
   },
   "devDependencies": {

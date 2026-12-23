@@ -51,9 +51,22 @@ try {
   await t.locator('#line-0').tap({position:{x:18,y:18}})
   await t.locator('.meaning').waitFor()
   assert.equal(await pageNo(),'2')
-  await t.touchscreen.tap(316,580)
+  // Sentence buttons grow with the loaded font. Tap actual blank paper
+  // halfway between the last line and the dock, after the page has settled.
+  async function tapMargin(x){
+    const y=await t.locator('.page').evaluate(async el=>{
+      await document.fonts.ready
+      await Promise.all(el.getAnimations().map(a=>a.finished))
+      const start=el.getBoundingClientRect().bottom
+      const end=document.querySelector('.dock').getBoundingClientRect().top
+      if(end-start<4)throw Error('No blank paper below the text')
+      return (start+end)/2
+    })
+    await t.touchscreen.tap(x,y)
+  }
+  await tapMargin(316)
   await t.locator('.pageNumber b').filter({hasText:'3'}).waitFor()
-  await t.touchscreen.tap(40,580)
+  await tapMargin(40)
   await t.locator('.pageNumber b').filter({hasText:'2'}).waitFor()
   await swipe(70,380,280,385)
   await t.locator('.page.from-prev').waitFor()

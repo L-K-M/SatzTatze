@@ -120,6 +120,8 @@ try{
   },id)
   await menu('read')
   await p.locator('.reader').waitFor()
+  assert.equal(await menu('cards'),'学习卡')
+  await p.locator('main.flashcards').waitFor()
   await menu('saved')
   await p.locator('.favorites').waitFor()
   await menu('shelf')

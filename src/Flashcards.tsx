@@ -1,0 +1,305 @@
+import {useEffect,useLayoutEffect,useRef,useState} from 'preact/hooks'
+import {ArrowRight,BookOpen,Check,ChevronRight,CircleHelp,Music2,VolumeX,PawPrint,RotateCcw,Square,Volume2,X} from 'lucide-preact'
+import {type Grade} from 'ts-fsrs'
+import {say,stop} from './audio'
+import {Dialog,Loading,type Note} from './common'
+import {makePair,validPairKey,uiLocale,languageName,type LanguageSettings,type Pair} from './languages'
+import {read,write} from './storage'
+import {messages} from './i18n'
+import {cardText} from './cardText'
+import {CardChanged,getDeck,saveCard,removeCard,restoreCard,reviewCard,known,preview,dueCards,grades,roundSize,type WordCard} from './cards'
+import {Trail} from './Trail'
+import {chime,prepareSound,hush,soundOn} from './chimes'
+import './cards.css'
+
+type Notify=(text:string,action?:Note['action'])=>void
+type Deck=Awaited<ReturnType<typeof getDeck>>
+type Round={queue:WordCard[];index:number;free:boolean;initial:number}
+type Props={languages:LanguageSettings;start:string;notify:Notify}
+
+function pairLabel(key:string){
+  const [a,b]=key.split('>')
+  return languageName(a,uiLocale())+' → '+languageName(b,uiLocale())
+}
+function stamp(time:number,now:number){
+  const date=new Date(time)
+  return new Intl.DateTimeFormat(uiLocale(),{hour:'numeric',minute:'2-digit',
+    ...(date.toDateString()===new Date(now).toDateString()?{}:{month:'short',day:'numeric'}),
+    ...(date.getFullYear()===new Date(now).getFullYear()?{}:{year:'numeric'})}).format(date)
+}
+
+export function Flashcards({languages,start,notify}:Props){
+  const last=read('deck')
+  const fallback=makePair(languages.target,languages.native).key
+  const [key,select]=useState(validPairKey(last)?last:fallback)
+  const [sound,setSound]=useState(soundOn)
+  const [help,showHelp]=useState(false)
+  function toggle(){
+    if(!write('card-sound',sound?'off':'on'))return notify(messages().saveError)
+    setSound(!sound)
+    if(sound)hush()
+    else {prepareSound();chime('save')}
+  }
+  const t=cardText(),m=messages()
+  return <main class="screen flashcards">
+    <header class="screen-head">
+      <h1 tabIndex={-1}>{m.navCards}</h1>
+      <button class="icon-btn effects" aria-label={t.sound} title={t.sound} aria-pressed={sound} onClick={toggle}>
+        {sound?<Music2/>:<VolumeX/>}
+      </button>
+      <button class="icon-btn" aria-label={t.help} title={t.help} onClick={()=>showHelp(true)}><CircleHelp/></button>
+    </header>
+    <DeckView key={key} deckKey={key} choose={value=>{write('deck',value);select(value)}} start={start} notify={notify}/>
+    {help && <Dialog title={t.help} close={()=>showHelp(false)}>
+      <div class="card-help">{t.instructions.map(s=><p key={s}>{s}</p>)}</div>
+    </Dialog>}
+  </main>
+}
+
+function DeckView({deckKey,choose,start,notify}:{deckKey:string;choose:(value:string)=>void;start:string;notify:Notify}){
+  const [source,native]=deckKey.split('>')
+  const pair=makePair(source,native)
+  const [deck,setDeck]=useState<Deck>()
+  const [failed,setFailed]=useState(false)
+  const [now,setNow]=useState(Date.now)
+  const [editing,edit]=useState<WordCard>()
+  const [round,setRound]=useState<Round>()
+  const serial=useRef(0)
+  const t=cardText(),m=messages()
+  async function reload(){
+    const id=++serial.current
+    try{
+      const data=await getDeck(deckKey)
+      if(id===serial.current){setDeck(data);setNow(Date.now());setFailed(false)}
+    }catch{if(id===serial.current)setFailed(true)}
+  }
+  useEffect(()=>{
+    void reload()
+    const focus=()=>{if(!document.hidden)void reload()}
+    window.addEventListener('focus',focus)
+    document.addEventListener('visibilitychange',focus)
+    return ()=>{
+      serial.current++
+      window.removeEventListener('focus',focus)
+      document.removeEventListener('visibilitychange',focus)
+    }
+  },[])
+  useEffect(()=>{
+    if(!deck)return
+    const time=Date.now()
+    const delay=deck.cards.reduce((d,c)=>+c.memory.due>now?Math.min(d,+c.memory.due-time):d,60000)
+    const timer=setTimeout(()=>setNow(Date.now()),Math.max(50,delay))
+    return ()=>clearTimeout(timer)
+  },[deck,now])
+  useLayoutEffect(()=>{
+    if(round && !round.queue[round.index]){
+      window.scrollTo(0,0)
+      document.querySelector<HTMLElement>('.round-result h2')?.focus({preventScroll:true})
+    }
+  },[round])
+  if(failed)return <p role="alert">{t.loadError} <button class="btn tonal" onClick={reload}>{m.retry}</button></p>
+  if(!deck)return <Loading label={m.navCards}/>
+  const {paws,cards,pairs}=deck
+  const due=dueCards(cards,now)
+  const next=cards.reduce((time,c)=>Math.min(time,+c.memory.due),Infinity)
+  const current=round?.queue[round.index]
+  const finished=!!round&&!current
+  const levelUp=round && !round.free && Math.floor(round.initial/roundSize)<Math.floor(paws/roundSize)
+  const options=Array.from(new Set([deckKey,...pairs]))
+  function begin(free=false){
+    prepareSound()
+    const queue=free?cards.slice():due
+    if(free)for(let i=queue.length-1;i>0;i--){
+      const j=Math.floor(Math.random()*(i+1))
+      ;[queue[i],queue[j]]=[queue[j],queue[i]]
+    }
+    setRound({queue:queue.slice(0,roundSize),index:0,initial:paws,free})
+  }
+  function leave(){
+    setRound(undefined)
+    void reload()
+    window.scrollTo(0,0)
+    document.querySelector<HTMLElement>('main.flashcards h1')?.focus({preventScroll:true})
+  }
+  async function advance(grade?:Grade){
+    if(!round||!current)return
+    const index=round.index+1
+    const last=index===round.queue.length
+    if(!round.free && grade){
+      try{
+        const {card,total}=await reviewCard(current,grade)
+        serial.current++
+        setDeck(prev=>prev&&({...prev,paws:total,cards:prev.cards.map(c=>c.key===card.key?card:c)}))
+        setNow(Date.now())
+        chime(total%roundSize===0?'level':last?'finish':'paw',total%roundSize)
+      }catch(e){
+        if(e instanceof CardChanged){notify(t.changed);leave()}
+        else notify(m.saveError)
+        return
+      }
+    }else chime(last?'finish':'flip')
+    setRound({...round,index})
+  }
+  const practice=due.length?
+    <button class="btn filled practise" onClick={()=>begin()}>{t.start(Math.min(roundSize,due.length))}<ArrowRight size={19}/></button>:
+    <button class="btn tonal free" onClick={()=>begin(true)}><RotateCcw size={18}/>{t.extra}</button>
+  return <>
+    <Trail paws={paws} celebrate={finished&&!round.free}/>
+    {current && round?<Review key={current.revision} {...{current,round,pair,advance,leave,notify}}/>:
+    finished?<div class="round-result">
+      <h2 tabIndex={-1}>{levelUp?t.levelUp:t.done}</h2>
+      {!round.free && <strong><PawPrint size={24}/>{t.earned(round.index)}</strong>}
+      {cards.length>0 && <p>{due.length?t.due(due.length):t.next(stamp(next,now))}</p>}
+      <div>{due.length>0 && practice}<button class={'btn '+(due.length?'text':'filled')} onClick={leave}>{t.words}</button></div>
+    </div>:
+    <>
+      <div class="deck-summary">
+        <div>
+          {options.length>1?<select aria-label={t.deck} value={deckKey} onChange={e=>choose(e.currentTarget.value)}>
+            {options.map(value=><option key={value} value={value}>{pairLabel(value)}</option>)}
+          </select>:<p class="pair-name">{pairLabel(deckKey)}</p>}
+          <h2>{!cards.length?t.first:due.length?t.due(due.length):t.ready}</h2>
+          {!cards.length?<p>{t.intro}</p>:!due.length&&<p>{t.next(stamp(next,now))}</p>}
+        </div>
+        {cards.length?practice:<a class="btn filled" href={start}><BookOpen size={19}/>{start==='#shelf'?m.navShelf:m.goRead}</a>}
+      </div>
+      {cards.length>0 && <>
+        <div class="word-count"><h2>{t.words}</h2><span>{t.learned(cards.filter(c=>known(c,now)).length,cards.length)}</span></div>
+        <ul class="word-list">{cards.slice().sort((a,b)=>+a.memory.due- +b.memory.due).map(c=>{
+          const status=known(c,now)?t.known:c.memory.reps?t.learning:t.fresh
+          return <li key={c.key}><button class="word-row" onClick={()=>edit(c)}>
+            <span lang={source} dir={pair.target.dir??'ltr'}>{c.word}</span>
+            <span class="word-status">{status===t.known&&<Check size={16}/>}{status}</span>
+            <time dateTime={c.memory.due.toISOString()}>{+c.memory.due<=now?t.now:stamp(+c.memory.due,now)}</time>
+            <ChevronRight size={19}/>
+          </button></li>
+        })}</ul>
+      </>}
+      {editing && <EditCard card={editing} pair={pair} close={()=>edit(undefined)} reload={reload} notify={notify}/>}
+    </>}
+  </>
+}
+
+type ReviewProps={current:WordCard;pair:Pair;round:Round;notify:Notify;advance:(grade?:Grade)=>Promise<void>;leave:()=>void}
+function Review({current:c,round,pair,advance,leave,notify}:ReviewProps){
+  const t=cardText(),m=messages()
+  const [shown,show]=useState(false)
+  const [playing,play]=useState(false)
+  const [busy,lock]=useState(false)
+  const [time,setTime]=useState(Date.now)
+  const prompt=useRef<HTMLHeadingElement>(null)
+  const answer=useRef<HTMLParagraphElement>(null)
+  const active=useRef(false)
+  function flip(){
+    prepareSound()
+    if(!playing)chime('flip')
+    setTime(Date.now())
+    show(true)
+  }
+  async function speak(){
+    if(playing){stop();play(false);return}
+    play(true)
+    try{await say(c.word,pair.target.tts)}
+    catch{notify(m.voiceError(languageName(pair.target.code,uiLocale())))}
+    play(false)
+  }
+  async function rate(grade?:Grade){
+    if(active.current||!shown)return
+    active.current=true
+    prepareSound()
+    stop()
+    lock(true)
+    try{await advance(grade)}finally{lock(false);active.current=false}
+  }
+  useLayoutEffect(()=>{
+    if(!shown)window.scrollTo(0,0)
+    const el=shown?answer.current:prompt.current
+    el?.focus({preventScroll:true})
+    const controls=document.querySelector('.review-actions')
+    const bottom=(document.querySelector('.nav')?.getBoundingClientRect().top||innerHeight)-22
+    if(controls&&el&&controls.getBoundingClientRect().bottom>bottom){
+      window.scrollBy(0,Math.max(0,Math.min(el.getBoundingClientRect().top-16,controls.getBoundingClientRect().bottom-bottom)))
+    }
+  },[shown])
+  useEffect(()=>()=>stop(),[])
+  useLayoutEffect(()=>{
+    const keys=(e:KeyboardEvent)=>{
+      if(e.repeat||e.altKey||e.metaKey||e.ctrlKey||e.defaultPrevented||document.querySelector('dialog[open]'))return
+      if(e.key==='Escape'&&!busy)leave()
+      else if(shown && !round.free && /^[1-4]$/.test(e.key))void rate(grades[Number(e.key)-1])
+      else if(e.key===' ' && !(e.target as Element).closest('button,a,input,select')){
+        e.preventDefault()
+        if(!shown)flip()
+        else if(round.free)void rate()
+      }
+    }
+    window.addEventListener('keydown',keys)
+    return ()=>window.removeEventListener('keydown',keys)
+  })
+  const choices=shown&&!round.free?preview(c,time):null
+  const listen=playing?m.stopPlayback:m.listenIn(languageName(pair.target.code,uiLocale()))
+  return <section class="review">
+    <div class="review-head">
+      <span>{t.progress(round.index+1,round.queue.length)}</span>
+      <div class="steps" aria-hidden="true">{round.queue.map((w,i)=><i key={w.key} class={i<round.index?'past':i===round.index?'here':''}/>)}</div>
+      <button class="icon-btn" aria-label={t.leave} title={t.leave} disabled={busy} onClick={leave}><X size={21}/></button>
+    </div>
+    <div class={'paper'+(shown?' turned':'')} onClick={e=>{
+      if(!shown && !window.getSelection()?.toString())flip()
+    }}>
+      <span class="card-language">{languageName(pair.target.code,uiLocale())}</span>
+      <button class="icon-btn pronounce" aria-label={listen} title={listen} onClick={e=>{e.stopPropagation();void speak()}}>{playing?<Square size={18}/>:<Volume2/>}</button>
+      <h2 ref={prompt} tabIndex={-1} dir={pair.target.dir??'ltr'} lang={pair.target.code}>{c.word}</h2>
+      {shown?<p class="solution" tabIndex={-1} ref={answer} lang={pair.native.code} dir={pair.native.dir??'ltr'}>{c.meaning}</p>:
+        <p class="recall">{t.prompt}</p>}
+      <div class="example" dir={pair.target.dir??'ltr'} lang={pair.target.code}>{c.sentence}<cite>{c.title}</cite></div>
+    </div>
+    <div class="review-actions">
+      {!shown?<button class="btn filled reveal" onClick={flip}>{t.reveal}</button>:
+        choices?<><p>{t.how}</p><div class="grades">{grades.map((grade,i)=>{
+          const ms=+choices[grade].card.due-time
+          return <button key={grade} class="btn" disabled={busy} onClick={()=>rate(grade)} aria-keyshortcuts={String(grade)}>
+            {t.grades[i]}<small>{ms<86400000?t.minutes(Math.round(ms/60000)):t.days(Math.round(ms/86400000))}</small>
+          </button>
+        })}</div></>:
+        <button class="btn filled next-card" disabled={busy} onClick={()=>rate()}>{round.index+1===round.queue.length?t.finish:t.nextCard}</button>}
+      {round.free && <p>{t.free}</p>}
+    </div>
+  </section>
+}
+
+function EditCard({card,pair,close,reload,notify}:{card:WordCard;pair:Pair;close:()=>void;reload:()=>void;notify:Notify}){
+  const [value,change]=useState(card.meaning)
+  const [busy,lock]=useState(false)
+  const [error,setError]=useState('')
+  const t=cardText(),m=messages()
+  async function update(remove:boolean){
+    if(busy)return
+    lock(true)
+    try{
+      if(remove){
+        await removeCard(card)
+        notify(t.removed,{label:m.undo,run:async()=>{
+          try{await restoreCard(card);reload()}catch{notify(m.saveError)}
+        }})
+      }else await saveCard({...card,meaning:value},card)
+      close()
+      reload()
+    }catch(e){
+      setError(e instanceof CardChanged?t.changed:m.saveError)
+      lock(false)
+    }
+  }
+  return <Dialog title={t.edit} close={close} locked={busy} actions={<>
+    <button class="btn text danger-text delete-card" disabled={busy} onClick={()=>update(true)}>{t.remove}</button>
+    <button class="btn filled" form="edit-card" disabled={busy||!value.trim()}>{t.save}</button>
+  </>}>
+    <form class="word-form" id="edit-card" onSubmit={e=>{e.preventDefault();void update(false)}}>
+      <b lang={pair.target.code} dir={pair.target.dir??'ltr'}>{card.word}</b>
+      <label>{t.meaning}<input value={value} lang={pair.native.code} dir={pair.native.dir??'ltr'} maxLength={500} required onInput={e=>change(e.currentTarget.value)}/></label>
+      <div class="example" lang={pair.target.code} dir={pair.target.dir??'ltr'}>{card.sentence}<cite>{card.title}</cite></div>
+      <p>{t.history(card.memory.reps)}</p>
+      {error && <p role="alert">{error}</p>}
+    </form>
+  </Dialog>
+}

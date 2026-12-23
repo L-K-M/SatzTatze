@@ -8,6 +8,8 @@
 - 在 iPhone 或 iPad 上，也可以在“文件”或“邮件”中分享 EPUB，选择 **SatzTatze**，点 **完成**，再打开应用。
 - 要自动导入新书，点 **书架 → 连接图书文件夹 → 选择文件夹**，选一个 iCloud 云盘文件夹。把 EPUB 直接放在这个文件夹里。打开应用或回到应用时，书架会自动更新。
 - 点译文旁的喇叭听学习语言的发音，使用设备已安装的对应语音。点星星收藏句子，点 **菜单 → 添加书签** 记下这一页。两者都可以在 **收藏** 里找到。
+- 点句子下方的 **添加单词**，选词或输入短语，确认词义后点 **保存学习卡**。点 **菜单 → 学习卡** 练习。先回想词义，再看答案，按实际情况选择难度。每练习一张到期卡获得一个爪印，五个升一级。
+- 学习卡、例句和练习记录只保存在本机，不会随阅读数据同步。删除书籍后仍可复习。点学习卡列表中的词可以修改词义或删除卡片。
 - 左右滑动或点底部的箭头翻页。点页码选章节，或跳到某一页。点小狐狸旁的 **菜单 → 阅读设置** 改字号或字体。点 **朗读** 听这一页。
 - 默认只在本机保存阅读数据。在多台设备上选择同一个文件夹，开启 **同步阅读数据**，即可同步进度、书签、收藏和缓存的译文与讲解。能打开文件夹的人也能看到这些内容。
 - 在 **菜单 → 翻译设置 → 语言** 里选择 **母语**、**默认学习语言** 和 **界面语言**。译文和讲解使用母语；导入的 EPUB 会尝试从书籍信息识别语言，打开的书可以在同一处更正 **本书语言**。界面提供简体中文和 English。
@@ -61,6 +63,24 @@ Translations, explanations, AI cache entries and synced saved sentences are scop
 Saved sentences appear for the current language pair of each book. Switch back to a previous pair to see its sentences again. Page bookmarks stay with the book across language changes.
 
 Built-in illustrated stories are German text with prewritten Simplified Chinese translations and appear only when the pair is German → Simplified Chinese. The interface is available in Simplified Chinese and English. Additional languages can be added in `src/languages.ts` and `src/i18n.ts`.
+
+## Flashcards
+
+[Word list](docs/cards.png) · [Practice round](docs/card-review.png)
+
+Tap a sentence, then **Add word**. Pick a word or enter a phrase. Check the suggested meaning or write your own and tap **Save card**. This works on recognised text in scans too. Offline translation uses the bundled models where available. Only the separate **Smart translation** button in this sheet sends the word and its example sentence to your configured service. The usual sentence translation settings still apply when you tap the original sentence.
+
+Open **Cards** from the reader menu, the navigation bar or with ⌘4 on Mac. Pick a language pair if you have several decks. Each round takes up to five due cards, prioritising previously studied words. Try to recall the meaning, then tap the card or press Space. Rate your recall with **Forgot**, **Hard**, **Good** or **Easy** (keys 1–4). Use **Forgot** if you could not recall it. The time under each answer previews the next wait. Escape ends a round and keeps completed reviews. After the last due card, **Free practice** lets you rehearse without changing the schedule.
+
+Each scheduled answer earns one paw print, regardless of difficulty. Five prints advance the fox to the next level. The music button toggles sound effects separately from pronunciation. Motion follows the system setting. Tap a word in the list to edit its meaning or delete it. A card keeps its word, meaning, book title, example and progress on this device even if you remove the book. The shared reading folder excludes flashcards. Clearing the app or site data deletes them.
+
+### Why these intervals?
+
+[Repeated retrieval of foreign vocabulary](https://pubmed.ncbi.nlm.nih.gov/18276894/) improves delayed recall. [Kim and Webb’s meta-analysis of second-language practice](https://onlinelibrary.wiley.com/doi/10.1111/lang.12479) supports spacing practice over time. It found no clear advantage for expanding over equal gaps. [The best gap depends on how long you want to remember](https://pubmed.ncbi.nlm.nih.gov/19076480/).
+
+SatzTatze uses [ts-fsrs](https://github.com/open-spaced-repetition/ts-fsrs) with FSRS-6 baseline parameters. Each rating updates the word’s difficulty and memory stability. The [90% target](https://docs.ankiweb.net/manual/deck-options) is a scheduling default, not a measured score. The two learning steps (2 and 10 minutes) and the 10-minute relearning step are product choices. For example, reviewing on time and consistently choosing **Good** gives gaps of 10 minutes, 2 days and 11 days. Choosing **Forgot** during a long-term review brings the card back in 10 minutes. The app uses the actual time of each review.
+
+**Known** is a working estimate. A card must be in review, with successful recall after a gap of at least 24 hours since entering review, stability of at least seven days and estimated recall of at least 80%. Forgetting it resets that status. The app does not fit separate model parameters to an individual.
 
 ## Optional contextual translation
 
