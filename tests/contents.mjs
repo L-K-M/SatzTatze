@@ -56,7 +56,7 @@ try {
       text.push(...await p.locator('.sentence').allInnerTexts())
       if(!await p.locator('button.turn.next').count())break
       await p.locator('.turn.next').click()
-      await p.locator('.pageNumber b').filter({hasText:String(+page+1)}).waitFor()
+      await p.locator('.pageNumber b').filter({hasText:String(parseInt(page.split('–').at(-1))+1)}).waitFor()
     }
     await p.goto(server.resolvedUrls.local[0]+'#shelf')
     return {titles,text}
