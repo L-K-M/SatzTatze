@@ -93,4 +93,27 @@ try {
   const icons=JSON.parse(readFileSync('dist/manifest.webmanifest')).icons
   const sizes=await p.evaluate(async icons=>Promise.all(icons.map(async icon=>{const img=new Image();img.src=icon.src;await img.decode();return img.width})),icons)
   assert.deepEqual(sizes,[192,512,1024])
+
+  // Space and Page Up/Down turn pages unless an interactive control has focus.
+  const keys=await b.newPage({viewport:{width:390,height:844}})
+  keys.setDefaultTimeout(5000)
+  await keys.goto(server.resolvedUrls.local[0]+'#read/fox/0')
+  await keys.locator('.sentence').first().waitFor()
+  const keyPage=()=>keys.locator('.pageNumber b').innerText()
+  const settled=()=>keys.waitForFunction(()=>document.activeElement?.tagName==='H1')
+  await keys.keyboard.press('PageDown')
+  await keys.locator('.pageNumber b').filter({hasText:'2'}).waitFor()
+  await settled()
+  await keys.keyboard.press('Space')
+  await keys.locator('.pageNumber b').filter({hasText:'3'}).waitFor()
+  await settled()
+  await keys.keyboard.press('PageUp')
+  await keys.locator('.pageNumber b').filter({hasText:'2'}).waitFor()
+  await settled()
+  await keys.locator('#line-0').focus()
+  await keys.keyboard.press('Space')
+  await keys.locator('.answer').waitFor()
+  assert.equal(await keyPage(),'2')
+  await keys.close()
+  console.log('Keyboard page turning respects focused controls')
 }finally{await b.close();await server.close()}

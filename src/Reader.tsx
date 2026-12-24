@@ -115,6 +115,15 @@ export function Reader({entry,ai,book,requested,selected,saved,toggle,jump,warn,
       if(e.key==='ArrowLeft') go(number-1)
       if(e.key==='ArrowRight') go(number+1)
       if(e.key==='Escape') {silence();setActive(-1);if(busy)setMode('image')}
+      // Space and Page Up/Down turn pages on the paper, but keep their usual
+      // behaviour on buttons, links and form fields (for example Space on a
+      // focused sentence opens its translation).
+      if(e.key===' '||e.key==='PageDown'||e.key==='PageUp') {
+        const target=e.target instanceof Element ? e.target : null
+        if(target?.closest('button,a,input,select,textarea,summary,[contenteditable=true]')) return
+        e.preventDefault()
+        go(e.key==='PageUp'?number-1:number+1)
+      }
     }
     window.addEventListener('keydown',keydown)
     return ()=>window.removeEventListener('keydown',keydown)
