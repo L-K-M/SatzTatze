@@ -50,6 +50,7 @@ function App() {
   const bar=useRef<HTMLElement>(null)
   const firstLine=useRef(first)
   const importing=useRef(false)
+  const canImport=()=>!importing.current && !document.querySelector('dialog[open]')
   const entry=entries.find(e=>e.id===id)
   const notify=(text:string,action?:Note['action'])=>setNote({id:++notes,text,action})
   const warn=(text:string)=>text?notify(text):setNote(null)
@@ -90,7 +91,9 @@ function App() {
     window.addEventListener('storage',storage)
     window.addEventListener('hashchange',onRoute)
     const importShortcut=(e:KeyboardEvent)=>{
-      if((e.ctrlKey||e.metaKey)&&e.key==='o'){e.preventDefault();input.current?.click()}
+      if(e.defaultPrevented || e.altKey || e.shiftKey || !(e.ctrlKey||e.metaKey) || e.key!=='o')return
+      e.preventDefault()
+      if(!e.repeat && canImport())input.current?.click()
     }
     window.addEventListener('keydown',importShortcut)
     syncBack()
@@ -216,8 +219,13 @@ function App() {
     {id:'saved',name:m.navSaved,Icon:Star},
     {id:'cards',name:m.navCards,Icon:Layers}
   ]
-  return <div class={view==='read'?'app reading':'app'} onDragOver={e=>{e.preventDefault();setDrag(true)}} onDragLeave={e=>{if(!e.relatedTarget)setDrag(false)}}
-    onDrop={e=>{e.preventDefault();setDrag(false);if(e.dataTransfer)void add(Array.from(e.dataTransfer.files))}}>
+  return <div class={view==='read'?'app reading':'app'} onDragOver={e=>{
+    e.preventDefault()
+    const allowed=canImport() && !!e.dataTransfer?.types.includes('Files')
+    if(e.dataTransfer)e.dataTransfer.dropEffect=allowed?'copy':'none'
+    setDrag(allowed)
+  }} onDragLeave={e=>{if(!e.relatedTarget)setDrag(false)}}
+    onDrop={e=>{e.preventDefault();setDrag(false);if(e.dataTransfer && canImport())void add(Array.from(e.dataTransfer.files))}}>
     <div class="status-scrim" aria-hidden="true"/>
     {view!=='read' && <>
     <a class="rail-brand" href="#shelf" aria-label={m.brandAria} title="SatzTatze"><img alt="" src="./fox.svg"/></a>
@@ -257,6 +265,7 @@ function App() {
     {drag && <div class="drop" aria-hidden="true"><FileUp size={40} strokeWidth={1.75}/>{m.dropEpub}</div>}
     {note && <Snackbar note={note} dismiss={()=>setNote(null)}/>}
     <input ref={input} type="file" hidden multiple accept=".epub,application/epub+zip" aria-label={m.chooseEpub}
+      onClick={e=>{if(!canImport())e.preventDefault()}}
       onChange={e=>{void add(Array.from(e.currentTarget.files||[]));e.currentTarget.value=''}}/>
   </div>
 }

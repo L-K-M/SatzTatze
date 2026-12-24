@@ -47,6 +47,41 @@ await check('.pageNumber','2 / 6')
 await p.reload()
 await check('.pageNumber','2 / 6')
 console.log('Reader, hide/reveal, saves, settings and progress OK')
+// Neither a shortcut nor a drop may open a picker or import behind a modal.
+await click('.reader-menu')
+await click('.ai-settings')
+await p.locator('#ai-enabled').check()
+await p.locator('#ai-model').fill('draft')
+await p.evaluate(()=>{
+  window.pickers=0
+  document.addEventListener('click',e=>{
+    if(e.target.matches('input[type=file]')){
+      if(!e.defaultPrevented)window.pickers++
+      e.preventDefault()
+    }
+  })
+})
+const drop=async()=>p.evaluate(()=>{
+  const dataTransfer=new DataTransfer()
+  dataTransfer.items.add(new File(['broken'],'drop.epub'))
+  const target=document.querySelector('.app')
+  for(const type of ['dragover','drop'])target.dispatchEvent(new DragEvent(type,{dataTransfer,bubbles:true,cancelable:true}))
+})
+await p.keyboard.press('Control+o')
+await p.keyboard.press('Meta+o')
+await drop()
+assert.equal(await p.evaluate(()=>window.pickers),0)
+assert.equal(await p.locator('#ai-model').inputValue(),'draft')
+assert.equal(await p.locator('.drop').count(),0)
+await p.keyboard.press('Escape')
+await p.locator('dialog').waitFor({state:'detached'})
+await p.keyboard.press('Control+o')
+assert.equal(await p.evaluate(()=>window.pickers),1)
+await drop()
+await check('dialog','drop.epub')
+await p.keyboard.press('Escape')
+await p.locator('dialog').waitFor({state:'detached'})
+console.log('Settings protected against shortcuts and file drops, import restored after dismissal')
 const good=epub('Ein Tag','Der kleine Hund spielt mit einem roten Ball.')
 const second=epub('Das Dorf','Heute regnet es.')
 const bad={...good,name:'kaputt.epub',buffer:Buffer.from('broken')}
