@@ -11,8 +11,14 @@ import {language} from './languages'
 const MB = 1024 * 1024
 const tag = (el: Element) => el.name.toLowerCase().split(':').pop()!
 const elements = (root: AnyNode, name: string) => findAll(el => tag(el) === name, [root])
-const clean = (str: string) => str.replace(/[\u00ad\u200b]/g,'').replace(/\s+/g,' ').trim()
-const text = (node?: AnyNode) => node ? clean(textContent(node)) : ''
+const unspaced = '[\\p{Script=Han}\\p{Script=Hiragana}\\p{Script=Katakana}\\p{Script=Hangul}\\u3000-\\u303f\\uff01-\\uff5e\\uff61-\\uff9f]'
+// A line break between two Chinese or Japanese characters is formatting, not a space.
+const lineBreak = new RegExp(String.raw`(?<=${unspaced})\s*\n\s*(?=${unspaced})`, 'gu')
+const clean = (str: string, compact = false) => {
+  const kept = compact ? str.replace(lineBreak, '') : str
+  return kept.replace(/[\u00ad\u200b]/g,'').replace(/\s+/g, ' ').trim()
+}
+const text = (node?: AnyNode, compact = false) => node ? clean(textContent(node), compact) : ''
 const blocks = new Set('p div address aside blockquote li section article tr td dt dd h1 h2 h3 h4 h5 h6 br hr figcaption pre'.split(' '))
 const ignore = new Set('script style head iframe object audio video nav template noscript'.split(' '))
 
@@ -59,12 +65,13 @@ function parse(bytes: Uint8Array, filename:string, id:string, requestedLang:stri
       data[0]===82 && data[8]===87 ? 'webp' : ''
     if (type) return images[path] = new Blob([data.slice()],{type:'image/'+type})
   }
-  const title = text(elements(pkg,'title')[0])
   const metadataLang=language(text(elements(pkg,'language')[0]))?.code
   const bookLang=metadataLang??language(requestedLang)?.code??'de'
+  const compact=language(bookLang)?.spaces===false
+  const title = text(elements(pkg,'title')[0], compact)
   const entry: Entry = {
     id, filenameTitle: !title, title: title || filename.replace(/\.epub$/i,''),
-    author: text(elements(pkg,'creator')[0]), imported:Date.now(), lang:bookLang,
+    author: text(elements(pkg,'creator')[0], compact), imported:Date.now(), lang:bookLang,
     cover: cover && image(resolve(opf,cover.href))
   }
   const chapters:Chapter[] = []
@@ -97,7 +104,7 @@ function parse(bytes: Uint8Array, filename:string, id:string, requestedLang:stri
       picture = undefined
     }
     const flush = () => {
-      const p = clean(paragraph)
+      const p = clean(paragraph, compact)
       paragraph = ''
       if (!p) return
       if ((length += p.length)>10000000) throw Error('large')
@@ -129,7 +136,7 @@ function parse(bytes: Uint8Array, filename:string, id:string, requestedLang:stri
     flushPicture()
     if (!lines.length) continue
     if (!lines[0].text && lines[0].image) entry.cover ??= images[lines[0].image]
-    const title = text(heading) || text(elements(doc,'title')[0]) || fallback
+    const title = text(heading, compact) || text(elements(doc,'title')[0], compact) || fallback
     if(heading && lines.length>1 && lines[0].text === title && !lines[0].image) lines.shift()
     chapters.push({title, lines})
   }
