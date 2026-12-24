@@ -54,7 +54,8 @@ export function Reader({entry,ai,book,requested,selected,saved,toggle,jump,warn,
   const [playing,setPlaying]=useState(-1)
   const [reading,setReading]=useState(false)
   const [hinted,setHinted]=useState(()=>!!read('tapped'))
-  const tapped=useRef(false)
+  // A route that names a sentence is already an explicit translation request.
+  const tapped=useRef(selected>=0)
   const previous=useRef({ai,key:pair.key})
   useLayoutEffect(()=>{
     if(previous.current.ai!==ai || previous.current.key!==pair.key) {

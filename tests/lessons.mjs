@@ -200,4 +200,24 @@ try {
   assert.equal(await page.evaluate(()=>localStorage.getItem('ai-settings')),null)
   assert.deepEqual(errors,[])
   console.log('Offline restart, cache isolation, deletion and disabling passed')
+
+  // A direct sentence link is an explicit request and asks the configured
+  // provider on its first render instead of falling back to the offline model.
+  await ctx.setOffline(false)
+  await page.evaluate(()=>localStorage.setItem('ai-settings',JSON.stringify({
+    provider:'custom',model:'reader',endpoint:'https://example.invalid/v1/chat/completions'})))
+  await page.reload()
+  await page.locator('h1').waitFor()
+  await page.locator('input[type=file]').setInputFiles(epub('Direkt','Erster Satz. Zweiter Satz.'))
+  await check('.tile','Direkt')
+  await click('.tile a')
+  await check('h1','Am Morgen')
+  const base=await page.evaluate(()=>location.hash.replace(/\/$/,''))
+  const before=calls.length
+  await page.evaluate(hash=>{location.hash=hash+'/1'},base)
+  await check('.meaning','长椅')
+  await check('.tag','智能翻译')
+  assert.equal(calls.length,before+1)
+  assert.equal(calls.at(-1).context.text,'Zweiter Satz.')
+  console.log('Direct sentence links use the configured provider')
 } finally {await browser.close();await server.close()}
