@@ -27,11 +27,46 @@ private enum Vault {
     }
 }
 
-private final class NoRedirects: NSObject, URLSessionTaskDelegate {
+// Takes the answer in the pieces the network delivers and stops when it gets too
+// large. Never follows a redirect, because that would send the key elsewhere.
+private final class Answer: NSObject, URLSessionDataDelegate, @unchecked Sendable {
+    private let limit: Int
+    private let done: CheckedContinuation<(Int, Data), Error>
+    private var status = 0
+    private var body = Data()
+
+    init(limit: Int, done: CheckedContinuation<(Int, Data), Error>) {
+        self.limit = limit
+        self.done = done
+    }
+
     func urlSession(_ session: URLSession, task: URLSessionTask,
                     willPerformHTTPRedirection response: HTTPURLResponse, newRequest request: URLRequest,
                     completionHandler: @escaping (URLRequest?) -> Void) {
         completionHandler(nil)
+    }
+
+    func urlSession(_ session: URLSession, dataTask: URLSessionDataTask, didReceive response: URLResponse,
+                    completionHandler: @escaping (URLSession.ResponseDisposition) -> Void) {
+        status = (response as? HTTPURLResponse)?.statusCode ?? 0
+        completionHandler(status == 200 ? .allow : .cancel)
+    }
+
+    func urlSession(_ session: URLSession, dataTask: URLSessionDataTask, didReceive data: Data) {
+        guard status == 200 else { return }
+        guard body.count + data.count <= limit else {
+            status = 502
+            body = Data()
+            dataTask.cancel()
+            return
+        }
+        body.append(data)
+    }
+
+    func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: Error?) {
+        // Cancelling because of the status or the size also ends with an error.
+        if let error, status == 0 || status == 200 { done.resume(throwing: error) }
+        else { done.resume(returning: (status, body)) }
     }
 }
 
@@ -66,7 +101,9 @@ final class AIBridge: NSObject, WKScriptMessageHandlerWithReply {
         return URL(string: String(url.absoluteString.dropLast(suffix.count)) + "/" + catalog)
     }
 
-    private func request(_ data: [String: Any], _ url: URL, _ binding: Data) async throws -> [String: Any] {
+    // Off the main actor: sealing and opening a key touches the Keychain, which
+    // can block for tens of milliseconds on every translation and model list.
+    private nonisolated func request(_ data: [String: Any], _ url: URL, _ binding: Data) async throws -> [String: Any] {
         var token = data["key"] as? String ?? ""
         var req = URLRequest(url: url)
         if let catalog = data["catalog"] as? String {
@@ -107,16 +144,12 @@ final class AIBridge: NSObject, WKScriptMessageHandlerWithReply {
         config.urlCredentialStorage = nil
         config.urlCache = nil
         config.timeoutIntervalForResource = 20
-        let session = URLSession(configuration: config, delegate: NoRedirects(), delegateQueue: nil)
-        defer { session.invalidateAndCancel() }
-        let (bytes, response) = try await session.bytes(for: req)
-        let status = (response as? HTTPURLResponse)?.statusCode ?? 0
-        guard status == 200 else { return ["status": status] }
-        var payload = Data()
-        for try await byte in bytes {
-            guard payload.count < limit else { return ["status": 502] }
-            payload.append(byte)
+        let (status, body) = try await withCheckedThrowingContinuation { done in
+            let session = URLSession(configuration: config, delegate: Answer(limit: limit, done: done), delegateQueue: nil)
+            session.dataTask(with: req).resume()
+            session.finishTasksAndInvalidate()
         }
-        return ["status": status, "text": String(decoding: payload, as: UTF8.self)]
+        guard status == 200 else { return ["status": status] }
+        return ["status": status, "text": String(decoding: body, as: UTF8.self)]
     }
 }
