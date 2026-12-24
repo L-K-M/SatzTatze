@@ -109,16 +109,36 @@ export function Reader({entry,ai,book,requested,selected,saved,toggle,jump,warn,
     turned=pageNumber>number?1:-1
     jump(pageNumber)
   }
-  useEffect(()=>{
+  // Attach before the next paint. A held arrow key repeats faster than a page
+  // can be painted, and a passive effect would drop the presses in between.
+  useLayoutEffect(()=>{
     function keydown(e:KeyboardEvent) {
       if(menu || document.querySelector('dialog[open]') || e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey) return
       if(e.key==='ArrowLeft') go(number-1)
       if(e.key==='ArrowRight') go(number+1)
       if(e.key==='Escape') {silence();setActive(-1);if(busy)setMode('image')}
+      if((e.key==='ArrowDown' || e.key==='ArrowUp') && !zoomed && (!picture || recognized)) {
+        // Walk through the sentences, then on to the next page.
+        const step=e.key==='ArrowDown'?1:-1
+        const next=active<0 && step<0 ? page.lines.length-1 : active+step
+        e.preventDefault()
+        if(page.lines[next]?.text) choose(next)
+        else if(next>=page.lines.length) go(number+1)
+        else if(active>=0) choose(active)
+      }
+      const space=e.key===' ' && !(e.target as Element).closest('button,a,input,select,textarea')
+      if(space || e.key==='PageDown' || e.key==='PageUp') {
+        // Scroll a long page to its end first, as in any other reader.
+        const back=e.key==='PageUp' || (space && e.shiftKey)
+        const room=back ? scrollY : document.documentElement.scrollHeight-innerHeight-scrollY
+        if(room>4 || zoomed) return
+        e.preventDefault()
+        if(!e.repeat) go(number+(back?-1:1))
+      }
     }
     window.addEventListener('keydown',keydown)
     return ()=>window.removeEventListener('keydown',keydown)
-  },[menu,jump,number,busy])
+  })
   async function listen(index:number,all=false) {
     const wasPlaying=all?reading:playing===index
     silence()
