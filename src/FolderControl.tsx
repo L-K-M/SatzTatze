@@ -52,7 +52,8 @@ async function scan(files:Item[],force:boolean) {
     const old=seen.get(file.name)
     try {
       let id:string
-      if(old && old[1]===stamp && !force && file.stamp && file.stamp!=='0') {
+      // Unknown timestamps leave size as the automatic change signal; Check now forces a fresh hash.
+      if(old && old[1]===stamp && !force) {
         id=old[2]
       }else{
         const {entry,book}=await importFile(await readFile(file),getLanguageSettings())
