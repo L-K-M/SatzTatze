@@ -151,7 +151,8 @@ try{
   assert.ok(readFileSync(opened).length)
   await enabled('next',true)
   await menu('next')
-  await p.locator('.pageNumber b').filter({hasText:'2'}).waitFor()
+  // The first screen can hold two pages.
+  await p.locator('.pageNumber b').filter({hasText:/^[23]$/}).waitFor()
   await menu('contents')
   await p.locator('dialog[open] .toc').first().waitFor()
   await enabled('settings',false)
