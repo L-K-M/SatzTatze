@@ -35,7 +35,12 @@ export const samples: Book[] = stories.map(({id,chapters}) => ({
 }))
 
 // Pages have stable boundaries even when the reader changes the type size.
+// Pagination depends only on the immutable book content, so keep it for the
+// life of the book object instead of rebuilding every page on each turn.
+const pageCache=new WeakMap<Book,Page[]>()
 export function paginate(book:Book) {
+  const cached=pageCache.get(book)
+  if(cached)return cached
   const pages: Page[] = []
   book.chapters.forEach(({lines},chapter) => {
     let current: Sentence[] = []
@@ -60,9 +65,11 @@ export function paginate(book:Book) {
     if (paths.length - Number(!!attached) > 1) {
       const recovered=paths.map(image=>image===attached ? title : {chapter:0,lines:[{text:'',image}]})
       if (!attached) recovered.unshift(title)
+      pageCache.set(book,recovered)
       return recovered
     }
   }
+  pageCache.set(book,pages)
   return pages
 }
 
