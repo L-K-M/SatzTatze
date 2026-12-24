@@ -197,6 +197,18 @@ try{
   await p.locator('.round-result').waitFor()
   await badge('')
   console.log('Dock badge passed')
+  // The window and its menus follow the appearance chosen in the reader.
+  const source=()=>app.evaluate(({nativeTheme})=>nativeTheme.themeSource)
+  assert.equal(await source(),'system')
+  await p.evaluate(()=>{location.hash='#read/fox/0'})
+  await p.locator('.reader-menu').click()
+  await p.locator('.font').click()
+  for(const [value,wanted] of [['dark','dark'],['sepia','light'],['auto','system']]) {
+    await p.locator('.theme-seg .seg').filter({has:p.locator(`input[value=${value}]`)}).click()
+    for(let i=0;i<40 && await source()!==wanted;i++)await p.waitForTimeout(50)
+    assert.equal(await source(),wanted)
+  }
+  console.log('Appearance passed')
 }finally {
   local.close()
   await app?.close()
