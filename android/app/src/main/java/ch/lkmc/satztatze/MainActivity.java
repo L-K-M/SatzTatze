@@ -163,6 +163,7 @@ public final class MainActivity extends ComponentActivity {
         if (path.endsWith(".css")) return "text/css";
         if (path.endsWith(".svg")) return "image/svg+xml";
         if (path.endsWith(".png")) return "image/png";
+        if (path.endsWith(".webp")) return "image/webp";
         if (path.endsWith(".woff2")) return "font/woff2";
         if (path.endsWith(".html")) return "text/html";
         if (path.endsWith(".webmanifest")) return "application/manifest+json";

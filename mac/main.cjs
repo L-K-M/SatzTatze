@@ -8,7 +8,7 @@ protocol.registerSchemesAsPrivileged([{scheme:'satztatze',privileges:{
   standard:true,secure:true,supportFetchAPI:true,corsEnabled:true,stream:true
 }}])
 const types={'.html':'text/html','.css':'text/css','.js':'text/javascript','.wasm':'application/wasm',
-  '.woff2':'font/woff2','.svg':'image/svg+xml','.png':'image/png','.webmanifest':'application/manifest+json'}
+  '.woff2':'font/woff2','.svg':'image/svg+xml','.png':'image/png','.webp':'image/webp','.webmanifest':'application/manifest+json'}
 let win,utterance,voicePromise,speechSerial=0
 function stopSpeech() {
   if (utterance) {utterance.kill();utterance=undefined}
