@@ -51,6 +51,13 @@ function decode(data:Uint8Array) {
 const noteLink = (el:Element) => tag(el)==='a' && (/(^|\s)(noteref|annoref)(\s|$)/.test(el.attribs['epub:type'] ?? '') ||
   el.attribs.role==='doc-noteref' || (/#/.test(el.attribs.href ?? '') && /^[\s\[(]*(\d{1,4}|[*†‡]+)[\])\s]*$/.test(textContent(el)) &&
     (el.parent && isTag(el.parent) && tag(el.parent)==='sup' || el.children.some(child=>isTag(child) && tag(child)==='sup'))))
+type Mark = {title:string; fragment:string}
+const fragment = (link:string) => {
+  const part = link.split('#')[1] ?? ''
+  try { return decodeURIComponent(part) } catch { return part }
+}
+// Compare titles without punctuation, spacing or case: "I." and "I" are the same heading.
+const plain = (title:string) => title.normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]+/gu,'')
 
 function parse(bytes: Uint8Array, filename:string, id:string, requestedLang:string, ui:'zh'|'en') {
   let size = 0, count = 0
@@ -88,32 +95,116 @@ function parse(bytes: Uint8Array, filename:string, id:string, requestedLang:stri
     author: text(elements(pkg,'creator')[0]), imported:Date.now(), lang:bookLang,
     cover: cover && image(resolve(opf,cover.href))
   }
+  // The book's own table of contents, by file. EPUB 3 has a nav document, EPUB 2
+  // an NCX file. Page lists and landmarks in the same files are not chapters.
+  const contents = new Map<string,Mark[]>()
+  function readContents() {
+    const add = (base:string, link:string|undefined, title:string) => {
+      const path = link && resolve(base,link)
+      if (!path || !title || !get(path)) return
+      if (!contents.has(path)) contents.set(path,[])
+      contents.get(path)!.push({title:title.slice(0,300),fragment:fragment(link)})
+    }
+    const items = Array.from(manifest.values())
+    const nav = items.find(item=>item.properties?.split(/\s+/).includes('nav'))
+    const ncx = items.find(item=>/dtbncx/i.test(item['media-type'] ?? '') || /\.ncx$/i.test(item.href ?? ''))
+    try {
+      const path = nav ? resolve(opf,nav.href) : ''
+      const toc = path && elements(markup(path),'nav').find(el=>/(^|\s)toc(\s|$)/.test(el.attribs['epub:type'] ?? '') || el.attribs.role==='doc-toc')
+      if (toc) for (const a of elements(toc,'a')) add(path,a.attribs.href,text(a))
+    } catch { /* Fall back to the NCX file, then to the headings. */ }
+    if (contents.size || !ncx) return
+    try {
+      const path = resolve(opf,ncx.href)
+      for (const map of elements(markup(path),'navmap').slice(0,1)) for (const point of elements(map,'navpoint')) {
+        const own = (name:string) => point.children.find((el):el is Element=>isTag(el) && tag(el)===name)
+        add(path,own('content')?.attribs.src,text(own('navlabel')))
+      }
+    } catch { contents.clear() }
+  }
+  readContents()
   const chapters:Chapter[] = []
   let length = 0, n = 0
+  // A part title directly followed by its first chapter has no page of its own.
+  // It goes in front of that chapter: "Erster Teil · Erstes Kapitel".
+  let part = ''
+  // Whether the last chapter came from the table of contents.
+  let listed = false
+  const join = (...titles:string[]) => titles.filter((t,i)=>t && t!==titles[i-1]).join(' · ').slice(0,300)
+  const numbered = () => ui==='zh'?'第 '+(chapters.length+1)+' 章':'Chapter '+(chapters.length+1)
+  // How many lines at the start only repeat the title. A heading may be broken over several.
+  function headingLines(lines:Sentence[], title:string) {
+    const wanted = plain(title)
+    let seen = ''
+    for (let i=0; wanted && i<lines.length && !lines[i].image; i++) {
+      seen += plain(lines[i].text)
+      if (seen===wanted) return i+1
+      if (!wanted.startsWith(seen)) break
+    }
+    return 0
+  }
   for (const ref of elements(pkg,'itemref')) {
     const item = manifest.get(ref.attribs.idref)
     if (!item || item.properties?.split(/\s+/).includes('nav') || ref.attribs.linear==='no') continue
     const path = resolve(opf,item.href)
     if (!get(path)) continue
-    const fallback = ui==='zh'?'第 '+(chapters.length+1)+' 章':'Chapter '+(chapters.length+1)
+    const marks = contents.get(path) ?? []
     if (!/html|xml/i.test(item['media-type'] ?? path)) {
       // Some fixed-layout books put a raster file directly in the spine.
       if (image(path)) {
         entry.cover ??= images[path]
-        chapters.push({title:fallback,lines:[{text:'',image:path}]})
+        chapters.push({title:join(part,marks[0]?.title || numbered()),lines:[{text:'',image:path}]})
+        part = ''
+        listed = marks.length>0
       }
       continue
     }
     const doc = markup(path,false)
     const body = elements(doc,'body')[0] ?? doc
     const heading = elements(body,'h1')[0] ?? elements(body,'h2')[0]
-    const lines: Sentence[] = []
+    const ids = new Set(findAll(()=>true,body.children).flatMap(el=>[el.attribs.id,el.attribs.name]))
+    const places = new Map<string,string>()
+    // An entry without a place inside the file stands for the whole file.
+    let title = ''
+    for (const mark of marks) {
+      if (ids.has(mark.fragment)) places.set(mark.fragment,join(places.get(mark.fragment) ?? '',mark.title))
+      else title = join(title,mark.title)
+    }
+    // The next entry. It starts with the first text or picture that follows its place.
+    let next = ''
+    let lines: Sentence[] = []
     let paragraph = '', picture:string|undefined
+    function finish() {
+      const own = lines
+      lines = []
+      const repeated = headingLines(own,title)
+      if (title && repeated===own.length) { part = join(part,title); return }
+      if (!own.length) return
+      if (!own[0].text && own[0].image) entry.cover ??= images[own[0].image]
+      // Text without an entry or a heading of its own continues the chapter
+      // before it: long chapters are often split over several files. Before the
+      // first entry of a book it leads into the chapter that follows.
+      const headed = [heading,elements(body,'h3')[0]].some(el=>el && own.some((_,i)=>headingLines(own.slice(i,i+8),text(el))))
+      if (!title && !headed && listed) { chapters.at(-1)!.lines.push(...own); return }
+      if (!title && !headed && next && own.some(line=>line.text)) { lines = own; return }
+      const name = title || text(heading) || text(elements(doc,'title')[0]) || numbered()
+      const skip = title ? repeated : heading ? headingLines(own,name) : 0
+      chapters.push({title:join(part,name),lines:skip<own.length ? own.slice(skip) : own})
+      part = ''
+      listed = !!title
+    }
+    function begin() {
+      if (!next) return
+      finish()
+      title = next
+      next = ''
+    }
     // A picture normally accompanies the next sentence. If another picture
     // or the end of the document comes first, keep it as a page of its own.
     const flushPicture = () => {
       if (!picture) return
       if (++n > 150000) throw Error('large')
+      begin()
       lines.push({text:'',image:picture})
       picture = undefined
     }
@@ -122,6 +213,7 @@ function parse(bytes: Uint8Array, filename:string, id:string, requestedLang:stri
       paragraph = ''
       if (!p) return
       if ((length += p.length)>10000000) throw Error('large')
+      begin()
       for (const text of splitSentences(p,bookLang)) {
         if(++n > 150000) throw Error('large')
         lines.push({text,image:picture})
@@ -132,6 +224,13 @@ function parse(bytes: Uint8Array, filename:string, id:string, requestedLang:stri
       if (isText(node)) { paragraph += node.data; return }
       if (!isTag(node) || depth > 120) return
       const name = tag(node)
+      const place = places.get(node.attribs.id ?? '') ?? places.get(node.attribs.name ?? '')
+      if (place) {
+        if (blocks.has(name)) flush()
+        // A picture from before this place belongs to the chapter before it.
+        if (!clean(paragraph)) flushPicture()
+        next = join(next,place)
+      }
       if (ignore.has(name) || 'hidden' in node.attribs || node.attribs['aria-hidden']==='true') return
       if (noteLink(node)) return
       if (name==='img' || name==='image') {
@@ -149,12 +248,11 @@ function parse(bytes: Uint8Array, filename:string, id:string, requestedLang:stri
     for (const child of body.children) walk(child)
     flush()
     flushPicture()
-    if (!lines.length) continue
-    if (!lines[0].text && lines[0].image) entry.cover ??= images[lines[0].image]
-    const title = text(heading) || text(elements(doc,'title')[0]) || fallback
-    if(heading && lines.length>1 && lines[0].text === title && !lines[0].image) lines.shift()
-    chapters.push({title, lines})
+    finish()
+    part = join(part,next)
   }
+  // A last page that holds only its title, such as "Ende".
+  if(part && chapters.length) chapters.push({title:part,lines:[{text:part}]})
   if(!chapters.length) throw Error('empty')
   const book:Book = {id,lang:bookLang,chapters,images}
   return {entry,book}
