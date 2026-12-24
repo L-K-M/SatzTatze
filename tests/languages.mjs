@@ -17,6 +17,7 @@ try {
     ['de','„Komm!“ rief er.','„Warum?“ fragte sie.','„Weil.“'],
     ['de','Er war 12.','Dann kam sie.','Er wohnt in Nr. 5.','Sie auch.'],
     ['de','1. Der Anfang'],
+    ['de','Er wurde 40.','Niemand hatte es erwartet.','Er las Kapitel I.','Dann ging er.'],
     ['de','Es machte pang! ping, ping!','Dann war Ruhe.'],
     ['en','J. R. R. Tolkien wrote it.','Mr. Smith agreed.'],
     ['en','“Are you?”','“No.”','He left.','No.','He stayed at No. 5 until noon.'],
