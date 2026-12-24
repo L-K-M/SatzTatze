@@ -50,6 +50,7 @@ function App() {
   const bar=useRef<HTMLElement>(null)
   const firstLine=useRef(first)
   const importing=useRef(false)
+  const waiting=useRef<File[]>([])
   const entry=entries.find(e=>e.id===id)
   const notify=(text:string,action?:Note['action'])=>setNote({id:++notes,text,action})
   const warn=(text:string)=>text?notify(text):setNote(null)
@@ -131,13 +132,16 @@ function App() {
     if(heading && !firstLine.current) heading.focus({preventScroll:true})
   },[book,route,ready])
   async function add(list:File[]) {
-    if(importing.current||!list.length)return
+    // Files chosen or dropped during an import wait for their turn.
+    waiting.current.push(...list)
+    if(importing.current||!waiting.current.length)return
     importing.current=true
     const m=messages()
     const problems:Problem[]=[]
     let added=0
-    for(const [index,file] of list.entries()) {
-      setBusy(m.importing(index+1,list.length))
+    for(let done=1;waiting.current.length;done++) {
+      const file=waiting.current.shift()!
+      setBusy(m.importing(done,done+waiting.current.length))
       try {
         const {entry,book} = await importFile(file,getLanguageSettings())
         if(await addBook(entry,book).catch(()=>{throw Error(m.saveError)})) added++
@@ -147,6 +151,7 @@ function App() {
     try {await refresh()} catch {problems.push({name:'',reason:m.saveError})}
     setBusy('')
     importing.current=false
+    if(waiting.current.length)void add([])
     setQuery('')
     if(added) {
       history.pushState(null,'','#shelf')

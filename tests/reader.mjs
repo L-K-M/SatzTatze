@@ -97,6 +97,40 @@ await p.locator('[aria-label="移除 Ein Tag"]').waitFor({state:'detached'})
 await click('nav a[href="#saved"]')
 await check('.saved','Waldrand')
 assert.equal(await p.locator('.saved').count(),1)
+
+// One sentence that cannot be translated must not take another one with it.
+// Files dropped during an import wait for their turn.
+const other=await browser.newContext({viewport:{width:1200,height:900}})
+await other.addInitScript(()=>{
+  const Native=window.Worker
+  window.Worker=class {
+    constructor(url,options) {
+      if(!String(url).includes('translator-worker'))return new Native(url,options)
+    }
+    postMessage({id,name,args}) {
+      const text=args[0]?.texts?.[0].text??''
+      const broken=text.startsWith('Wo')
+      setTimeout(()=>{
+        if(!this.ended)this.onmessage({data:broken?{id,error:{message:'broken'}}:{id,result:[{target:{text:'译文：'+text}}]}})
+      },name!=='translate'?0:broken?400:900)
+    }
+    terminate() {this.ended=true}
+  }
+})
+await other.route('**/models/*',route=>route.fulfill({body:'x'}))
+p=await other.newPage()
+await p.goto(url+'#shelf')
+await input([good,second])
+await input([epub('Der See','Wir baden.')])
+await p.waitForFunction(()=>document.querySelectorAll('.tile.imported').length===3)
+await p.locator('.tile.imported').filter({hasText:'Ein Tag'}).locator('a').click()
+await click('#line-1')
+await click('#line-0')
+await check('.meaning','译文：Der kleine Hund')
+await click('#line-1')
+await check('.meaning','重试')
+await other.close()
+
 assert.deepEqual(remote,[])
 assert.deepEqual(errors,[])
 console.log('Mixed import, duplicate, search, image, chapter, offline, removal and no remote traffic OK')

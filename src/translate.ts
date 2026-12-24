@@ -19,17 +19,21 @@ async function binary(file: string) {
   return response.arrayBuffer()
 }
 
+class Interrupted extends Error {}
+
 class Engine {
   worker = new Worker('./engine/translator-worker.js')
   serial = 0
   pending = new Map<number, {resolve: (result: any) => void, reject: (error: Error) => void}>()
   loaded = new Set<string>()
+  stopped = false
   loading = new Map<string, Promise<void>>()
   ready = this.init()
   call(name: string, args: unknown[], transfers: ArrayBuffer[] = []) {
     return new Promise<any>((resolve, reject) => {
       const id = ++this.serial
-      const timer = setTimeout(() => this.stop(new Error('Translation timeout')), 60000)
+      if (this.stopped) return reject(new Interrupted())
+      const timer = setTimeout(() => this.fail(id, new Error('Translation timeout')), 60000)
       this.pending.set(id, {
         resolve: value => { clearTimeout(timer); resolve(value) },
         reject: e => { clearTimeout(timer); reject(e) }
@@ -37,7 +41,15 @@ class Engine {
       this.worker.postMessage({ id, name, args }, transfers)
     })
   }
+  // The worker cannot be trusted after one of its calls failed. Only that call
+  // gets the error. The others are interrupted and run again in a new worker.
+  fail(id: number, error: Error) {
+    this.pending.get(id)?.reject(error)
+    this.pending.delete(id)
+    this.stop(new Interrupted())
+  }
   stop(error: Error) {
+    this.stopped = true
     this.worker.terminate()
     for (const call of this.pending.values()) call.reject(error)
     this.pending.clear()
@@ -45,10 +57,9 @@ class Engine {
   }
   async init() {
     this.worker.onmessage = ({data: {id, error, result}}) => {
-      const call = this.pending.get(id)
+      if (error) return this.fail(id, Error(error.message))
+      this.pending.get(id)?.resolve(result)
       this.pending.delete(id)
-      if (error) call?.reject(Error(error.message))
-      else call?.resolve(result)
     }
     this.worker.onerror = event => this.stop(Error(event.message))
     await this.call('initialize', [{cacheSize: 256}])
@@ -77,7 +88,7 @@ class Engine {
 }
 
 let engine: Engine | undefined
-export async function translate(text:string,target:string,native:string):Promise<string> {
+export async function translate(text:string,target:string,native:string,again=true):Promise<string> {
   const route=routes[target+'>'+native]
   if(!route)throw Error('offline-unavailable')
   const active = engine ??= new Engine()
@@ -88,7 +99,7 @@ export async function translate(text:string,target:string,native:string):Promise
     if (!output) throw Error('Empty translation')
     return output
   } catch (e) {
-    active.stop(Error('Translation interrupted'))
+    if (e instanceof Interrupted && again) return translate(text,target,native,false)
     throw e
   }
 }

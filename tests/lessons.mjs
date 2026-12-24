@@ -116,6 +116,11 @@ try {
   await click('.explain')
   await check('.explanation','长椅')
   assert.equal(calls.length,4)
+  // Saving unchanged settings leaves the open answer alone.
+  await settings()
+  await save()
+  await check('.explanation','长椅')
+  assert.equal(calls.length,4)
   if(process.env.SNAPSHOTS) {
     if(await page.locator('.snackbar .icon-btn').isVisible())await click('.snackbar .icon-btn')
     for(const width of [320,390,1200]){
