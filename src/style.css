@@ -280,6 +280,8 @@ h1:focus{outline:none}
 .cover:not(.fox) .art{background-size:auto 300%;background-position:87% 0}
 .cover.sea .art{background-position-y:50%}.cover.train .art{background-position-y:100%}
 .cover.local img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.cover-image.whole img{object-fit:contain}
+.cover-image.whole::before{content:'';position:absolute;inset:-12%;background:var(--cover) center/cover;filter:blur(14px) saturate(1.2);opacity:.75}
 .cover-title{position:absolute;inset:0;display:flex;align-items:flex-end;padding:14px;font:700 1.125rem/1.25 var(--story);overflow-wrap:anywhere;
   border-top:6px solid rgb(255 255 255 / .35)}
 .cover.teal{background:#cdeee6;color:#0b3d35}.cover.orange{background:#ffdcc6;color:#5a2405}
