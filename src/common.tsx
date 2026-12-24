@@ -130,7 +130,7 @@ export function Dialog({title,close,closeLabel,variant='sheet',actions,locked,ch
   </dialog>
 }
 
-export type Note = {id:number; text:string; action?:{label:string; run:()=>void}}
+export type Note = {id:number; text:string; passing?:boolean; action?:{label:string; run:()=>void}}
 
 export function Snackbar({note,dismiss}:{note:Note;dismiss:()=>void}) {
   useEffect(()=>{

@@ -72,17 +72,30 @@ export function Library({entries,query,setQuery,pick,busy,ask,href,configure,fol
 const tones = ['teal','orange','amber','blue']
 const tone = (id:string) => tones[[...id].reduce((sum,c)=>sum+c.charCodeAt(0),0)%tones.length]
 
+// Show a cover of another shape whole, on a blurred copy of itself. Cropping
+// it to the tile often cuts off the title.
+function Cover({blob}:{blob:Blob}) {
+  const [whole,setWhole]=useState(false)
+  const box=useRef<HTMLSpanElement>(null)
+  return <span ref={box} class={'cover-image'+(whole?' whole':'')} onLoadCapture={e=>{
+    const {naturalWidth:w,naturalHeight:h,src}=e.target as HTMLImageElement
+    box.current?.style.setProperty('--cover','url("'+src+'")')
+    setWhole(Math.abs(w/h-.75)>.06)
+  }}><Picture blob={blob}/></span>
+}
+
 function BookTile({book,href,ask}:{book:Entry;href:string;ask:(entry:Entry)=>void}) {
   const m=messages()
   const lang=language(bookLanguage(book))??language('de')!
   const saved = read('page-'+book.id)
-  const page = saved===null ? 0 : Number(saved)+1
+  // Removing a book leaves page 0 with the time 0 behind for sync. That is not progress.
+  const page = saved===null || read('read-at-'+book.id)==='0' ? 0 : Number(saved)+1
   const total = pageCount(book.id)
   return <li class={'tile'+(book.imported?' imported':'')}>
     <a class="book-link" href={href}>
       <div class={'cover '+(book.imported ? 'local '+(book.cover?'':tone(book.id)) : book.id)}>
         {book.imported
-          ? book.cover ? <Picture blob={book.cover}/> : <span class="cover-title" lang={lang.code} dir={lang.dir??'ltr'}>{book.title}</span>
+          ? book.cover ? <Cover blob={book.cover}/> : <span class="cover-title" lang={lang.code} dir={lang.dir??'ltr'}>{book.title}</span>
           : <div class="art"/>}
       </div>
       <span class="book-title" lang={lang.code} dir={lang.dir??'ltr'}>{book.title}</span>

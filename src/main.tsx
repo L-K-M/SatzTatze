@@ -1,5 +1,5 @@
 import {render} from 'preact'
-import {useState,useEffect,useRef} from 'preact/hooks'
+import {useState,useEffect,useMemo,useRef} from 'preact/hooks'
 import {BookOpen, LibraryBig, Star, FileUp, Layers} from 'lucide-preact'
 import {samples,shelf, type Book as Story, type Entry, type Saved} from './books'
 import {library,addBook,read,removeBook,write,saveMark,changed,normalizeBook,normalizeSaved} from './storage'
@@ -46,6 +46,16 @@ function App() {
   const [added,setAdded]=useState(0)
   const [drag,setDrag]=useState(false)
   const [query,setQuery]=useState('')
+  // On the shelf, the imported book read last comes first. A book that was never
+  // opened sorts by its import, so a new one is not lost behind old ones. A book
+  // left on its first page has no reading time yet, so `last` decides for it.
+  // `saved` changes after every sync, which can bring newer positions.
+  const recent=useMemo(()=>{
+    const last=read('last')
+    const time=(e:Entry)=>e.id===last?Infinity:Math.max(Number(read('read-at-'+e.id))||0,e.imported??0)
+    const books=imported.map(e=>({e,time:time(e)})).sort((a,b)=>b.time-a.time).map(({e})=>e)
+    return [...books,...entries.filter(e=>!e.imported)]
+  },[imported,languages,route,saved])
   const input=useRef<HTMLInputElement>(null)
   const bar=useRef<HTMLElement>(null)
   const firstLine=useRef(first)
@@ -77,6 +87,8 @@ function App() {
       setQuery('')
       setAsk(undefined)
       setErrors([])
+      // The number of imported books would only cover the page someone opens next.
+      setNote(note=>note?.passing?null:note)
       window.scrollTo(0,0)
       syncBack()
     }
@@ -155,7 +167,7 @@ function App() {
       window.scrollTo(0,0)
       syncBack()
       // When some files failed, the dialog reports both results instead of a snackbar behind it.
-      if(!problems.length) notify(m.importedCount(added))
+      if(!problems.length) setNote({id:++notes,text:m.importedCount(added),passing:true})
     }
     setAdded(added)
     setErrors(problems)
@@ -216,8 +228,12 @@ function App() {
     {id:'saved',name:m.navSaved,Icon:Star},
     {id:'cards',name:m.navCards,Icon:Layers}
   ]
-  return <div class={view==='read'?'app reading':'app'} onDragOver={e=>{e.preventDefault();setDrag(true)}} onDragLeave={e=>{if(!e.relatedTarget)setDrag(false)}}
-    onDrop={e=>{e.preventDefault();setDrag(false);if(e.dataTransfer)void add(Array.from(e.dataTransfer.files))}}>
+  return <div class={view==='read'?'app reading':'app'} onDragOver={e=>{
+      // Covers and links can be dragged too. Only files can be imported.
+      if(!e.dataTransfer?.types.includes('Files'))return
+      e.preventDefault();setDrag(true)
+    }} onDragLeave={e=>{if(!e.relatedTarget)setDrag(false)}}
+    onDrop={e=>{if(!drag)return;e.preventDefault();setDrag(false);if(e.dataTransfer)void add(Array.from(e.dataTransfer.files))}}>
     <div class="status-scrim" aria-hidden="true"/>
     {view!=='read' && <>
     <a class="rail-brand" href="#shelf" aria-label={m.brandAria} title="SatzTatze"><img alt="" src="./fox.svg"/></a>
@@ -235,7 +251,7 @@ function App() {
           configure={()=>showSettings(true)}
           jump={value=>{history.replaceState(null,'','#read/'+id+'/'+value);firstLine.current=false;setRoute(location.hash);window.scrollTo(0,0)}}/>
         : <Loading label={m.loadingBook}/> :
-      view==='shelf' ? <Library {...{entries,query,setQuery,pick,busy,folder}} ask={setAsk} href={resume} configure={()=>showSettings(true)}/>
+      view==='shelf' ? <Library {...{entries:recent,query,setQuery,pick,busy,folder}} ask={setAsk} href={resume} configure={()=>showSettings(true)}/>
       : view==='cards' ? <Flashcards key={languages.target+languages.native} {...{start,languages,notify}}/>
       : <Favorites {...{saved,entries,unsave,start,languages}}/>}
     </div>
