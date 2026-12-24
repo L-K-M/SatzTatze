@@ -55,6 +55,7 @@ const germanOpeners=new Set(('der die das den dem des ein eine einen einem einer
   'und aber oder denn doch da dann dort hier nun jetzt so als wenn weil ob dass daß wie wo was wer warum wann '+
   'am an auf aus bei bis durch für gegen im in mit nach ohne seit über um unter von vor zu zum zur '+
   'auch nur noch schon sehr nicht kein keine heute gestern morgen später plötzlich danach trotzdem endlich '+
+  'niemand jemand nichts etwas immer wieder bald sonst also deshalb daher darum zuerst zuletzt ihre sogar '+
   'ist war hat hatte sind waren ja nein vielleicht natürlich').split(' '))
 const firstWord=(text:string)=>/^\P{L}*(\p{L}+)/u.exec(text)?.[1]??''
 
@@ -67,14 +68,14 @@ function continues(before:string,after:string,lang:Language,cased:boolean) {
   if(endsInAbbreviation(before,lang))return true
   // z. B., d. h., i. d. R.
   if(/(?:^|[^\p{L}\p{N}])\p{Ll}\.$/u.test(before) && /^\p{L}\./u.test(after))return true
-  // E. T. A. Hoffmann, but not "So do I. He left."
+  const opener=lang.code==='de' && germanOpeners.has(firstWord(after).toLowerCase())
+  // E. T. A. Hoffmann, but not "So do I. He left." or "Kapitel I. Dann".
   const initial=/(?:^|[^\p{L}\p{N}])(\p{Lu})\.$/u.exec(before)
-  if(initial && !(lang.code==='en' && initial[1]==='I' && !/\p{Lu}\.\s*I\.$/u.test(before)))return true
+  if(initial && !opener && !(lang.code==='en' && initial[1]==='I' && !/\p{Lu}\.\s*I\.$/u.test(before)))return true
   // "No. 5", "Fig. 2", and a paragraph that starts with "1."
   if(/(?:^|[^\p{L}\p{N}])(?:No|Nos|Fig|Nr|Abb|Bd|Kap|S|p|pp)\.$/u.test(before) && /^\d/.test(after))return true
   if(/^\d{1,3}\.$/.test(before))return true
-  return lang.code==='de' && /(?:^|[^\p{L}\p{N}.,])\d{1,2}\.$/u.test(before) && /^\p{Lu}/u.test(after) &&
-    !germanOpeners.has(firstWord(after).toLowerCase())
+  return lang.code==='de' && /(?:^|[^\p{L}\p{N}.,])\d{1,2}\.$/u.test(before) && /^\p{Lu}/u.test(after) && !opener
 }
 
 // A punctuation-free paragraph can span an entire chapter. Visit each
