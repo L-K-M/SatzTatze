@@ -11,6 +11,7 @@ import {messages} from './i18n'
 import {cardText} from './cardText'
 import {CardChanged,ankiNotes,exportCards,importCards,deckDue,getDeck,saveCard,removeCard,restoreCard,reviewCard,known,preview,dueCards,grades,roundSize,type WordCard} from './cards'
 import {Trail} from './Trail'
+import {DockBadgeSwitch} from './DockBadge'
 import {chime,prepareSound,hush,soundOn} from './chimes'
 import './cards.css'
 
@@ -215,6 +216,7 @@ function DeckView({deckKey,decks,reloadDecks,choose,start,notify}:{deckKey:strin
         })}</ul>
       </>}
       {exchangesFiles && <DeckFiles cards={cards} any={pairs.length>0} pair={deckKey} reload={reload} notify={notify}/>}
+      {pairs.length>0 && <DockBadgeSwitch notify={notify}/>}
       {editing && <EditCard card={editing} pair={pair} close={()=>edit(undefined)} reload={reload} notify={notify}/>}
     </>}
   </>

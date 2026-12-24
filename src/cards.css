@@ -131,3 +131,4 @@
 
 /* Backup and export, quiet below the list. The text lines up with the page. */
 .deck-files{display:flex;flex-wrap:wrap;gap:4px;margin:20px 0 0 -12px}
+.dock-badge{margin-top:8px;font:var(--body-l)}

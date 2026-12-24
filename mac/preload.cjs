@@ -32,3 +32,4 @@ ipcRenderer.on('titleBar',(_,top)=>window.dispatchEvent(new CustomEvent('titleBa
 ipcRenderer.on('booksAvailable',()=>window.dispatchEvent(new Event('booksAvailable')))
 contextBridge.exposeInMainWorld('SatzTatzeAI',{call:message=>ipcRenderer.invoke('lesson',message)})
 contextBridge.exposeInMainWorld('SatzTatzeFiles',{call:message=>ipcRenderer.invoke('folder',message)})
+contextBridge.exposeInMainWorld('SatzTatzeBadge',{set:count=>ipcRenderer.send('dueCards',count)})

@@ -169,6 +169,28 @@ try{
   // The next start shows the menu in this language before the page has loaded.
   assert.equal(JSON.parse(readFileSync(join(profile,'window.json'),'utf8')).locale,'en')
   console.log('Opening from Finder, menu states and window position passed')
+  // The Dock icon counts due cards once the switch below the word list is on.
+  p.setDefaultTimeout(12000)
+  const badge=async wanted=>{
+    for(let i=0;i<40 && await app.evaluate(({app})=>app.dock.getBadge())!==wanted;i++)await p.waitForTimeout(50)
+    assert.equal(await app.evaluate(({app})=>app.dock.getBadge()),wanted)
+  }
+  await p.locator('#line-0').click()
+  await p.locator('.add-word').click()
+  await p.fill('#card-word','Hund')
+  await p.fill('#card-meaning','狗')
+  await p.locator('.save-word').click()
+  await p.locator('.to-cards').click()
+  await p.locator('.dock-badge input').waitFor()
+  await badge('')
+  await p.locator('.dock-badge input').check()
+  await badge('1')
+  await p.locator('.practise').click()
+  await p.locator('.paper h2').click()
+  await p.locator('.grades button:nth-child(3)').click()
+  await p.locator('.round-result').waitFor()
+  await badge('')
+  console.log('Dock badge passed')
 }finally {
   local.close()
   await app?.close()

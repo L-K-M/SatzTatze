@@ -8,6 +8,7 @@ import {importFile} from './import'
 import {Reader} from './Reader'
 import {Library} from './Library'
 import {DueBadge} from './DueBadge'
+import {DockBadge} from './DockBadge'
 import {Flashcards} from './Flashcards'
 import {Favorites} from './Favorites'
 import {Dialog,Loading,Snackbar,type Note} from './common'
@@ -263,6 +264,7 @@ function App() {
       setDrag(allowed)
     }} onDragLeave={e=>{if(!e.relatedTarget)setDrag(false)}}
     onDrop={e=>{if(!drag)return;e.preventDefault();setDrag(false);if(e.dataTransfer && canImport())void add(Array.from(e.dataTransfer.files))}}>
+    <DockBadge/>
     <div class="status-scrim" aria-hidden="true"/>
     {view!=='read' && <>
     <a class="rail-brand" href="#shelf" aria-label={m.brandAria} title="SatzTatze"><img alt="" src="./fox.svg"/></a>

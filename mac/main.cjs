@@ -3,6 +3,7 @@ const {join,extname} = require('node:path')
 const {readFile} = require('node:fs/promises')
 const {readFileSync,writeFileSync} = require('node:fs')
 const {spawn,execFile} = require('node:child_process')
+const {parseVoices,voiceFor} = require('./voices.cjs')
 
 const base='satztatze://reader/'
 protocol.registerSchemesAsPrivileged([{scheme:'satztatze',privileges:{
@@ -18,33 +19,12 @@ function loadVoices() {
   if(voicePromise)return voicePromise
   voicePromise=new Promise(resolve=>{
     execFile('/usr/bin/say',['-v','?'],{encoding:'utf8',timeout:5000},(error,output)=>{
-      const voices=new Map()
+      const voices=parseVoices(output)
       if(error)voicePromise=undefined
-      if(!error && typeof output==='string') {
-        for(const line of output.split('\n')) {
-          const match=line.match(/^(.+?)\s+([a-z]{2,3}_[A-Za-z]{2,4})\s+#/)
-          if(!match)continue
-          const key=match[2].toLowerCase().replace('_','-')
-          const list=voices.get(key)||[]
-          list.push(match[1].trim())
-          voices.set(key,list)
-        }
-      }
       resolve(voices)
     })
   })
   return voicePromise
-}
-function voiceFor(voices,lang) {
-  if(!/^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8})*$/.test(lang))return undefined
-  const wanted=lang.toLowerCase().replace('_','-')
-  const base=wanted.split('-')[0]
-  const exact=voices.get(wanted)
-  if(exact)return exact.find(name=>!name.includes('('))||exact[0]
-  for(const [key,names] of voices) {
-    if(key.split('-')[0]===base)return names.find(name=>!name.includes('('))||names[0]
-  }
-  return undefined
 }
 // The page reports its language once it has loaded. Until then the menu keeps the
 // language of the last run. A new installation starts in Chinese, like the page.
@@ -222,6 +202,12 @@ app.whenReady().then(()=>{
     if(event.sender!==win?.webContents || event.senderFrame!==win.webContents.mainFrame)return
     pageState={...pageState,...(typeof state?.reading==='boolean'?{reading:state.reading}:{}),...(typeof state?.modal==='boolean'?{modal:state.modal}:{})}
     updateMenu()
+  })
+  // The page counts the cards that are due and sends 0 while the badge is switched off.
+  ipcMain.on('dueCards',(event,count)=>{
+    if(event.sender!==win?.webContents || event.senderFrame!==win.webContents.mainFrame ||
+       !Number.isInteger(count) || count<0 || count>99999)return
+    app.dock?.setBadge(count?String(count):'')
   })
   ipcMain.on('titleBarHeight',event=>{event.returnValue=win?.isFullScreen()?0:titleBar})
   ipcMain.on('readerLocale',(event,locale)=>{
