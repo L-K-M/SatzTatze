@@ -239,6 +239,15 @@ try {
   await page.locator('a[href="#saved"]').tap()
   await page.locator('.saved-link').filter({hasText:'Der kleine Hund'}).tap()
   await page.locator('.meaning').filter({hasText:'狗'}).waitFor({timeout:20000})
+  // A book in the reader's own language has no translation to promise.
+  await page.evaluate(()=>{
+    localStorage.setItem('language-settings',JSON.stringify({native:'de',target:'en',ui:'en'}))
+    // Without the saved sentence, which would start the scan by itself.
+    history.replaceState(null,'',location.hash.split('/').slice(0,3).join('/'))
+  })
+  await page.reload()
+  await page.getByRole('button',{name:'Scan page',exact:true}).tap()
+  await page.locator('.hint').filter({hasText:/^Recognized text may contain errors\.$/}).waitFor({timeout:20000})
   assert.deepEqual(remote,[])
   assert.deepEqual(errors,[])
   console.log(engine.name(),'Image pages, bookmarks, recovery, scan dialog, cancel, direct translation and saved sentence OK')
