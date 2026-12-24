@@ -1,7 +1,37 @@
 import {chromium} from 'playwright'
-import {preview} from 'vite'
+import {createServer,preview} from 'vite'
 import assert from 'node:assert/strict'
 import {epub,scanEpub} from './epub.mjs'
+
+// Sentence boundaries decide what a tap translates. Every joined sentence must
+// stay a slice of its paragraph, because scanned pages look it up there.
+const modules=await createServer({server:{middlewareMode:true,hmr:false,ws:false},appType:'custom',logLevel:'error'})
+try {
+  const {splitSentences}=await modules.ssrLoadModule('/src/sentences.ts')
+  for(const [lang,...sentences] of [
+    ['de','Am 3. Mai 1890 kam er an.','Es regnete.'],
+    ['de','Im 19. Jahrhundert lebte E. T. A. Hoffmann in Berlin.'],
+    ['de','Das ist z. B. ein Haus.','Und d. h. es ist groß.','Etwa 40 v. Chr. war das.','Lies Kap. 3 bis S. 90.'],
+    ['de','Brot, Milch usw.','Dann ging er heim.'],
+    ['de','»Tony!« sagte sie.','»Nein!«, rief er.'],
+    ['de','„Komm!“ rief er.','„Warum?“ fragte sie.','„Weil.“'],
+    ['de','Er war 12.','Dann kam sie.','Er wohnt in Nr. 5.','Sie auch.'],
+    ['de','1. Der Anfang'],
+    ['de','Es machte pang! ping, ping!','Dann war Ruhe.'],
+    ['en','J. R. R. Tolkien wrote it.','Mr. Smith agreed.'],
+    ['en','“Are you?”','“No.”','He left.','No.','He stayed at No. 5 until noon.'],
+    ['en','So do I.','He left at 5 p.m.','She stayed.'],
+    ['en','stop!','go now.'],
+    ['fr','M. Dupont est là.','Il a dit : « Viens ! »','Puis il partit.'],
+    ['zh-Hans','你好。','“再见！”']
+  ]) {
+    const text=sentences.join(lang==='zh-Hans'?'':' ')
+    assert.deepEqual(splitSentences(text,lang),sentences)
+  }
+  const long='Wort '.repeat(400).trim()
+  assert(splitSentences(long,'de').every(part=>part.length<=500 && long.includes(part)))
+} finally {await modules.close()}
+console.log('Sentence boundaries OK')
 
 const server=await preview({preview:{host:'127.0.0.1'}})
 const url=server.resolvedUrls.local[0]
