@@ -1,4 +1,4 @@
-import {useEffect,useRef,useState} from 'preact/hooks'
+import {useLayoutEffect,useRef,useState} from 'preact/hooks'
 import type {ComponentChildren} from 'preact'
 import {Languages, Plus, Search, Trash2, X} from 'lucide-preact'
 import {pageCount, type Entry} from './books'
@@ -25,7 +25,7 @@ export function Library({entries,query,setQuery,pick,busy,ask,href,configure,fol
   const [scrolled,setScrolled] = useState(false)
   const search = useRef<HTMLInputElement>(null)
   const clear = ()=>{setQuery(''); search.current?.focus()}
-  useEffect(()=>{
+  useLayoutEffect(()=>{
     const onScroll = ()=>setScrolled(scrollY>96)
     function find(e:KeyboardEvent) {
       if(e.defaultPrevented || e.isComposing || e.altKey || e.shiftKey || !(e.metaKey||e.ctrlKey)

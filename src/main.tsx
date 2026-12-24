@@ -1,5 +1,5 @@
 import {render} from 'preact'
-import {useState,useEffect,useRef} from 'preact/hooks'
+import {useState,useEffect,useLayoutEffect,useRef} from 'preact/hooks'
 import {BookOpen, LibraryBig, Star, FileUp, Layers} from 'lucide-preact'
 import {samples,shelf, type Book as Story, type Entry, type Saved} from './books'
 import {library,addBook,read,removeBook,write,saveMark,changed,normalizeBook,normalizeSaved} from './storage'
@@ -125,7 +125,8 @@ function App() {
     } else if(view!=='shelf' && view!=='saved' && view!=='cards') location.hash='shelf'
     return ()=>{alive=false}
   },[view,id,ready,entry])
-  useEffect(()=>{
+  // Focus the destination before its shortcuts can move focus again.
+  useLayoutEffect(()=>{
     if(!ready)return
     const heading=document.querySelector<HTMLElement>('main h1')
     if(heading && !firstLine.current) heading.focus({preventScroll:true})
