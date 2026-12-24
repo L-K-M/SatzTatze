@@ -31,12 +31,33 @@ const scheduler=fsrs({request_retention:.90,enable_fuzz:false,
   learning_steps:['2m','10m'],relearning_steps:['10m']})
 export const keyFor=(pair:string,word:string)=>pair+':'+word.trim().normalize().replace(/\s+/gu,' ').toLocaleLowerCase(pair.split('>')[0])
 
-export function splitWords(sentence:string,lang:string) {
+// All parts of a sentence in order, each with whether it is a word.
+function segments(sentence:string,lang:string):[string,boolean][] {
   if(typeof Intl.Segmenter==='function'){
     const parts=new Intl.Segmenter(lang,{granularity:'word'}).segment(sentence)
-    return Array.from(parts).filter(p=>p.isWordLike).map(p=>p.segment)
+    return Array.from(parts,p=>[p.segment,!!p.isWordLike])
   }
-  return sentence.match(/[\p{L}\p{M}\p{N}]+(?:['’\-][\p{L}\p{M}\p{N}]+)*/gu)??[]
+  // The capture group keeps the words in the result, at every second place.
+  return sentence.split(/([\p{L}\p{M}\p{N}]+(?:['’\-][\p{L}\p{M}\p{N}]+)*)/u).map((part,i)=>[part,i%2===1])
+}
+export const splitWords=(sentence:string,lang:string)=>segments(sentence,lang).filter(p=>p[1]).map(p=>p[0])
+
+// Split a sentence at the words with one of these keys. They end up at every
+// second place. A phrase is found only when it is the single key.
+export function wordParts(sentence:string,pair:string,keys:Set<string>) {
+  if(!keys.size)return [sentence]
+  const lang=pair.split('>')[0],parts=['']
+  for(const [part,word] of segments(sentence,lang)){
+    if(word && keys.has(keyFor(pair,part)))parts.push(part,'')
+    else parts[parts.length-1]+=part
+  }
+  if(parts.length===1 && keys.size===1){
+    const [phrase]=keys,length=phrase.length-pair.length-1
+    const at=sentence.toLocaleLowerCase(lang).indexOf(phrase.slice(pair.length+1))
+    const found=sentence.slice(at,at+length)
+    if(at>=0 && keyFor(pair,found)===phrase)return [sentence.slice(0,at),found,sentence.slice(at+length)]
+  }
+  return parts
 }
 
 export function known(c:WordCard,now:number) {
@@ -51,6 +72,14 @@ export function dueCards(cards:WordCard[],now:number) {
 }
 
 export const preview=(c:WordCard,now:number)=>scheduler.repeat(c.memory,new Date(now))
+
+const changed=()=>window.dispatchEvent(new Event('cardsChanged'))
+
+export async function learningKeys(pair:string) {
+  const cards=await (await decks()).getAllFromIndex('cards','pair',pair)
+  const now=Date.now()
+  return new Set(cards.filter(c=>!known(c,now)).map(c=>c.key))
+}
 
 export async function wordKeys(pair:string) {
   return (await decks()).getAllKeysFromIndex('cards','pair',pair)
@@ -89,6 +118,7 @@ export async function saveCard(data:Pick<WordCard,'word'|'meaning'|'pair'|'sente
   await cards.put(card)
   if(await paws.getKey(pair)===undefined)await paws.add(0,pair)
   await tx.done
+  changed()
   return card
 }
 
@@ -97,9 +127,11 @@ export async function removeCard(c:WordCard) {
   if((await tx.store.get(c.key))?.revision!==c.revision)throw new CardChanged()
   await tx.store.delete(c.key)
   await tx.done
+  changed()
 }
 export async function restoreCard(c:WordCard) {
   await (await decks()).add('cards',{...c,revision:revision()})
+  changed()
 }
 
 export async function reviewCard(c:WordCard,grade:Grade) {
@@ -116,5 +148,6 @@ export async function reviewCard(c:WordCard,grade:Grade) {
   await cards.put(card)
   await paws.put(total,c.pair)
   await tx.done
+  changed()
   return {card,total}
 }

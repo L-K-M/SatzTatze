@@ -1,6 +1,7 @@
 import {useState,useEffect,useLayoutEffect,useRef,useMemo} from 'preact/hooks'
 import {Layers, List, Star, Type, Play, Square, ChevronRight, ChevronLeft, Pointer, LibraryBig, Languages, Bookmark, MonitorSmartphone, ScanText, Image as ImageIcon} from 'lucide-preact'
 import {paginate, savedKey as makeSavedKey, bookmarkKey as makeBookmarkKey, type Book, type Entry, type Sentence, type Saved} from './books'
+import {Words,useLearning} from './Words'
 import {DueBadge} from './DueBadge'
 import {Answer} from './Answer'
 import type {Config} from './ai'
@@ -66,6 +67,7 @@ export function Reader({entry,ai,book,requested,selected,saved,toggle,jump,warn,
       if(typeof mode==='object')setMode('image')
     }
   },[ai,pair.key])
+  const learning=useLearning(pair.key)
   const audioSession=useRef(0)
   const article=useRef<HTMLElement>(null)
   const [zoomed,setZoomed]=useState(()=>(window.visualViewport?.scale??1)>1.01)
@@ -239,7 +241,7 @@ export function Reader({entry,ai,book,requested,selected,saved,toggle,jump,warn,
             close={()=>{silence();setActive(-1)}}>{answer(recognized.lines[active],active)}</ScanAnswer>}
           {item.text && <button id={'line-'+i} lang={target.code} dir={target.dir??'ltr'} aria-expanded={active===i}
             class={'sentence'+(playing===i?' playing':'')} onClick={()=>choose(i)}>
-            <span>{item.text}</span>
+            <span><Words text={item.text} pair={pair} keys={learning}/></span>
           </button>}
           {item.text && active===i && answer(item,i)}
         </div>)}

@@ -5,6 +5,7 @@ import {say,stop} from './audio'
 import {Dialog,Loading,type Note} from './common'
 import {makePair,validPairKey,uiLocale,languageName,type LanguageSettings,type Pair} from './languages'
 import {read,write} from './storage'
+import {Example} from './Words'
 import {messages} from './i18n'
 import {cardText} from './cardText'
 import {CardChanged,getDeck,saveCard,removeCard,restoreCard,reviewCard,known,preview,dueCards,grades,roundSize,type WordCard} from './cards'
@@ -252,7 +253,7 @@ function Review({current:c,round,pair,advance,leave,notify}:ReviewProps){
       <h2 ref={prompt} tabIndex={-1} dir={pair.target.dir??'ltr'} lang={pair.target.code}>{c.word}</h2>
       {shown?<p class="solution" tabIndex={-1} ref={answer} lang={pair.native.code} dir={pair.native.dir??'ltr'}>{c.meaning}</p>:
         <p class="recall">{t.prompt}</p>}
-      <div class="example" dir={pair.target.dir??'ltr'} lang={pair.target.code}>{c.sentence}<cite>{c.title}</cite></div>
+      <div class="example" dir={pair.target.dir??'ltr'} lang={pair.target.code}><Example word={c.word} text={c.sentence} pair={pair}/><cite>{c.title}</cite></div>
     </div>
     <div class="review-actions">
       {!shown?<button class="btn filled reveal" onClick={flip}>{t.reveal}</button>:
@@ -297,7 +298,7 @@ function EditCard({card,pair,close,reload,notify}:{card:WordCard;pair:Pair;close
     <form class="word-form" id="edit-card" onSubmit={e=>{e.preventDefault();void update(false)}}>
       <b lang={pair.target.code} dir={pair.target.dir??'ltr'}>{card.word}</b>
       <label>{t.meaning}<input value={value} lang={pair.native.code} dir={pair.native.dir??'ltr'} maxLength={500} required onInput={e=>change(e.currentTarget.value)}/></label>
-      <div class="example" lang={pair.target.code} dir={pair.target.dir??'ltr'}>{card.sentence}<cite>{card.title}</cite></div>
+      <div class="example" lang={pair.target.code} dir={pair.target.dir??'ltr'}><Example word={card.word} text={card.sentence} pair={pair}/><cite>{card.title}</cite></div>
       <p>{t.history(card.memory.reps)}</p>
       {error && <p role="alert">{error}</p>}
     </form>

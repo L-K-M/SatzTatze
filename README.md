@@ -72,6 +72,8 @@ Tap a sentence, then **Add word**. Pick a word or enter a phrase. Check the sugg
 
 Open **Cards** from the reader menu, the navigation bar or with ⌘4 on Mac. Pick a language pair if you have several decks. Each round takes up to five due cards, prioritising previously studied words. Try to recall the meaning, then tap the card or press Space. Rate your recall with **Forgot**, **Hard**, **Good** or **Easy** (keys 1–4). Use **Forgot** if you could not recall it. The time under each answer previews the next wait. Escape ends a round and keeps completed reviews. After the last due card, **Free practice** lets you rehearse without changing the schedule.
 
+While you read, dots mark the words on your cards that you are still learning, wherever they appear again in exactly this form. They disappear once a word counts as **Known**.
+
 Each scheduled answer earns one paw print, regardless of difficulty. Five prints advance the fox to the next level. The music button toggles sound effects separately from pronunciation. Motion follows the system setting. Tap a word in the list to edit its meaning or delete it. A card keeps its word, meaning, book title, example and progress on this device even if you remove the book. The shared reading folder excludes flashcards. Clearing the app or site data deletes them.
 
 ### Why these intervals?
