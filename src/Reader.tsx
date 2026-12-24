@@ -1,5 +1,5 @@
 import {useState,useEffect,useLayoutEffect,useRef,useMemo} from 'preact/hooks'
-import {Layers, List, Star, Type, Play, Square, ChevronRight, ChevronLeft, Pointer, LibraryBig, Languages, Bookmark, MonitorSmartphone, ScanText, Image as ImageIcon} from 'lucide-preact'
+import {Layers, List, Search, Undo2, Star, Type, Play, Square, ChevronRight, ChevronLeft, Pointer, LibraryBig, Languages, Bookmark, MonitorSmartphone, ScanText, Image as ImageIcon} from 'lucide-preact'
 import {paginate, savedKey as makeSavedKey, bookmarkKey as makeBookmarkKey, type Book, type Entry, type Sentence, type Saved} from './books'
 import {Words,useLearning} from './Words'
 import {DueBadge} from './DueBadge'
@@ -12,6 +12,7 @@ import {scanTap,sentenceAt,type Scan,type ScanTap} from './scan'
 import {ScanAnswer} from './ScanAnswer'
 import {ScanProgress} from './ScanProgress'
 import {bookPair,languageName,uiLocale,type LanguageSettings} from './languages'
+import {Find,highlight} from './Find'
 import {messages} from './i18n'
 
 type Props = {
@@ -37,6 +38,11 @@ const release=()=>{void asleep?.then(sleep=>sleep());asleep=undefined}
 const pause=(ms:number)=>new Promise(done=>setTimeout(done,ms))
 // Where the fox stood on the progress line, so that it can walk on from there.
 let stood={book:'',at:0}
+// After a jump, the page to go back to. It is forgotten once the reader has
+// turned a few pages from there, because then they have settled in.
+let origin:{book:string;page:number;turns:number}|null=null
+// The search result to show on the page that opens next.
+let arrival:{page:number;index:number;query:string}|null=null
 
 export function Reader({entry,ai,book,requested,selected,saved,toggle,jump,warn,configure,languages}:Props) {
   const m=messages()
@@ -63,7 +69,7 @@ export function Reader({entry,ai,book,requested,selected,saved,toggle,jump,warn,
   const opening = number===0 || pages[number-1].chapter!==page.chapter
   const last = number===pages.length-1
   const [enter]=useState(()=>{const from=turned; turned=0; return from})
-  const [menu,setMenu]=useState<'tools'|'toc'|'size'|null>(null)
+  const [menu,setMenu]=useState<'tools'|'toc'|'find'|'size'|null>(null)
   const [size,setSize]=useState(()=>Math.min(3,Math.max(0,Number(read('size')??1)||0)))
   const [pace,setPace]=useState(speed)
   const [serif,setSerif]=useState(()=>read('font')!=='sans')
@@ -135,6 +141,24 @@ export function Reader({entry,ai,book,requested,selected,saved,toggle,jump,warn,
       release()
     }
   },[])
+  const [back,setBack]=useState(()=>origin?.book===book.id && origin.page!==number ? origin.page : -1)
+  useLayoutEffect(()=>{
+    // A saved sentence opens its page from outside the book.
+    const before=read('page-'+book.id)
+    if(selected>=0 && before!==null && Number(before)!==number && read('started')) {
+      origin={book:book.id,page:Number(before),turns:0}
+      setBack(origin.page)
+    }
+    if(origin && (origin.book!==book.id || origin.page===number)) origin=null
+    const found=arrival
+    arrival=null
+    if(found?.page!==number)return
+    const line=document.getElementById('line-'+found.index)
+    if(!line)return
+    const {top,bottom}=line.getBoundingClientRect()
+    if(top<0 || bottom>innerHeight-120)line.scrollIntoView({block:'center'})
+    return highlight(line,found.query)
+  },[])
   useLayoutEffect(()=>{
     if (!progress(book.id,number)) warn(m.progressSaveError)
     write('pages-'+book.id,String(pages.length))
@@ -147,6 +171,7 @@ export function Reader({entry,ai,book,requested,selected,saved,toggle,jump,warn,
   function go(pageNumber:number) {
     if(pageNumber<0 || pageNumber>=pages.length || pageNumber===number) return
     turned=pageNumber>number?1:-1
+    if(origin && ++origin.turns>3)origin=null
     jump(pageNumber)
   }
   // Attach before the next paint. A held arrow key repeats faster than a page
@@ -179,6 +204,17 @@ export function Reader({entry,ai,book,requested,selected,saved,toggle,jump,warn,
     window.addEventListener('keydown',keydown)
     return ()=>window.removeEventListener('keydown',keydown)
   })
+  useLayoutEffect(()=>{
+    // The browser's own search only sees the open page. It stays available on a second press.
+    function find(e:KeyboardEvent) {
+      if(e.key.toLowerCase()!=='f' || !(e.metaKey||e.ctrlKey) || e.altKey || e.shiftKey || document.querySelector('dialog[open]')) return
+      e.preventDefault()
+      if(busy)setMode('image')
+      setMenu('find')
+    }
+    window.addEventListener('keydown',find)
+    return ()=>window.removeEventListener('keydown',find)
+  },[busy])
   async function listen(index:number,all=false,turned=false) {
     const wasPlaying=all?reading:playing===index
     silence()
@@ -272,7 +308,15 @@ export function Reader({entry,ai,book,requested,selected,saved,toggle,jump,warn,
   }
   // The dialog opens in its own effect, which runs before this one.
   useEffect(()=>{if(menu==='toc') showCurrent()},[menu])
-  const goTo=(p:number)=>{setMenu(null); go(p)}
+  const goTo=(p:number)=>{
+    setMenu(null)
+    if(p===number)return
+    // Keep the first page when someone goes through several results.
+    if(origin?.book!==book.id)origin={book:book.id,page:number,turns:0}
+    origin.turns=-1
+    go(p)
+  }
+  const goBack=()=>{origin=null; go(back)}
   const pickSize=(value:number)=>{setSize(value); write('size',String(value))}
   // Reserve taps on text for translation. Blank paper uses Leaflit's edge
   // turns and centre menu, with the same actions always reachable by button.
@@ -296,9 +340,12 @@ export function Reader({entry,ai,book,requested,selected,saved,toggle,jump,warn,
   return <main class={'reader'+(scan?' scan':'')+(zoomed?' zoomed':'')} aria-label={entry.title}
     onPointerDown={swipeStart} onPointerMove={swipeMove} onPointerUp={swipeEnd} onPointerCancel={swipeEnd}
     onClick={tapPage} onClickCapture={e=>{if(e.detail && e.timeStamp-swiped.current<400){e.stopPropagation();e.preventDefault()}}}>
-    {remote!==number && remote>=0 && remote<pages.length && read('page-'+book.id)!==null &&
-      <button class="btn tonal resume-sync" onClick={()=>go(remote)}>
+    {remote!==number && remote>=0 && remote<pages.length && read('page-'+book.id)!==null
+      ? <button class="btn tonal resume-sync" onClick={()=>go(remote)}>
         <MonitorSmartphone size={20}/>{m.resumeOtherPage(remote+1)}
+      </button>
+      : back>=0 && back<pages.length && <button class="btn tonal resume-sync go-back" onClick={goBack}>
+        <Undo2 size={20}/>{m.backToPage(back+1)}
       </button>}
     <article ref={article} class={'page'+(serif?'':' sans')+(enter>0?' from-next':enter<0?' from-prev':'')} style={{'--level':size}}>
       <header class={opening&&!picture?'chapter':'sr-only'}>
@@ -363,6 +410,7 @@ export function Reader({entry,ai,book,requested,selected,saved,toggle,jump,warn,
       <p class="current-chapter">{!entry.imported && m.chapterNo(page.chapter+1)+' · '}<span lang={target.code} dir={target.dir??'ltr'}>{chapter.title}</span></p>
       <nav class="reader-tools" aria-label={m.readingMenu}>
         <button class="contents" aria-haspopup="dialog" onClick={()=>setMenu('toc')}><List/>{m.contents}</button>
+        {pages.some(p=>p.lines.some(line=>line.text)) && <button class="find" aria-haspopup="dialog" aria-keyshortcuts="Control+F Meta+F" onClick={()=>setMenu('find')}><Search/>{m.find}</button>}
         <button class="bookmark" aria-pressed={!!bookmark} aria-label={m.bookmark} onClick={toggleBookmark}>
           <Bookmark fill={bookmark?'currentColor':'none'}/>{bookmark?m.removeBookmarkMenu:m.addBookmark}
         </button>
@@ -373,6 +421,16 @@ export function Reader({entry,ai,book,requested,selected,saved,toggle,jump,warn,
         <a href="#shelf"><LibraryBig/>{m.navShelf}</a>
       </nav>
     </Dialog>}
+    {menu==='find' && <Find key="find" book={book.id} pages={pages} number={number} lang={target} close={()=>setMenu(null)} pick={(p,index,query)=>{
+      if(p===number){
+        setMenu(null)
+        const line=document.getElementById('line-'+index)
+        if(line){highlight(line,query);line.scrollIntoView({block:'nearest'})}
+        return
+      }
+      arrival={page:p,index,query}
+      goTo(p)
+    }}/>}
     {menu==='toc' && <Dialog title={m.tocTitle} close={()=>setMenu(null)}>
       <form class="jump" onSubmit={e=>{e.preventDefault();goTo(Number(new FormData(e.currentTarget).get('p'))-1)}}>
         <label>{m.jumpToPage}<input name="p" type="number" inputMode="numeric" enterKeyHint="go" required min={1} max={pages.length}

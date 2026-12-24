@@ -345,6 +345,8 @@ html:has(.reading){scroll-padding-block:calc(var(--inset-top) + 8px) calc(var(--
 .bookmark[aria-pressed=true] svg{animation:pop 420ms var(--spring-fast)}
 .resume-sync{width:100%;justify-content:flex-start;gap:12px;margin:0 0 16px;padding:10px 20px 10px 16px;white-space:normal;text-align:start}
 .resume-sync svg{flex:none}
+/* A scan fills the page. The button floats above it and must not push it down. */
+.scan .resume-sync{position:fixed;z-index:2;top:calc(var(--inset-top) + 10px);left:50%;width:max-content;max-width:calc(100% - 32px);transform:translateX(-50%);margin:0;box-shadow:var(--elev-3)}
 
 .page.from-next{animation:from-next 420ms var(--decelerate) backwards}
 .page.from-prev{animation:from-prev 420ms var(--decelerate) backwards}
@@ -529,6 +531,7 @@ dialog.progress{inset:50% auto auto 50%;margin:0;translate:-50% -50%;width:min(c
   .handle{display:none}
   .sheet .seg span{background:var(--surface-highest)}
   .sheet .jump{background:var(--surface-high)}
+  .sheet .find-bar{background:var(--surface-high)}
 }
 
 /* Contents sheet. The page field stays in place while a long list scrolls. */
@@ -539,6 +542,20 @@ dialog.progress{inset:50% auto auto 50%;margin:0;translate:-50% -50%;width:min(c
   font:var(--title-m);color:var(--on-surface)}
 .jump input:focus{border-color:var(--primary);box-shadow:inset 0 0 0 1px var(--primary)}
 .jump .btn{margin-left:auto}
+.find-bar{position:sticky;top:-8px;z-index:1;margin:0 0 8px;padding:8px 0 4px;background:var(--surface-low)}
+/* The sheet keeps its height while someone types. */
+.find-results{min-height:min(48vh,440px)}
+.find-bar .search{margin:0}
+.find-bar p{min-height:1.6em;padding:8px 16px 0;font:var(--body-m);color:var(--on-surface-variant)}
+.find-list{display:flex;flex-direction:column}
+.found{display:flex;align-items:baseline;gap:16px;width:100%;min-height:48px;padding:10px 16px;border-radius:var(--shape-m);text-align:start}
+.found>:first-child{flex:1;min-width:0;font:430 1.0625rem/1.5 var(--story);overflow-wrap:anywhere}
+.found mark{border-radius:3px;background:var(--mark);color:var(--on-mark)}
+.found:focus-visible{outline:2px solid var(--primary);outline-offset:-2px}
+@media(hover:hover){.found:hover{background:var(--surface-highest)}}
+.find-here{display:flex;align-items:center;gap:12px;padding:8px 16px;color:var(--primary);font:var(--label-l)}
+.find-here::after{content:'';flex:1;border-top:1px solid var(--outline-variant)}
+::highlight(found){background-color:var(--mark);color:var(--on-mark)}
 .toc-list{display:flex;flex-direction:column;gap:2px}
 .toc{display:flex;align-items:center;gap:16px;width:100%;min-height:56px;padding:8px 16px;border-radius:var(--shape-l);text-align:left;
   background:var(--surface-lowest)}
