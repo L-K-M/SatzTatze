@@ -106,7 +106,15 @@ export function Reader({entry,ai,book,requested,selected,saved,toggle,jump,warn,
     const go=onward
     onward=false
     if(go)void listen(0,true,true)
-    return ()=>{ ++audioSession.current; stop(); release() }
+    // On a phone, nothing on the screen could stop the voice after leaving the app.
+    const hidden=()=>{if(document.hidden && matchMedia('(pointer:coarse)').matches)silence()}
+    document.addEventListener('visibilitychange',hidden)
+    return ()=>{
+      document.removeEventListener('visibilitychange',hidden)
+      ++audioSession.current
+      stop()
+      release()
+    }
   },[])
   useLayoutEffect(()=>{
     if (!progress(book.id,number)) warn(m.progressSaveError)

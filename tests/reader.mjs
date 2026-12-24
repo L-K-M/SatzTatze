@@ -99,7 +99,7 @@ await check('.saved','Waldrand')
 assert.equal(await p.locator('.saved').count(),1)
 
 // Reading aloud goes on to the end of the book, at the chosen speed.
-const loud=await browser.newContext({viewport:{width:390,height:800}})
+const loud=await browser.newContext({viewport:{width:390,height:800},hasTouch:true,isMobile:true})
 await loud.addInitScript(()=>{
   window.played=[];window.rates=[]
   window.SatzTatzeAudio={
@@ -134,6 +134,15 @@ await p.keyboard.press('Escape')
 await p.waitForTimeout(1200)
 assert.equal(await p.locator('.speak.on').count(),0)
 assert.equal(await p.evaluate(()=>window.played.length),5)
+// Leaving the app on a phone ends it too.
+await p.evaluate(()=>{window.SatzTatzeAudio.speak=text=>{window.played.push(text)}})
+await click('.speak')
+await p.locator('.speak.on').waitFor()
+await p.evaluate(()=>{
+  Object.defineProperty(document,'hidden',{configurable:true,get:()=>true})
+  document.dispatchEvent(new Event('visibilitychange'))
+})
+await p.locator('.speak:not(.on)').waitFor()
 await loud.close()
 
 assert.deepEqual(remote,[])
