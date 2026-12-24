@@ -441,7 +441,9 @@ dialog::backdrop{background:var(--scrim);animation:fade 240ms var(--effects) bot
 dialog.closing::backdrop{animation:fade-out 190ms var(--effects) both}
 .panel{display:flex;flex-direction:column;min-height:0;flex:1;overflow-wrap:anywhere}
 .panel-head{display:flex;align-items:center;gap:8px;flex:none}
-.panel-head h2{flex:1;min-width:0}
+/* EPUB titles can be longer than the screen. Keep the complete title
+   scrollable without pushing out the tools or confirmation buttons. */
+.panel-head h2{flex:1;min-width:0;max-height:24vh;max-height:24dvh;overflow:auto;overscroll-behavior:contain}
 .panel-body{overflow:auto;overscroll-behavior:contain;min-height:0;flex:1}
 .panel-body p{line-height:1.6}
 
@@ -452,7 +454,12 @@ dialog.sheet{transform-origin:50% 100%}
 dialog.dragging{transition:none!important}
 dialog.closing{pointer-events:none}
 /* Beside the navigation rail, sheets and dialogs centre on the content they belong to. */
-@media(min-width:600px){dialog{left:calc(var(--rail) + var(--inset-left))}}
+@media(min-width:600px){
+  dialog:not(.progress){
+    left:calc(var(--rail) + var(--inset-left));right:var(--inset-right);
+    max-width:calc(100% - var(--rail) - var(--inset-left) - var(--inset-right))
+  }
+}
 dialog.sheet.closing.animated{animation:sheet-out 190ms var(--accelerate) both}
 dialog.sheet.closing.dragged{animation:none;transition:transform 190ms var(--accelerate)}
 .sheet .panel-head{position:relative;padding:28px 8px 4px 24px;touch-action:none;cursor:grab}

@@ -87,6 +87,8 @@ export function Dialog({title,close,variant='sheet',actions,locked,children}:Dia
 
   function down(e:PointerEvent) {
     if (variant!=='sheet' || locked || e.button>0 || !docked() || (e.target as Element).closest('button')) return
+    const title=(e.target as Element).closest('h2')
+    if(title && title.scrollHeight>title.clientHeight)return
     drag.current = {y:e.clientY,t:e.timeStamp,id:e.pointerId}
     ;(e.currentTarget as Element).setPointerCapture(e.pointerId)
     ref.current!.classList.add('dragging')
