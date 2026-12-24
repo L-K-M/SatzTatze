@@ -37,6 +37,7 @@ final class FolderBridge {
     private static final int MAX_JSON = 8 * 1024 * 1024;
     static final int MAX_EPUB = 64 * 1024 * 1024;
     private static final int MAX_MESSAGE = 24 * 1024 * 1024;
+    private static final String EXTRA_HANDLED = "ch.lkmc.satztatze.HANDLED";
     private static final Pattern EPUB = Pattern.compile("^[^/\\\\]{1,250}[.]epub$", Pattern.CASE_INSENSITIVE);
     private static final Pattern JSON_NAME = Pattern.compile("^satztatze-[a-f0-9]{32}[.]json$");
     private static final String[] COLUMNS = {DocumentsContract.Document.COLUMN_DOCUMENT_ID,
@@ -52,11 +53,43 @@ final class FolderBridge {
             new ArrayBlockingQueue<>(4));
     private int pending;
     private boolean closed;
+    // The reader asks for one file in consecutive 256 KB chunks. Listing the
+    // whole folder and skipping from byte 0 for every chunk made a large book
+    // cost gigabytes of I/O, so the stream and its document stay open between
+    // chunks. Only the single io thread touches this.
+    private volatile Stream open;
+
+    private static final class Stream {
+        final String tree;
+        final String name;
+        final Uri document;
+        final long size;
+        final InputStream input;
+        long position;
+
+        Stream(String tree, String name, Uri document, long size, InputStream input) {
+            this.tree = tree;
+            this.name = name;
+            this.document = document;
+            this.size = size;
+            this.input = input;
+        }
+    }
+
+    private synchronized void closeStream() {
+        Stream current = open;
+        open = null;
+        if (current != null) {
+            try { current.input.close(); } catch (IOException ignored) {}
+        }
+    }
 
     FolderBridge(ComponentActivity activity, WebView web) {
         this.activity = activity;
         this.reader = web;
-        this.inbox = new EpubInbox(activity.getCacheDir());
+        // Not the cache directory: the system may delete a shared book there
+        // before the reader has imported it.
+        this.inbox = new EpubInbox(activity.getFilesDir());
         this.prefs = activity.getPreferences(android.content.Context.MODE_PRIVATE);
         this.picker = activity.registerForActivityResult(new ActivityResultContracts.OpenDocumentTree(), this::chosen);
     }
@@ -68,6 +101,11 @@ final class FolderBridge {
                 || (intent.getFlags() & Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0) return;
         Uri uri = intent.getData();
         if (uri == null || !"content".equals(uri.getScheme())) return;
+        // A recreated activity receives its launch intent again. Mark it so the
+        // same book is not copied twice, and so a temporary grant that has
+        // already expired does not raise a second failure.
+        if (intent.getBooleanExtra(EXTRA_HANDLED, false)) return;
+        intent.putExtra(EXTRA_HANDLED, true);
         try {
             io.execute(() -> {
                 try {
@@ -91,6 +129,7 @@ final class FolderBridge {
         closed = true;
         pending = 0;
         io.shutdownNow();
+        closeStream();
     }
 
     private void reply(int id, JSONObject result) {
@@ -122,6 +161,7 @@ final class FolderBridge {
     // A null result means the reply is sent later (folder picker).
     private JSONObject perform(int id, JSONObject request) throws Exception {
         String op = request.optString("op", "");
+        if (!"read".equals(op)) closeStream();
         if (request.optBoolean("inbox")) return inbox.perform(op, request);
         ContentResolver resolver = activity.getContentResolver();
         if ("status".equals(op)) {
@@ -174,22 +214,28 @@ final class FolderBridge {
             try { reply(id, new JSONObject().put("cancelled", true)); } catch (Exception ignored) {}
             return;
         }
-        io.execute(() -> {
-            ContentResolver resolver = activity.getContentResolver();
-            String old = prefs.getString(KEY, null);
-            try {
-                try { resolver.takePersistableUriPermission(uri, FLAGS); }
-                catch (SecurityException readOnly) { resolver.takePersistableUriPermission(uri, READ); }
-                String name = displayName(resolver, DocumentsContract.buildDocumentUriUsingTree(uri,
-                        DocumentsContract.getTreeDocumentId(uri)));
-                prefs.edit().putString(KEY, uri.toString()).putString("folderName", name).apply();
-                if (!uri.toString().equals(old)) release(resolver, old);
-                reply(id, new JSONObject().put("name", name));
-            } catch (Exception ignored) {
-                if (!uri.toString().equals(old)) release(resolver, uri.toString());
-                reply(id, fail());
-            }
-        });
+        try {
+            io.execute(() -> {
+                ContentResolver resolver = activity.getContentResolver();
+                String old = prefs.getString(KEY, null);
+                try {
+                    try { resolver.takePersistableUriPermission(uri, FLAGS); }
+                    catch (SecurityException readOnly) { resolver.takePersistableUriPermission(uri, READ); }
+                    String name = displayName(resolver, DocumentsContract.buildDocumentUriUsingTree(uri,
+                            DocumentsContract.getTreeDocumentId(uri)));
+                    prefs.edit().putString(KEY, uri.toString()).putString("folderName", name).apply();
+                    if (!uri.toString().equals(old)) release(resolver, old);
+                    reply(id, new JSONObject().put("name", name));
+                } catch (Exception ignored) {
+                    if (!uri.toString().equals(old)) release(resolver, uri.toString());
+                    reply(id, fail());
+                }
+            });
+        } catch (RejectedExecutionException rejected) {
+            // The queue is full while a long copy runs. Answer instead of
+            // letting the exception end the activity.
+            reply(id, fail());
+        }
     }
 
     private static void release(ContentResolver resolver, String id) {
@@ -244,28 +290,57 @@ final class FolderBridge {
         return new JSONObject().put("files", files);
     }
 
-    private static JSONObject read(ContentResolver resolver, Uri tree, String name, long offset) throws Exception {
-        long[] size = new long[1];
-        Uri document = child(resolver, tree, name, size);
-        if (document == null) throw new IOException();
-        if (size[0] > (JSON_NAME.matcher(name).matches() ? MAX_JSON : MAX_EPUB)) throw new IOException();
-        if (offset < 0 || offset > MAX_EPUB || (size[0] > 0 && offset > size[0])) throw new IOException();
-        int want = size[0] <= 0 ? CHUNK : (int) Math.min(CHUNK, size[0] - offset);
-        try (InputStream input = resolver.openInputStream(document)) {
+    private JSONObject read(ContentResolver resolver, Uri tree, String name, long offset) throws Exception {
+        String key = tree.toString();
+        Stream stream = open;
+        if (stream == null || !stream.tree.equals(key) || !stream.name.equals(name)) {
+            closeStream();
+            long[] size = new long[1];
+            Uri document = child(resolver, tree, name, size);
+            if (document == null) throw new IOException();
+            if (size[0] > (JSON_NAME.matcher(name).matches() ? MAX_JSON : MAX_EPUB)) throw new IOException();
+            InputStream input = resolver.openInputStream(document);
             if (input == null) throw new IOException();
-            for (long skipped = 0; skipped < offset; ) {
+            stream = open = new Stream(key, name, document, size[0], input);
+        }
+        long size = stream.size;
+        if (offset < 0 || offset > MAX_EPUB || (size > 0 && offset > size)) throw new IOException();
+        int want = size <= 0 ? CHUNK : (int) Math.min(CHUNK, size - offset);
+        InputStream input = stream.input;
+        if (stream.position != offset) {
+            if (offset < stream.position) {
+                // A reader that asks for an earlier offset gets a fresh stream.
+                Uri document = stream.document;
+                closeStream();
+                InputStream fresh = resolver.openInputStream(document);
+                if (fresh == null) throw new IOException();
+                stream = open = new Stream(key, name, document, size, fresh);
+                input = fresh;
+            }
+            for (long skipped = stream.position; skipped < offset; ) {
                 long step = input.skip(offset - skipped);
                 if (step <= 0) { if (input.read() < 0) throw new IOException(); skipped++; } else skipped += step;
             }
-            byte[] buffer = new byte[want];
-            int got = 0;
+            stream.position = offset;
+        }
+        byte[] buffer = new byte[want];
+        int got = 0;
+        try {
             while (got < want) {
                 int n = input.read(buffer, got, want - got);
                 if (n < 0) break;
                 got += n;
             }
-            return new JSONObject().put("data", Base64.encodeToString(buffer, 0, got, Base64.NO_WRAP));
+        } catch (IOException failed) {
+            closeStream();
+            throw failed;
         }
+        stream.position += got;
+        // A short read, or the last byte of a known size, ends the sequence:
+        // nothing can continue it and a cloud provider should not be left
+        // holding a connection.
+        if (got < want || (size > 0 && stream.position >= size)) closeStream();
+        return new JSONObject().put("data", Base64.encodeToString(buffer, 0, got, Base64.NO_WRAP));
     }
 
     private static JSONObject write(ContentResolver resolver, Uri tree, String name, String text) throws Exception {

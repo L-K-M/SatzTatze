@@ -23,6 +23,8 @@ final class EpubInbox {
     static final class TooLarge extends IOException {}
 
     private static final Pattern NAME = Pattern.compile("[0-9a-f-]{36}-[^/\\\\]+[.]epub");
+    private static final int MAX_FILES = 8;
+    private static final long MAX_BYTES = 192L * 1024 * 1024;
     private final File directory;
 
     EpubInbox(File cache) {
@@ -30,12 +32,29 @@ final class EpubInbox {
     }
 
     void receive(ContentResolver resolver, Uri uri, String type) throws IOException {
-        if (type == null) type = resolver.getType(uri);
+        // The caller's declared type is only a hint. Trust the provider's own
+        // type, so another app cannot make this bridge copy an arbitrary
+        // document into the inbox by claiming it is an EPUB.
+        String declared = resolver.getType(uri);
+        if (declared == null) declared = type;
         String path = uri.getLastPathSegment();
-        if (!"application/epub+zip".equals(type) && !("application/octet-stream".equals(type)
+        if (!"application/epub+zip".equals(declared) && !("application/octet-stream".equals(declared)
                 && path != null && path.toLowerCase(Locale.ROOT).endsWith(".epub"))) throw new IOException();
 
         if (!directory.isDirectory() && !directory.mkdirs()) throw new IOException();
+        // The inbox holds private copies that are deleted once imported. Cap
+        // it so repeated intents cannot fill the device.
+        File[] waiting = directory.listFiles();
+        long used = 0;
+        int count = 0;
+        if (waiting != null) {
+            for (File item : waiting) {
+                if (!item.isFile()) continue;
+                used += item.length();
+                count++;
+            }
+        }
+        if (count >= MAX_FILES || used > MAX_BYTES) throw new IOException();
         String name = UUID.randomUUID() + "-" + label(resolver, uri) + ".epub";
         File partial = File.createTempFile("book", ".partial", directory);
         try {

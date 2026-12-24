@@ -143,7 +143,9 @@ public final class MainActivity extends ComponentActivity {
         web.addJavascriptInterface(ai, "AndroidAI");
         ocr = new OcrBridge(web);
         web.addJavascriptInterface(ocr, "AndroidOcr");
-        if (state == null) folders.open(getIntent());
+        // A restored activity keeps its launch intent, so try it again. The
+        // bridge marks an intent it has already handled and skips it.
+        folders.open(getIntent());
         if (state == null || web.restoreState(state) == null)
             web.loadUrl("https://" + HOST + "/index.html");
     }
