@@ -23,6 +23,7 @@ const zh={
   gotIt:'知道了',othersImported:(n:number)=>`其余 ${n} 本书已经导入。`,
   dropEpub:'松开以导入 EPUB',chooseEpub:'选择 EPUB 文件',
   importTooLarge:'这本书太大了，请试试较小的 EPUB。',
+  importTimeout:'导入时间太长。请试试较小的 EPUB，或换用较快的设备后重试。',
   importEmpty:'这本 EPUB 里没有可显示的文字或图片。',
   importInvalid:'无法打开，请选择完整、未加密的 EPUB。',
 
@@ -182,6 +183,7 @@ const en:Messages={
   gotIt:'Got it',othersImported:n=>`The other ${n} ${n===1?'book was':'books were'} imported.`,
   dropEpub:'Drop to import EPUB',chooseEpub:'Choose EPUB file',
   importTooLarge:'This book is too large. Try a smaller EPUB.',
+  importTimeout:'The import took too long. Try a smaller EPUB or a faster device.',
   importEmpty:'This EPUB contains no displayable text or images.',
   importInvalid:'Could not open this file. Choose a complete, unencrypted EPUB.',
 

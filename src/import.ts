@@ -6,11 +6,12 @@ export function importFile(file:File, settings:LanguageSettings=getLanguageSetti
   const m=messagesFor(uiLocale(settings))
   return new Promise<{entry:Entry;book:Book}>((resolve,reject)=>{
     const worker = new Worker(new URL('./epub.worker.ts',import.meta.url),{type:'module'})
-    const timer = setTimeout(()=>fail('large'),30000)
+    const timer = setTimeout(()=>fail('timeout'),30000)
     function close() { clearTimeout(timer); worker.terminate() }
     function fail(reason:string) {
       close()
       reject(Error(reason==='large'?m.importTooLarge:
+        reason==='timeout'?m.importTimeout:
         reason==='empty'?m.importEmpty:
         m.importInvalid))
     }
