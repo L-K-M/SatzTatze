@@ -13,7 +13,7 @@ const tag = (el: Element) => el.name.toLowerCase().split(':').pop()!
 const elements = (root: AnyNode, name: string) => findAll(el => tag(el) === name, [root])
 const clean = (str: string) => str.replace(/[\u00ad\u200b]/g,'').replace(/\s+/g,' ').trim()
 const text = (node?: AnyNode) => node ? clean(textContent(node)) : ''
-const blocks = new Set('p div address aside blockquote li section article tr td dt dd h1 h2 h3 h4 h5 h6 br hr figcaption pre'.split(' '))
+const blocks = new Set('p div address aside blockquote li section article table caption tr th td dt dd h1 h2 h3 h4 h5 h6 br hr figcaption pre'.split(' '))
 const ignore = new Set('script style head iframe object audio video nav template noscript'.split(' '))
 
 function resolve(base:string, link:string) {
@@ -30,6 +30,28 @@ function resolve(base:string, link:string) {
   return parts.join('/')
 }
 
+// Older books declare another encoding in the XML declaration or a meta tag.
+// Everything up to there is ASCII. An unknown name falls back to UTF-8.
+function decode(data:Uint8Array) {
+  if (data[0]===255 && data[1]===254) return new TextDecoder('utf-16le').decode(data)
+  if (data[0]===254 && data[1]===255) return new TextDecoder('utf-16be').decode(data)
+  if (data[0]===239 && data[1]===187 && data[2]===191) return new TextDecoder().decode(data)
+  const start = new TextDecoder('latin1').decode(data.subarray(0,1024))
+  const name = (/^\s*<\?xml[^>]*?encoding\s*=\s*["']([\w.:-]+)/i.exec(start) ?? /<meta[^>]*?charset\s*=\s*["']?([\w.:-]+)/i.exec(start))?.[1]
+  try {
+    // Many files declare one encoding and are saved as UTF-8 all the same.
+    return new TextDecoder('utf-8',{fatal:!!name && !/^utf-?8$/i.test(name)}).decode(data)
+  } catch {
+    try { return new TextDecoder(name).decode(data) } catch { return new TextDecoder().decode(data) }
+  }
+}
+
+// A footnote number is a link, not part of the sentence: "Haus.3 Dann" would
+// otherwise be read, translated and spoken with the number.
+const noteLink = (el:Element) => tag(el)==='a' && (/(^|\s)(noteref|annoref)(\s|$)/.test(el.attribs['epub:type'] ?? '') ||
+  el.attribs.role==='doc-noteref' || (/#/.test(el.attribs.href ?? '') && /^[\s\[(]*(\d{1,4}|[*†‡]+)[\])\s]*$/.test(textContent(el)) &&
+    (el.parent && isTag(el.parent) && tag(el.parent)==='sup' || el.children.some(child=>isTag(child) && tag(child)==='sup'))))
+
 function parse(bytes: Uint8Array, filename:string, id:string, requestedLang:string, ui:'zh'|'en') {
   let size = 0, count = 0
   const files = unzipSync(bytes,{filter({name,originalSize}) {
@@ -40,8 +62,7 @@ function parse(bytes: Uint8Array, filename:string, id:string, requestedLang:stri
   const markup = (path:string,xmlMode=true) => {
     const data = get(path)
     if (!data || data.length > 6*MB) throw Error('markup')
-    const encoding = data[0]===255 && data[1]===254 ? 'utf-16le' : data[0]===254 && data[1]===255 ? 'utf-16be' : 'utf-8'
-    return parseDocument(new TextDecoder(encoding).decode(data),{xmlMode,recognizeSelfClosing:true})
+    return parseDocument(decode(data),{xmlMode,recognizeSelfClosing:true})
   }
   const root = elements(markup('META-INF/container.xml'),'rootfile')[0]
   const opf = resolve('',root.attribs['full-path'])
@@ -112,6 +133,7 @@ function parse(bytes: Uint8Array, filename:string, id:string, requestedLang:stri
       if (!isTag(node) || depth > 120) return
       const name = tag(node)
       if (ignore.has(name) || 'hidden' in node.attribs || node.attribs['aria-hidden']==='true') return
+      if (noteLink(node)) return
       if (name==='img' || name==='image') {
         const src = resolve(path,node.attribs.src || node.attribs.href || node.attribs['xlink:href'])
         if (image(src)) {
