@@ -37,6 +37,7 @@ function App() {
   const [imported,setImported]=useState<Entry[]>([])
   const entries=builtInStoriesAvailable(languages)?[...imported,...shelf]:imported
   const [book,setBook]=useState<Story>()
+  const [match,setMatch]=useState<{line:number}>()
   const [saved,setSaved]=useState<Saved[]>([])
   const [ready,setReady]=useState(false)
   const [note,setNote]=useState<Note|null>(null)
@@ -130,6 +131,17 @@ function App() {
     const heading=document.querySelector<HTMLElement>('main h1')
     if(heading && !firstLine.current) heading.focus({preventScroll:true})
   },[book,route,ready])
+  // A search result moves focus without simulating a translation tap.
+  // Run after the dialog restores focus, including on a same-page jump.
+  useEffect(()=>{
+    if(!match)return
+    const line=document.getElementById('line-'+match.line)
+    if(!line)return
+    line.classList.add('found')
+    line.focus({preventScroll:true})
+    line.scrollIntoView({block:'center'})
+    line.addEventListener('blur',()=>line.classList.remove('found'),{once:true})
+  },[match])
   async function add(list:File[]) {
     if(importing.current||!list.length)return
     importing.current=true
@@ -233,7 +245,13 @@ function App() {
       {!ready ? <Loading label={m.loadingShelf}/> : view==='read' ?
         book?.id===id && entry ? <Reader key={route} {...{book,entry,saved,toggle,warn,selected,ai,languages}} requested={page}
           configure={()=>showSettings(true)}
-          jump={value=>{history.replaceState(null,'','#read/'+id+'/'+value);firstLine.current=false;setRoute(location.hash);window.scrollTo(0,0)}}/>
+          jump={(value,line)=>{
+            history.replaceState(null,'','#read/'+id+'/'+value)
+            firstLine.current=false
+            setRoute(location.hash)
+            if(line!==undefined)setMatch({line})
+            window.scrollTo(0,0)
+          }}/>
         : <Loading label={m.loadingBook}/> :
       view==='shelf' ? <Library {...{entries,query,setQuery,pick,busy,folder}} ask={setAsk} href={resume} configure={()=>showSettings(true)}/>
       : view==='cards' ? <Flashcards key={languages.target+languages.native} {...{start,languages,notify}}/>

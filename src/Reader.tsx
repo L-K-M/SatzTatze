@@ -3,6 +3,7 @@ import {Layers, List, Star, Type, Play, Square, ChevronRight, ChevronLeft, Point
 import {paginate, savedKey as makeSavedKey, bookmarkKey as makeBookmarkKey, type Book, type Entry, type Sentence, type Saved} from './books'
 import {DueBadge} from './DueBadge'
 import {Answer} from './Answer'
+import {BookSearch} from './BookSearch'
 import type {Config} from './ai'
 import {read,write,progress} from './storage'
 import {say,stop} from './audio'
@@ -16,7 +17,7 @@ import {messages} from './i18n'
 type Props = {
   entry:Entry; ai:Config|null; book:Book; requested:number; selected:number; saved:Saved[]
   languages:LanguageSettings
-  toggle:(value:Saved)=>void; jump:(page:number)=>void; warn:(message:string)=>void; configure:()=>void
+  toggle:(value:Saved)=>void; jump:(page:number,focusLine?:number)=>void; warn:(message:string)=>void; configure:()=>void
 }
 
 // Direction of the last page turn. The next page reads it once to slide in from that side.
@@ -47,7 +48,7 @@ export function Reader({entry,ai,book,requested,selected,saved,toggle,jump,warn,
   const opening = number===0 || pages[number-1].chapter!==page.chapter
   const last = number===pages.length-1
   const [enter]=useState(()=>{const from=turned; turned=0; return from})
-  const [menu,setMenu]=useState<'tools'|'toc'|'size'|null>(null)
+  const [menu,setMenu]=useState<'tools'|'toc'|'find'|'size'|null>(null)
   const [size,setSize]=useState(()=>Math.min(3,Math.max(0,Number(read('size')??1)||0)))
   const [serif,setSerif]=useState(()=>read('font')!=='sans')
   const [active,setActive]=useState(selected)
@@ -109,9 +110,24 @@ export function Reader({entry,ai,book,requested,selected,saved,toggle,jump,warn,
     turned=pageNumber>number?1:-1
     jump(pageNumber)
   }
-  useEffect(()=>{
+  useLayoutEffect(()=>{
     function keydown(e:KeyboardEvent) {
-      if(menu || document.querySelector('dialog[open]') || e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey) return
+      if(e.defaultPrevented || e.isComposing || e.altKey)return
+      if(e.metaKey || e.ctrlKey) {
+        if(!e.shiftKey && e.key.toLowerCase()==='f') {
+          const search=document.querySelector<HTMLInputElement>('dialog[open] #find-passage')
+          if(search) {
+            e.preventDefault()
+            search.focus()
+            search.select()
+          }else if(!menu && !busy && !document.querySelector('dialog[open]')){
+            e.preventDefault()
+            setMenu('find')
+          }
+        }
+        return
+      }
+      if(menu || document.querySelector('dialog[open]'))return
       if(e.key==='ArrowLeft') go(number-1)
       if(e.key==='ArrowRight') go(number+1)
       if(e.key==='Escape') {silence();setActive(-1);if(busy)setMode('image')}
@@ -293,23 +309,30 @@ export function Reader({entry,ai,book,requested,selected,saved,toggle,jump,warn,
         <a href="#shelf"><LibraryBig/>{m.navShelf}</a>
       </nav>
     </Dialog>}
-    {menu==='toc' && <Dialog title={m.tocTitle} close={()=>setMenu(null)}>
-      <form class="jump" onSubmit={e=>{e.preventDefault();goTo(Number(new FormData(e.currentTarget).get('p'))-1)}}>
-        <label>{m.jumpToPage}<input name="p" type="number" inputMode="numeric" enterKeyHint="go" required min={1} max={pages.length}
-          defaultValue={number+1}/>{m.pageUnit}</label>
-        <span class="of">{m.ofPages(pages.length)}</span>
-        <button class="btn tonal">{m.jump}</button>
-      </form>
-      <ol class="toc-list">
-        {pages.map(({chapter:c},i)=>i>0&&pages[i-1].chapter===c?null:<li key={i}>
-          <button class="toc" aria-current={c===page.chapter} onClick={()=>goTo(i)}>
-            <span class="toc-no">{c+1}</span>
-            <span class="toc-title"><b lang={target.code} dir={target.dir??'ltr'}>{book.chapters[c].title}</b>
-              {book.chapters[c].translation && <small lang={native.code} dir={native.dir??'ltr'}>{book.chapters[c].translation}</small>}</span>
-            <span class="toc-page">{i+1}</span>
-          </button>
-        </li>)}
-      </ol>
+    {(menu==='toc'||menu==='find') && <Dialog title={m.tocTitle} close={()=>setMenu(null)}>
+      <BookSearch pages={pages} language={target} focus={menu==='find'} choose={(p,i)=>{
+        silence()
+        setActive(-1)
+        setMenu(null)
+        jump(p,i)
+      }}>
+        <form class="jump" onSubmit={e=>{e.preventDefault();goTo(Number(new FormData(e.currentTarget).get('p'))-1)}}>
+          <label>{m.jumpToPage}<input name="p" type="number" inputMode="numeric" enterKeyHint="go" required min={1} max={pages.length}
+            defaultValue={number+1}/>{m.pageUnit}</label>
+          <span class="of">{m.ofPages(pages.length)}</span>
+          <button class="btn tonal">{m.jump}</button>
+        </form>
+        <ol class="toc-list">
+          {pages.map(({chapter:c},i)=>i>0&&pages[i-1].chapter===c?null:<li key={i}>
+            <button class="toc" aria-current={c===page.chapter} onClick={()=>goTo(i)}>
+              <span class="toc-no">{c+1}</span>
+              <span class="toc-title"><b lang={target.code} dir={target.dir??'ltr'}>{book.chapters[c].title}</b>
+                {book.chapters[c].translation && <small lang={native.code} dir={native.dir??'ltr'}>{book.chapters[c].translation}</small>}</span>
+              <span class="toc-page">{i+1}</span>
+            </button>
+          </li>)}
+        </ol>
+      </BookSearch>
     </Dialog>}
     {menu==='size' && <Dialog title={m.readingSettings} close={()=>setMenu(null)}>
       <div class="setting">

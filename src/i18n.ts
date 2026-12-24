@@ -128,6 +128,9 @@ const zh={
   readingMenu:'阅读菜单',contents:'目录',bookmark:'书签',
   removeBookmarkMenu:'移除书签',addBookmark:'添加书签',favorites:'收藏',
   readingSettings:'阅读设置',tocTitle:'目录',
+  findPassage:'搜索本书正文',searchingBook:'正在搜索…',
+  noPassage:'没有找到匹配的句子。图片中的文字不在搜索范围内。',
+  passageCount:(first:number,last:number,total:number)=>`第 ${first}–${last} 条，共 ${total} 句`,
   jumpToPage:'跳到第',pageUnit:'页',ofPages:(total:number)=>`共 ${total} 页`,jump:'跳转',
   fontSize:'字号',font:'字体',serif:'衬线',sansSerif:'无衬线',
 
@@ -287,6 +290,9 @@ const en:Messages={
   readingMenu:'Reading menu',contents:'Contents',bookmark:'Bookmark',
   removeBookmarkMenu:'Remove bookmark',addBookmark:'Add bookmark',favorites:'Saved',
   readingSettings:'Reading settings',tocTitle:'Contents',
+  findPassage:'Find in book',searchingBook:'Searching…',
+  noPassage:'No matching sentences. Text in images is excluded.',
+  passageCount:(first,last,total)=>total===1?'1 sentence':`${first}–${last} of ${total} sentences`,
   jumpToPage:'Go to page',pageUnit:'',ofPages:total=>`${total} pages`,jump:'Go',
   fontSize:'Text size',font:'Font',serif:'Serif',sansSerif:'Sans serif',
 
