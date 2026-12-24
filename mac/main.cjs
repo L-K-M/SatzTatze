@@ -45,11 +45,14 @@ function voiceFor(voices,lang) {
   }
   return undefined
 }
+function background(){return nativeTheme.shouldUseDarkColors?'#0e1513':'#f4f8f6'}
 function createWindow(){
-  win=new BrowserWindow({width:1160,height:960,minWidth:380,minHeight:550,backgroundColor:nativeTheme.shouldUseDarkColors?'#0e1513':'#f4f8f6',
+  win=new BrowserWindow({width:1160,height:960,minWidth:380,minHeight:550,backgroundColor:background(),
     webPreferences:{nodeIntegration:false,contextIsolation:true,sandbox:true,preload:join(__dirname,'preload.cjs')}})
   win.webContents.on('will-navigate',(e,url)=>{if(!url.startsWith(base))e.preventDefault()})
   win.webContents.setWindowOpenHandler(()=>({action:'deny'}))
+  win.on('focus',()=>win?.webContents.send('windowActive',true))
+  win.on('blur',()=>win?.webContents.send('windowActive',false))
   win.on('closed',()=>{stopSpeech();win=undefined})
   win.loadURL(base+'index.html')
 }
@@ -79,6 +82,7 @@ function setMenu(locale) {
   ]))
 }
 app.whenReady().then(()=>{
+  nativeTheme.on('updated',()=>{if(win)win.setBackgroundColor(background())})
   session.defaultSession.setPermissionRequestHandler((_,__,grant)=>grant(false))
   protocol.handle('satztatze',async request=>{
     const url=new URL(request.url)

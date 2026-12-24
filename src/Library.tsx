@@ -62,7 +62,7 @@ export function Library({entries,query,setQuery,pick,busy,ask,href,configure,fol
         <ul class="book-grid">{items.map(b=><BookTile key={b.id} book={b} href={href(b.id)} ask={ask}/>)}</ul>
       </section> : null
     })}
-    <button class={'fab import'+(scrolled?' collapsed':'')} onClick={pick} disabled={!!busy} aria-label={busy||m.importEpub}>
+    <button class={'fab import'+(scrolled?' collapsed':'')} onClick={pick} disabled={!!busy} aria-label={busy||m.importEpub} title={busy||m.importEpub}>
       {busy ? <Spinner/> : <Plus size={24}/>}<span class="fab-label">{busy||m.importEpub}</span>
     </button>
   </main>

@@ -1,4 +1,10 @@
 const {contextBridge,ipcRenderer}=require('electron')
+contextBridge.exposeInMainWorld('SatzTatzeMac',{platform:'mac'})
+ipcRenderer.on('windowActive',(_,active)=>{
+  const update=()=>document.documentElement.classList.toggle('inactive',!active)
+  if(document.readyState==='loading')window.addEventListener('DOMContentLoaded',update,{once:true})
+  else update()
+})
 contextBridge.exposeInMainWorld('SatzTatzeAudio',{
   speak:(text,id,lang)=>ipcRenderer.send('readAloud',text,id,lang),
   stop:()=>ipcRenderer.send('readAloud')

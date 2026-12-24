@@ -670,3 +670,79 @@ dialog.progress{inset:50% auto auto 50%;margin:0;translate:-50% -50%;width:min(c
     :where(.wh-controls) :where(button, input, textarea, select):disabled { color: GrayText; border-color: GrayText }
   }
 }
+
+/* Restrained macOS chrome. The reader's story face and the mobile Material
+   layout stay unchanged; only the explicit Electron bridge gets these rules. */
+.mac{
+  --ui:system-ui,-apple-system,BlinkMacSystemFont,'SF Pro Text','PingFang SC','Hiragino Sans GB','Noto Sans CJK SC',sans-serif;
+  --headline-l:650 1.5rem/1.25 var(--ui);--headline-m:650 1.25rem/1.3 var(--ui);--headline-s:650 1.125rem/1.35 var(--ui);
+  --title-l:650 1rem/1.4 var(--ui);--title-m:600 .8125rem/1.45 var(--ui);--title-s:600 .75rem/1.4 var(--ui);
+  --body-l:400 .8125rem/1.45 var(--ui);--body-m:400 .75rem/1.4 var(--ui);--body-s:400 .6875rem/1.35 var(--ui);
+  --label-l:600 .75rem/1.4 var(--ui);--label-m:600 .6875rem/1.35 var(--ui);
+  --shape-xs:3px;--shape-s:5px;--shape-m:7px;--shape-l:10px;--shape-li:12px;--shape-xl:14px;
+  --spring-fast:cubic-bezier(.2,.7,.3,1);--spring-fast-time:160ms;
+  --spring:cubic-bezier(.2,.7,.3,1);--spring-time:180ms;--effects-time:120ms;
+  --surface-lowest:#fff;--surface-low:#f0f0f2;--surface-container:#e8e8ea;--surface-high:#e2e2e5;--surface-highest:#d8d8dc;
+  --on-surface:#1d1d1f;--on-surface-variant:#5f5f66;--outline:#77777f;--outline-variant:#c7c7cc;
+  --secondary-container:#e3e3e8;--on-secondary-container:#1d1d1f;
+}
+@media(prefers-color-scheme:dark){
+  .mac{--surface-lowest:#242426;--surface-low:#2c2c2e;--surface-container:#38383a;--surface-high:#444446;--surface-highest:#505052;
+    --on-surface:#f5f5f7;--on-surface-variant:#b0b0b8;--outline:#8e8e93;--outline-variant:#48484a;
+    --secondary-container:#3a3a3c;--on-secondary-container:#f5f5f7}
+}
+.mac.inactive{--primary:#737379;--on-primary:#fff;--star:#737379}
+@media(prefers-color-scheme:dark){.mac.inactive{--primary:#a6a6ad;--on-primary:#1e1e20;--star:#a6a6ad}}
+.mac .btn{min-height:28px;padding:0 12px;border-radius:6px;font-size:.75rem;transition:background-color 120ms,color 120ms}
+.mac .btn:active:not(:disabled),.mac .icon-btn:active:not(:disabled)::before,.mac .fab:active:not(:disabled){border-radius:6px}
+.mac .icon-btn{width:28px;height:28px;border-radius:6px;transition:color 120ms,background-color 120ms}
+.mac .icon-btn::before{inset:2px;border-radius:6px;transition:opacity 120ms}
+.mac .fab{height:32px;min-width:32px;padding:0 12px;border-radius:7px;box-shadow:var(--elev-1);font-size:.75rem;transition:background-color 120ms,color 120ms}
+.mac .fab-label{transition:opacity 120ms}
+.mac .fab.import{top:calc(var(--inset-top) + 14px);right:calc(var(--inset-right) + var(--margin));bottom:auto;z-index:7;
+  width:32px;min-width:32px;padding:0;gap:0;background:var(--primary);color:var(--on-primary);box-shadow:none}
+.mac .fab.import .fab-label{display:none}
+.mac .shelf .screen-head{padding-right:76px}
+.mac .shelf .screen-head .ai-settings{position:fixed;z-index:7;top:calc(var(--inset-top) + 16px);
+  right:calc(var(--inset-right) + var(--margin) + 40px);margin:0}
+.mac .shelf{padding-bottom:calc(var(--chrome-bottom) + 40px)}
+.mac .app:has(.fab.import) .snackbar{bottom:calc(var(--chrome-bottom) + 16px)}
+.mac .chip{min-height:24px;border-radius:5px;font-size:.6875rem}
+.mac .search{height:32px;border-radius:6px;background:var(--surface-low);box-shadow:inset 0 0 0 1px var(--outline)}
+.mac .search>svg{width:16px;height:16px}
+.mac .search .icon-btn{width:24px;height:24px}
+.mac .screen-head{min-height:56px}
+.mac .screen-head h1{font:var(--headline-l)}
+.mac .section-title{font-size:.8125rem;margin-bottom:8px}
+.mac .shelf-section{margin-top:20px}
+.mac .book-title{font-size:.8125rem}
+.mac .book-sub{font-size:.75rem}
+.mac .cover{transition:box-shadow 120ms}
+.mac .book-link:hover .cover,.mac .book-link:active .cover{transform:none;box-shadow:var(--elev-1)}
+.mac .nav-item{letter-spacing:0}
+.mac .reader-menu,.mac .speak,.mac .scan-action,.mac .pageNumber{min-height:32px;border-radius:6px}
+.mac dialog.alert,.mac dialog.sheet{border-radius:10px}
+.mac .ai-form select,.mac .ai-form textarea,.mac .ai-form input:not([type=checkbox]){min-height:32px;padding:6px 8px;border-radius:6px}
+.mac.inactive .nav-item[aria-current]{color:var(--on-surface-variant)}
+.mac.inactive .nav-item[aria-current] .nav-icon::after{background:var(--surface-highest)}
+@media(hover:hover){
+  .mac .nav-item:hover{background:color-mix(in srgb,var(--on-surface) 6%,transparent)}
+}
+@media(min-width:1000px){
+  .mac{--rail:208px;--margin:32px}
+  .mac .rail-brand{top:calc(var(--inset-top) + 18px);left:calc(var(--inset-left) + 20px);width:36px;height:36px;border-radius:8px}
+  .mac .rail-brand img{width:32px}
+  .mac .nav{padding:calc(var(--inset-top) + 72px) 12px 12px var(--inset-left);gap:2px;
+    background:var(--surface-low);border-right:1px solid var(--outline-variant)}
+  .mac .nav-item{flex:none;flex-direction:row;justify-content:flex-start;gap:10px;min-height:32px;padding:4px 8px;
+    border-radius:6px;font:var(--body-m);transition:background-color 120ms,color 120ms}
+  .mac .nav-icon{width:20px;height:20px;border-radius:4px}
+  .mac .nav-icon svg{width:17px;height:17px}
+  .mac .nav-icon::before,.mac .nav-icon::after{display:none}
+  .mac .nav-item[aria-current]{background:var(--secondary-container);color:var(--on-secondary-container);font-weight:600}
+  .mac .nav-item[aria-current] .nav-icon{color:inherit}
+  .mac .nav-item:focus-visible{outline:2px solid var(--primary);outline-offset:-2px}
+  .mac .nav-item:focus-visible .nav-icon{outline:none}
+  .mac .nav-label{overflow:visible;text-overflow:clip}
+  .mac.inactive .nav-item[aria-current]{background:var(--surface-high);color:var(--on-surface-variant)}
+}

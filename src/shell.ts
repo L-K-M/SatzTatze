@@ -1,11 +1,13 @@
-// Small bridge to the native Android shell. On the web, iOS and the Mac app
-// SatzTatzeShell is undefined and these functions do nothing.
+// Small bridges to the native shells. Unsupported functions do nothing on the web.
 declare global {
   interface Window {
     SatzTatzeShell?: { insets(): string; sync(modal: boolean): void; reading?(active: boolean): void }
+    SatzTatzeMac?: { platform: 'mac' }
     shellInsets?: (json: string) => void; shellBack?: (progress: number) => void
   }
 }
+
+if(window.SatzTatzeMac?.platform==='mac')document.documentElement.classList.add('mac')
 
 let modals = 0
 
