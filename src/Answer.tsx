@@ -80,13 +80,15 @@ export function Answer({entry,chapter,item,ai,pair,tapped,saved,playing,listen,s
     return ()=>{alive=false;clearTimeout(timer)}
   },[retry])
 
+  const canExplain=!!ai && readyForAI(ai)
   useEffect(()=>{
     if(!open || !ai || explanation) return
     let alive=true
     setExplainFailed(false)
+    // lesson() checks local and shared caches before it requires a ready key.
     lesson(ai,entry.id,'explain',passage(entry,chapter,item),pair).then(text=>{
       if(alive)setExplanation(text)
-    }).catch(()=>{if(alive)setExplainFailed(true)})
+    }).catch(()=>{if(alive && readyForAI(ai))setExplainFailed(true)})
     return ()=>{alive=false}
   },[open,attempt])
 
@@ -130,9 +132,11 @@ export function Answer({entry,chapter,item,ai,pair,tapped,saved,playing,listen,s
       </button>}
     </div>}
     {(ai || explanation) && open && <div class="explanation">
-      <div role="status" lang={native.code} dir={native.dir??'ltr'}>{explainFailed ? <>{m.explainFailed}
+      <div role="status" lang={ai && !canExplain && !explanation ? undefined : native.code} dir={ai && !canExplain && !explanation ? undefined : native.dir??'ltr'}>
+        {explanation || (!canExplain && ai ? m.reenterKeyNote
+        : explainFailed ? <>{m.explainFailed}
           <button class="btn text link" onClick={()=>tryAgain(attempt+1)}>{m.tryAgain}</button></>
-        : explanation || <span class="pending"><span class="dots" aria-hidden="true"><i/><i/><i/></span>{m.preparingExplanation}</span>}</div>
+        : <span class="pending"><span class="dots" aria-hidden="true"><i/><i/><i/></span>{m.preparingExplanation}</span>)}</div>
     </div>}
   </div>
 }

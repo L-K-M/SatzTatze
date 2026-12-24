@@ -183,6 +183,12 @@ try {
   await click('#line-0')
   await check('.answer','离线翻译')
   assert.equal(calls.length,7)
+  // An uncached explanation without a usable key explains how to restore AI
+  // instead of offering a retry that can never succeed.
+  await click('.explain')
+  await check('.explanation','重新输入密钥')
+  assert.equal(await page.locator('.explanation .link').count(),0)
+  await click('.explain')
   await click('.reader-menu')
   await click('nav a[href="#shelf"]')
   await click('[aria-label="移除 Im Park"]')
