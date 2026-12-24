@@ -12,6 +12,17 @@ export function stop() {
   window.speechSynthesis?.cancel()
 }
 
+// Chrome fills its voice list after the page has loaded and announces it with voiceschanged.
+function localVoices(speech:SpeechSynthesis) {
+  const pick=()=>speech.getVoices().filter(v=>v.localService)
+  const ready=pick()
+  if(ready.length||typeof speech.addEventListener!=='function')return Promise.resolve(ready)
+  return new Promise<SpeechSynthesisVoice[]>(resolve=>{
+    const finish=()=>{clearTimeout(timer);speech.removeEventListener('voiceschanged',finish);resolve(pick())}
+    const timer=setTimeout(finish,1500)
+    speech.addEventListener('voiceschanged',finish)
+  })
+}
 export function say(text:string,lang:string) {
   stop()
   const id = ++sequence
@@ -34,17 +45,21 @@ export function say(text:string,lang:string) {
       const wanted = lang.toLowerCase().replace('_','-')
       const base = wanted.split('-')[0]
       const norm = (value:string)=>value.toLowerCase().replace('_','-')
-      const voices = speech?.getVoices().filter(v=>v.localService) ?? []
-      const voice = voices.find(v=>norm(v.lang)===wanted)
-        ?? voices.find(v=>norm(v.lang).split('-')[0]===base)
-      if(!voice) return done(false)
-      const u = new SpeechSynthesisUtterance(text)
-      u.lang = voice.lang
-      u.voice = voice
-      u.rate = 0.82
-      u.onend = ()=>done(true)
-      u.onerror = ()=>done(false)
-      speech.speak(u)
+      void localVoices(speech).then(voices=>{
+        if(id!==sequence)return
+        try {
+          const voice = voices.find(v=>norm(v.lang)===wanted)
+            ?? voices.find(v=>norm(v.lang).split('-')[0]===base)
+          if(!voice) return done(false)
+          const u = new SpeechSynthesisUtterance(text)
+          u.lang = voice.lang
+          u.voice = voice
+          u.rate = 0.82
+          u.onend = ()=>done(true)
+          u.onerror = ()=>done(false)
+          speech.speak(u)
+        } catch {done(false)}
+      },()=>done(false))
     }
   })
 }
