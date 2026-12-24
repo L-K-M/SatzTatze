@@ -4,7 +4,7 @@ The reader should let a learner follow a story, understand one sentence and imme
 
 ## Status: implemented but not merged
 
-Last checked 2026-12-24 16:15 UTC against `origin/main` `146562b`. Every PR below was open and mergeable, with no reviews, comments or checks. Do not reimplement these entries while their PRs are open. “Open” is not “done”: review, device verification and merge are still required.
+Last checked 2026-12-24 16:15 UTC against `origin/main` `146562b`, and at 16:33 UTC for the last 18 rows and #63. Every PR below was open and mergeable, with no reviews, comments or checks. Do not reimplement these entries while their PRs are open. “Open” is not “done”: review, device verification and merge are still required.
 
 | PR | Implemented work | Verification and remaining limits |
 |---|---|---|
@@ -30,11 +30,38 @@ Last checked 2026-12-24 16:15 UTC against `origin/main` `146562b`. Every PR belo
 | [#58](https://github.com/L-K-M/SatzTatze/pull/58) | Service worker survives a missing file and refuses a fallback page | Build and full tests passed, plus `tests/offline-install.mjs`. `skipWaiting()` was deliberately left out; see the platform section. |
 | [#60](https://github.com/L-K-M/SatzTatze/pull/60) | iOS AI bridge reads bodies without a per-byte loop and off the main actor | Simulator build succeeded. Not run on a device, so the download path and Keychain timing are unverified. |
 | [#61](https://github.com/L-K-M/SatzTatze/pull/61) | Native share sheet, alerts and toasts localised (zh-Hans, en) | Simulator build with both `.lproj` folders in the app and in `Share.appex`; Android `assembleDebug` and lint pass. The share sheet was not opened on a device. |
+| [#13](https://github.com/L-K-M/SatzTatze/pull/13) | Sentences: ordinals, initials, `z. B.`, quoted speech, `usw.` at the end | Full tests passed. In *Buddenbrooks*, cut dialogue lines fell from 498 to 23. |
+| [#14](https://github.com/L-K-M/SatzTatze/pull/14) | Lost arrow presses; Up/Down through sentences; Space and Page Up/Down | Full tests passed. 20 of 20 quick presses count, up from 4. |
+| [#15](https://github.com/L-K-M/SatzTatze/pull/15) | Latin Extended, Vietnamese, Cyrillic and Greek fonts | Narrow, card and language tests passed; a sample was checked by eye. |
+| [#16](https://github.com/L-K-M/SatzTatze/pull/16) | Story pictures as WebP, 4.8 MB smaller | Reader and narrow tests passed. The phone and Mac shells were not rebuilt. |
+| [#20](https://github.com/L-K-M/SatzTatze/pull/20) | Covers that reload, and sync files reread, after every page turn | Sync and reader tests passed. |
+| [#24](https://github.com/L-K-M/SatzTatze/pull/24) | Chapters from the EPUB's own contents; Contents opens at the current chapter | Tests with EPUB 2 and 3 contents and three Gutenberg novels. |
+| [#27](https://github.com/L-K-M/SatzTatze/pull/27) | Declared encodings, three-letter language codes, table cells, footnote numbers | Language, reader and image tests passed. |
+| [#28](https://github.com/L-K-M/SatzTatze/pull/28) | Several pages in a large window; pagination cached per book | Full tests passed. Text fills 63–89% of the height, up from a median of 34%. |
+| [#35](https://github.com/L-K-M/SatzTatze/pull/35) | Mac window position, Open With, menus, title bar, Open Recent | `tests/mac.mjs` passed with a signed build. Overlaps with #21 and #55. A drop on the Dock icon was not tested. |
+| [#36](https://github.com/L-K-M/SatzTatze/pull/36) | Whole covers, current book first, false progress after a new import, drop overlay | Full tests passed. |
+| [#37](https://github.com/L-K-M/SatzTatze/pull/37) | Newer synced position lost on reload; stars deleted by importing a book again | Sync, reader, lesson, card and language tests passed. |
+| [#39](https://github.com/L-K-M/SatzTatze/pull/39) | One failed translation failing others; unchanged settings closing the answer; files dropped during an import; longer import limit | Full tests passed. The limit has no test and touches the same line as #22. |
+| [#41](https://github.com/L-K-M/SatzTatze/pull/41) | Alert dialogs, field errors, language tags, singular page counts, clearer removal text | Full tests passed. Not heard with a screen reader. |
+| [#43](https://github.com/L-K-M/SatzTatze/pull/43) | Dots under words being learned; practised word in its example | Full tests passed; checked in light and dark. |
+| [#46](https://github.com/L-K-M/SatzTatze/pull/46) | Find in book; button back after a jump | Full tests passed. Scanned text is not searched. |
+| [#48](https://github.com/L-K-M/SatzTatze/pull/48) | Reading aloud across pages; speaking speed | Full tests passed; speed checked in the Mac shell. Swift and Java compile, but were not run on a device. |
+| [#52](https://github.com/L-K-M/SatzTatze/pull/52) | Card backup, restore and Anki export on the Mac and in browsers | Card tests passed; a backup was saved in the Mac shell. Not on phones, see below. |
+| [#53](https://github.com/L-K-M/SatzTatze/pull/53) | Fox and chapter gaps on the progress line | Full tests passed. |
 
 Overlaps to resolve before merging: **#45** covers the same Android ground as **#38**, **#40** and **#44**
 (stream reuse, picker rejection, intent recreation) and adds the inbox directory, the provider MIME type
 and an inbox cap; **#50** and **#52** both add card backup. Prefer one of each pair and take the other’s
 extra parts rather than merging both.
+Also **#39** and **#31** (a failed request ends the offline engine) and **#39** and **#22** (import timeout);
+**#20** and **#26** (reread sync files); **#35**, **#21** and **#55** (Mac settings item and window).
+
+Notes for merging the last 18 rows of the table (from #13 to #53):
+
+- They change some of the same files, above all `src/Reader.tsx`. Merged one by one in this order, ten go in cleanly and eight need small fixes: #13, #27, #24, #14, #15, #16, #20, #37, #39, #36, #41, #43, #52, #48, #53, #46, #35, #28.
+- #28 comes last, because it separates screenfuls from pages in the reader. Positions, bookmarks and links stay page numbers.
+- [#63](https://github.com/L-K-M/SatzTatze/pull/63) is a draft with all 18 merged and the conflicts resolved. All ten test files pass on it. Merge either #63 or the single pull requests.
+- #13, #24 and #27 change sentences and chapters of newly imported books only. A book on the shelf keeps its old ones. Two devices with different imports of one file then disagree about page numbers, so merge these three close together. See “Bring stored books up to date”.
 
 ## Preserve these invariants
 
@@ -57,14 +84,7 @@ extra parts rather than merging both.
 - Make removal explicit and conditional on the actual displayed saved record. A mismatched record must never be deleted by a control that appears to be “save”.
 - T1 → T2 must leave T1 intact. Offer a non-destructive way to save T2 separately or replace T1 deliberately; consider stable text keys only with a careful migration.
 - Add two different OCR texts at one page/index and prove normal star/unstar, language-pair scoping and sync undo still work. Reader work was deferred while concurrent edits were unsettled; rebase and re-check the current code first.
-
-### A7. Cache immutable pagination across page-route remounts
-
-`src/main.tsx` keys `Reader` by the full route and `src/Reader.tsx:35` memoizes `paginate(book)` only for that mount. In the synthetic 40,000-sentence/8,000-page benchmark, median turn time was 33 ms and max 50 ms, with no long task over 50 ms on this Mac. This is avoidable work, not proof of a severe desktop freeze.
-
-- Cache by immutable `Book` identity, for example with a `WeakMap`, or lift pagination above the route-keyed component. Preserve route remounts that reset transient reading state.
-- Require identical pages and recovery behavior; repeated turns must not rerun pagination for the same book, and a new/updated book must be paginated once.
-- Rerun the synthetic benchmark and report before/after numbers honestly, including a slower-phone profile if available.
+- After sync the opposite also happens: a star from another device shows as empty when its text differs, and tapping it writes a new record under the same key (`saveMark` in `src/storage.ts`). That replaces the old sentence and translation. Refuse to overwrite a record whose text differs.
 
 ### A15. Complete the multi-card regression matrix
 
@@ -95,12 +115,9 @@ A fresh install can open with sentence index 1 already translated while the hint
 - Use one settle path and prove the 70 s timeout and native `speechFinished` events cannot race.
 - Test rapid play/stop/play and page turns on web, Mac and mobile bridges.
 
-### Check page counts and long labels across languages
+### Check long labels across languages
 
-An English one-page import can display “1 / 1 pages”, and the Contents count also always uses the plural.
-
-- Test one, two and six-digit totals in English and Simplified Chinese at 320 px and with enlarged text.
-- Check `pageOf`, `ofPages`, the visible indicator and its accessible name together. Use “1 of 1” or “1 page” where appropriate, keep turn buttons clear, and keep long titles distinguishable between editions.
+Test one, two and six-digit page totals in English and Simplified Chinese at 320 px and with enlarged text. Check `pageOf`, `ofPages`, the page indicator and its accessible name together. Confirm that neither page control crowds out a turn button and that a long title remains distinguishable from other editions. #41 fixes the singular, and #28 adds ranges such as “2020–2021 / 4806”, which are the longest labels.
 
 ### Keep non-Mac import FABs and snackbars from covering shelf items
 
@@ -115,10 +132,37 @@ At 320×720 the AI switch row can sit at the bottom edge while the privacy parag
 
 ### Keep Contents responsive for many-chapter books
 
-The Contents sheet renders every chapter button; a 1200-chapter book creates 1200 buttons. In-book search may cover passage finding, but the contents list still needs filtering or windowing.
+The Contents sheet maps over every page to find the chapters and renders all buttons at once; a 1200-chapter book creates 1200 buttons. #24 raises the number for most novels, because it uses the EPUB's own contents (*Buddenbrooks*: 100 entries).
 
-- Add a filter for title in the book language and translation, or virtualize the list.
-- Keep keyboard focus, current-chapter highlighting, jump-to-page and TOC scroll position usable at 320 px with 1200 entries.
+- Collect the first page of each chapter once in `paginate`.
+- Add a filter field to the Contents sheet (title in the book language and translation) or render only the visible part of the list.
+- Keep keyboard focus, current-chapter highlighting, the jump-to-page form and the scroll position usable on 320 px and with 1200 entries.
+
+## Interface and accessibility
+
+### Finish screen reader and keyboard support
+
+Checked in the code, not yet with a screen reader. #41 covers the first part.
+
+- A translation that is already there when the bubble opens may not be announced, because a live region reads only changes. Move the focus to the bubble, or add the text after the region is in the page. Test with VoiceOver on the Mac and TalkBack before choosing.
+- `.sentence` has `aria-expanded` without `aria-controls`.
+- The bookmark button in the reader menu shows “Add bookmark” or “Remove bookmark” but is always called “Bookmark”, so speech input with the visible words fails. Either show “Bookmark” with a filled icon, or drop `aria-label` and `aria-pressed`. Six tests use `.bookmark[aria-pressed=true]`.
+- In the Add word sheet, Tab passes every word before it reaches the text fields. Make the words one tab stop with arrow keys, as in `src/ModelPicker.tsx`.
+- WebKit does not focus a button on click, so closing a sheet loses the focus (`Dialog` in `src/common.tsx` stores `document.activeElement`). Remember the last pressed button and fall back to the heading.
+- With a mouse, sheets should start in their first field (word, page number, meaning). On phones that would open the keyboard, so test `(pointer:fine)`.
+- Field errors in `src/AddWord.tsx` and the card editor are not linked to their fields yet. Use `aria-invalid` and `aria-describedby` as in `src/AISettings.tsx` in #41.
+
+### Store no interface text in book data
+
+An EPUB file without a heading gets the title “Chapter 3” or “第 3 章” in the interface language of the import (`src/epub.worker.ts`). It stays in that language and is read with the voice of the book. The same happens to bookmarks on pages without text (`pageFallback` in `src/Reader.tsx`). Store an empty title and create the label when it is shown, in the interface language. Treat stored titles that match either pattern as empty.
+
+### Mirror page turns for right-to-left books
+
+In Arabic, Hebrew and Persian books the left arrow, a swipe to the right and the left page edge should go forward. The progress line and the arrow icons should run from the right. Vertical movement, the menu and the interface stay as they are. `target.dir` in `src/Reader.tsx` has the direction. Test keys, swipes, edge taps and the slide animation with a synthetic Arabic book.
+
+### Ask for the languages on first launch
+
+The app starts with German → Chinese. A family with another pair first sees stories they cannot use and has to find the settings behind a language icon. Show one small sheet before the first page with “I speak” and “I am learning”, prefilled from `navigator.languages`. Offer the illustrated stories only for their pair and otherwise lead to the import button. Skip the sheet when a book was opened from another app.
 
 ## Reading positions and data integrity
 
@@ -132,11 +176,12 @@ The Contents sheet renders every chapter button; a 1200-chapter book creates 120
 
 ### Keep recognized scan text available after leaving the image
 
-`src/ocr.ts` caches recognition by page picture, but `Reader` only keeps the current page's `recognized` state. Returning to a page can require locating and tapping the image again before the text view returns.
+Recognition is cached per picture in a `WeakMap` in `src/ocr.ts`, and `Reader` only keeps the current page's `recognized` state. After a page turn, “点译/Scan page” has to find the view again. After a restart the whole recognition runs again, which takes seconds on a phone.
 
-- Remember recognized pages per book session or in a small bounded book/page cache without rerunning OCR.
-- Offer the text view directly when returning to a recognized page and keep the original-image toggle working.
-- Verify page turns, font changes, pair changes and progress-dialog cancellation.
+- Store the recognized `Scan` (text and boxes, no picture) in a new IndexedDB store with the key book, page and language. Delete it with the book in `removeBook`. Keep it out of folder sync, like the cards.
+- Offer the text view directly when returning to a recognized page, and keep the original-image toggle working.
+- #42 keeps the recognition worker alive between pages. The size of the page picture is a separate point, see **Recognition bridge** under Android.
+- Verify with a scanned book, page turns, font changes, language-pair changes, an app restart, book removal and the cancel path of the progress dialog.
 
 ### Preserve positions when improving EPUB extraction
 
@@ -146,6 +191,7 @@ The Contents sheet renders every chapter button; a 1200-chapter book creates 120
 - Compare old and revised imports of identical bytes. Specify a versioned locator using chapter identity, normalized excerpt and adjacent context; reuse saved-scan matching where possible and never rewrite all books at startup.
 - Only then retain base text separately from pronunciation. Verify read-aloud, translation context and saved links; ambiguous matches preserve the old excerpt and ask the reader to locate it.
 - Also snapshot the duplicate-title quirk when a chapter's only body line repeats its title (`lines.length > 1`) and spine raster files that become `entry.cover`.
+- The 500-character limit in `src/sentences.ts` still cuts long sentences at a word boundary. *Buddenbrooks* has more than 300 lines close to the limit. Prefer the last semicolon, colon or comma before the limit, and cut at a word only without one.
 
 ### Recover from partially saved settings
 
@@ -169,6 +215,32 @@ The Contents sheet renders every chapter button; a 1200-chapter book creates 120
 - `#read/<id>/<page>/<index>` is an explicit translation request; retain the `Reader` `tapped` regression in `tests/lessons.mjs`.
 - `progress()` stores `read-at-<id> = 1` for automatic first-launch page 0 so it cannot replace a paired device's later timestamp. Keep a regression test when changing sync merge rules or `progress()`.
 
+### Bring stored books up to date
+
+`addBook` stores the parsed chapters, so better extraction reaches a book only when the reader removes it and imports it again. That loses the position, bookmarks and stars.
+
+- Store a version number of the extraction with each book. For a book from the linked folder with an older version, read the file again in the background. For a manually imported one, offer “Update this book” with a file picker and accept only the same SHA-256.
+- Map the old positions with the sentence text: exact match first, then the nearest page with the most shared words. Rewrite `page-<id>`, the bookmark and star keys (`book/page/index@pair`) and their pages in one transaction. Keep the original record if a match is uncertain.
+- Sync still compares page numbers. Add the first 40 characters of the page to each synced position (`pages` in `src/sync.ts`), and let the receiving device find that text near the number. Older versions must ignore the extra field.
+- Done when a test imports a book with the old rules, updates it, and finds the same sentence open, bookmarked and starred, on both of two synced devices.
+
+### Keep paragraphs when importing
+
+`src/epub.worker.ts` turns every block into a flat list of sentences, and each becomes its own line. Prose and dialogue lose their paragraphs, which makes a novel look like a list.
+
+- Add an optional `start:true` to the first sentence of each block (`Sentence` in `src/books.ts`). Old books have none and keep their look.
+- Try sentences that flow inside a paragraph, with the translation opening below the paragraph's line. Sentences are buttons now, and a `button` cannot wrap like text. Use `role="button"` spans with the same keyboard handling, or keep separate lines and only add space between paragraphs as a first step.
+- Check taps at 320 px, focus order, right-to-left text, reading aloud and the estimate in `src/spread.ts` from #28.
+
+### Keep sync working when the data grows
+
+`src/sync.ts` throws when stars, deletions and positions alone exceed 8 MiB. The device then never writes its file again and shows only the general folder error. Deletions (the `removed` store in `src/storage.ts`) are never pruned.
+
+- Drop the oldest deletions first (keep at least 90 days), then the oldest stars that are not bookmarks, and report how many stayed behind. Fail only if positions and bookmarks do not fit.
+- A position beyond the last page of this device's copy is stored but never offered. Offer the last page.
+- `normalizeSaved` in `src/storage.ts` can compute a key that differs from the stored one when the language pair is no longer known. Such a star cannot be removed. Keep the stored key if it is well-formed.
+- Test each case in `tests/sync.mjs` with synthetic snapshots.
+
 ## Performance and platform work needing design or device evidence
 
 ### B1. Design a sync clock-skew policy
@@ -177,6 +249,7 @@ The Contents sheet renders every chapter button; a 1200-chapter book creates 120
 
 - Do not simply clamp to `Date.now()`: ties and deletion/undo semantics can change.
 - Design skew handling, deterministic tie-breaking and migration tests first.
+- `decode` skips entries more than a day ahead without counting them, on every device including the one that wrote them. That data never travels and nobody is told. Count them and say “The clock of one device seems to be wrong”.
 
 ### B2. Measure and cache family-folder sync work
 
@@ -191,6 +264,7 @@ Every sync can read and parse every peer state file; available `[stamp,size]` me
 - If decoding dominates, cache validated raw/decoded peer state by folder identity and reliable metadata. Bypass missing/zero stamps and manual checks; invalidate on relinking or allowed-book-set changes.
 - Avoid listing EPUBs or refreshing the shelf for checks triggered only by local progress. Consider skipping identical `pages`/`last` writes and coalescing progress-triggered checks.
 - Compare identical fixtures before/after. Test deletion, undo, foregrounding and a peer update during a check; require identical merged records and no extra writes when idle.
+- #20 skips peer files that did not change since the last completed merge, except on a manual check, and keeps the covers on the shelf when nothing changed. #20 and #26 change the same loop in `src/sync.ts`: keep one cache, plus the covers part of #20.
 
 ### B3. Prototype atomic Android sync replacement
 
@@ -230,7 +304,7 @@ Closing an answer marks it inactive but does not cancel Bergamot work; rapid tap
 PR #54 removes the largest avoidable memory cost: fonts, stylesheets, scripts and media are no longer
 inflated, and only entries the reader keeps count towards the expanded limit.
 
-- The importer decodes UTF-8/UTF-16 without honoring other XML encoding declarations. Add a real legacy-encoded EPUB fixture before changing decoding.
+- #27 honors declared encodings and has a synthetic Windows-1252 fixture. A real legacy EPUB has not been tried.
 - `data.slice()` and the retained unzip map increase peak memory for image-heavy books. Measure on a phone before restructuring; release consumed entries only if image reuse remains correct.
 
 ### B10. Verify iOS folder hypotheses on physical devices
@@ -240,29 +314,59 @@ inflated, and only entries the reader keeps count towards the expanded limit.
 
 These are hypotheses, not confirmed defects. Record provider, iOS version, file size, eviction state and exact error.
 
+- The iOS call in `src/folders.ts` has no time limit, unlike the Android one. If iCloud hangs, all later checks wait until the app restarts. Use the same limits (60 seconds, 5 minutes for choosing).
+- For a book that is still downloading, wait up to 20 seconds for `ubiquitousItemDownloadingStatus`, then try again at the next check without reporting an error.
+
+### Decode pictures only when needed
+
+Covers are stored in full size, up to 10 MB each, and the shelf decodes all of them for small tiles. `Picture` revokes its blob URLs on unmount but loads everything at once.
+
+- Create a cover of 480 px width as WebP or JPEG during import in `src/epub.worker.ts` with `createImageBitmap` and `OffscreenCanvas`. Keep the original only inside the book. Make small covers for existing books when the shelf is idle.
+- Add `loading="lazy"` and `decoding="async"` to covers and to illustrations far down a page.
+- Measure memory and scrolling with 200 books on a phone before and after.
+
+## Phone apps
+
+These come from reading the Swift and Java code. None was tried on a device, so reproduce each one first.
+
+### Offer SatzTatze for EPUBs without a type on Android
+
+Some cloud apps hand over an EPUB as `application/octet-stream` with an address that does not end in `.epub`. The filter in `AndroidManifest.xml` needs the ending, so SatzTatze is not offered. Accept the type alone, and let `EpubInbox` check for a ZIP file with the `application/epub+zip` entry. Weigh this against appearing in the list for every unknown file.
+Check the ZIP content after the MIME check that #45 adds in `EpubInbox.receive`, because the provider reports the generic type here too.
+
+### Check the back gesture on Android 13 to 15
+
+The manifest has no `android:enableOnBackInvokedCallback`. Without it, the sheet may not shrink during the gesture on these versions. Set it to `true` and test a sheet, a page with history and the first page.
+
+### Play the voice when an iPhone is muted
+
+No code sets an audio session, so the ring switch probably silences reading aloud. Set `AVAudioSession` to `.playback` with `.spokenAudio` before the first sentence, and release it with `.notifyOthersOnDeactivation` afterwards. Finish the current utterance with `ok:false` after an interruption such as a call. Otherwise `src/audio.ts` waits more than a minute for its timeout.
+
+### Save and restore cards on phones
+
+#52 adds backup, restore and Anki export to the Mac app and browsers. The phone shells can neither save a file nor pick one other than an EPUB, so `exchangesFiles` in `src/folders.ts` hides the buttons there. Phones need them most, because removing the app deletes the cards.
+
+- Android, `FolderBridge.java`: add an operation `save` with a name and text. Launch `ActivityResultContracts.CreateDocument("application/json")`, write the text to the returned URI and reply like `choose` does. The file chooser in `MainActivity.java` must take its types from `FileChooserParams.getAcceptTypes()`.
+- iOS, `FolderBridge.swift`: for `save`, write a temporary file and present `UIDocumentPickerViewController(forExporting:asCopy:)`. The open panel in `SatzTatzeApp.swift` must accept JSON when the input asks for it.
+- Say before saving that the file holds words, meanings and example sentences from the books, because cards never leave the device otherwise.
+- Limit names to a fixed pattern and the text to 64 MB. Test a cancelled picker, a full disk and a restore on the other platform.
+
 ## Mac work remaining
 
 ### Complete keyboard and menu coverage
 
-PR #21 covers Settings…. Next consider Cmd-F for shelf search, Previous/Next Page, a Help item linked to existing help, a bookmark toggle reflecting the current page, and read/stop following playback.
+#21 and #35 both add Settings with ⌘,. #35 also adds Previous and Next Page, Contents, Bookmark, Read Aloud and Open Recent, and disables them while a dialog is open. #46 adds ⌘F for the open book.
 
-- Cmd-F needs an intentional reveal/focus state because search is hidden until an imported book or query exists.
+- Add **Find in Book…** to the menu once #46 is merged. The page handles the keys itself, so the item only needs a `menuCommand` with `find`. On the shelf, ⌘F should show and focus the search, which is hidden until a book is imported or a query exists.
+- Show a check mark on Bookmark for a bookmarked page and change Read Aloud to Stop while it plays. The page reports only whether a book is open (`SatzTatzeShell.reading`), so send the bookmark and playing state as well.
+- Add a Help item that leads to the existing help.
 - Keep both menu languages synchronized, preserve standard editing shortcuts and avoid a permanent toolbar above the story.
-- Extend `tests/mac.mjs` to switch books/languages and invoke commands in text fields, OCR sheets and confirmation alerts. Verify enablement, inactive windows, VoiceOver names and focus return.
-- Define modal intent explicitly: the preload currently ignores Cmd+O and Cmd+1–4 whenever any `<dialog open>` exists. OCR progress and confirmations should ignore commands for safety; decide separately for non-modal answer bubbles and text fields, then test each.
+- Extend `tests/mac.mjs` to switch books/languages and invoke commands in text fields, OCR sheets and confirmation alerts. Verify enablement, inactive windows, VoiceOver names and focus return. OCR progress and confirmations should ignore commands for safety; decide separately for non-modal answer bubbles and text fields, then test each.
+- Decide whether closing the window should end the app. `window-all-closed` quits now, so the `activate` handler never runs. A reader with one window can do either, but ⌘W should not stop an import.
 
-### Open files from Finder and the Dock
+### Check opening files from Finder and the Dock
 
-`mac/main.cjs` never registers `app.on('open-file')` / `will-finish-launching`, and `scripts/mac.mjs` passes
-no `extendInfo`, so Finder's "Open With → SatzTatze", double-clicking an `.epub` and dropping a file on the
-Dock icon do nothing. Only drag-and-drop into the window and ⌘O work.
-
-- Register `open-file` before `whenReady`, read the file in the main process and hand it to the renderer
-  through a preload hook (for example `SatzTatzeShell.onFiles`) that reuses the existing drop path in
-  `src/main.tsx`. Keep the 64 MB limit and reject non-EPUB paths.
-- Add `extendInfo.CFBundleDocumentTypes` with `org.idpf.epub-container` to the packager so the app appears
-  in "Open With".
-- Needs a packaged app to verify; the Electron shell cannot be exercised from the web test suite.
+#35 registers the EPUB type and `open-file`, and hands the files to the page through `SatzTatzeShell`. `tests/mac.mjs` sends that event to a signed build. **Open With** in Finder, a double-click and a drop on the Dock icon were not tried by hand. Test each once with a signed build: app closed, app open, several files, a file over 64 MB and one that is not an EPUB.
 
 ### Evaluate a native Settings architecture
 
@@ -276,6 +380,10 @@ PR #55 retains brand teal because no reliable system-accent mapping was implemen
 
 An earlier note proposed a shelf-level Auto/Light/Sepia/Dark shortcut using `src/theme.ts` and `data-theme`. Neither `src/theme.ts` nor `src/theme-init.js` exists in the audited tree or current `6827f3a`, and the audited CSS uses `prefers-color-scheme`. Re-check the current code, then design any shelf control and cross-tab synchronization from the real architecture rather than assuming those files exist.
 
+### Show due cards on the Dock icon
+
+A small number on the Dock icon reminds without a notification. Send the count from `src/DueBadge.tsx` through the preload to `app.setBadgeCount`. Update it after a review and when the next card becomes due. Offer a switch, and default to off, because some people dislike badges.
+
 ## Native shells, web platform and small fixes
 
 ### Android
@@ -285,11 +393,12 @@ An earlier note proposed a shelf-level Auto/Light/Sepia/Dark shortcut using `src
   `resolver.getType(uri)` and caps the inbox at 8 files and 192 MB. The cap still shows the generic "could
   not read this book" toast and deserves its own message.
 - **Background work:** `MainActivity` has no `onPause`/`onResume` and never calls `web.onPause()`, so the
-  45-second folder check, the recognition worker and queued syncs keep running in the background. Add
-  `web.onPause()`/`onResume()` and stop the interval while hidden.
+  45-second folder check, the recognition worker, translation and queued syncs keep running in the background.
+  Add `web.onPause()`/`onResume()` and stop the interval while hidden, but let a running folder write finish.
+  #48 already stops the voice.
 - **Recognition bridge:** `OcrBridge` builds a full hOCR string only to trigger recognition and then
   discards it; `getUTF8Text()` is cheaper, but confirm the typed iterator still works. `src/ocr.ts` also
-  encodes a full-page PNG data URL for every page and passes it through the bridge; a JPEG at about 0.9
+  encodes a full-page PNG data URL on the main thread for every page and passes it through the bridge; a JPEG at about 0.9
   quality would be several times smaller, and the bridge validates `image/png` today, so both sides change
   together.
 - **Sync file writes** are truncate-in-place; see B3 above.
@@ -297,6 +406,7 @@ An earlier note proposed a shelf-level Auto/Light/Sepia/Dark shortcut using `src
 ### iOS
 
 - PR #60 covers the response reading and the Keychain; PR #61 covers the share sheet and the alert.
+- Reading aloud with a muted iPhone, and backup on phones: see “Phone apps” above.
 - The folder download race and the first state-file write are still hypotheses; see B10.
 
 ### Web and service worker
@@ -312,8 +422,6 @@ every asset, if update latency ever matters.
 - `src/common.tsx`: the snackbar timer is not pausable and keeps running while the tab is hidden, and Undo
   is the only recovery path for a deleted card or an un-starred sentence (WCAG 2.2.1). Pause on hover and
   focus and while hidden, and lengthen the timeout when an action is present.
-- `src/Answer.tsx`: the `aria-live` region is created together with its text, so a cached, prewritten or
-  saved translation is often not announced; `.sentence` has `aria-expanded` without `aria-controls`.
 - `src/sync.ts`: the in-function `!syncing()` guard never fires because the only caller already guards the
   call. Either remove it or make `syncReading` safe to call unguarded.
 - `src/ocr.ts`: `nativeScan` resolves `null` for both "native engine unavailable" and "cancelled", so a
@@ -322,7 +430,6 @@ every asset, if update latency ever matters.
   contain its own words verbatim, and such a sentence can never be selected. Fall back to the union box of
   its source lines. This is a suspicion that needs real Tesseract output to confirm.
 - `src/scan.ts`: `scanTap` allocates a canvas and reads pixels on every tap on a scan page.
-- `src/storage.ts`: the `removed` tombstone store is never pruned.
 - `src/main.tsx`: the `storage` event handler closes the settings dialog on any settings change, including
   one made by the same app in another tab.
 - `src/Flashcards.tsx`: `Review` re-registers its `keydown` handler on every render (no dependency array).
@@ -340,65 +447,114 @@ every asset, if update latency ever matters.
 ### Import and library organization
 
 - **Import recovery and control:** cancel a batch while keeping completed books; show exact duplicates separately as “Already in library” with Open instead of grouping them with failures. Consider a non-blocking title/author warning for repacked copies while preserving exact-byte deduplication and allowing corrected editions.
-- **Sort, filter and describe the shelf:** sort by title/author/recent/progress, filter by language, and consider small DE/FR-style language tags on imported tiles. Add virtualization only after measuring a genuinely large shelf.
-- **Lazy illustrations:** `Picture` already revokes blob URLs. Evaluate `loading="lazy"` and `decoding="async"` for long shelves and illustrations far down a page.
-- **Language-pack manager:** show download sizes and let users choose OCR/translation languages instead of always precaching roughly 125 MB. Preserve offline use after selection and provide clear update/delete controls.
+- **Sort, filter and describe the shelf:** #36 puts the current book first. Filter by Reading, Finished and language, and sort by title, author, last read or progress. Show the filters only above about ten imported books. Consider small DE/FR-style language tags when there is more than one language. Add virtualization only after measuring a genuinely large shelf.
+- **Language-pack manager:** show download sizes and let users choose OCR/translation languages instead of always precaching roughly 125 MB. Preserve offline use after selection and provide clear update/delete controls. The section on more offline pairs below has the translation part.
 
 ### Saved items and flashcards
 
 - **Saved-item utility:** search/filter bookmarks and sentences by book/language/text, export a documented local backup, and add copy-to-clipboard with an async fallback and snackbar. Preserve pair scoping, removal and undo.
 - **Retrieval test before choosing controls:** seed 100 bookmarks/excerpts across books, including two titles with the same opening, Arabic text and a phrase remembered only in translation. Test zero results, clear, removal/undo, opening an excerpt and returning with filter, position and focus restored at 320 px and on Mac.
 - **Manual card creation:** add a Cards-screen action for word, meaning, optional example and source title. Reuse `WordPicker`/`word-form`, `keyFor` normalization, validation, duplicate checks and `saveCard`; adapt suggestion buttons when no source sentence exists and preserve deck isolation, due rules, undo and focus.
-- **Card backup and sharing:** PR #50 exports a deck as CSV or as an Anki tab-separated file and imports
-  pasted text of either format through `saveCard`; review history is not exported. PR #52 covers the same
-  ground. Still open: an explicit privacy warning, copy-to-clipboard for notes apps, and a documented
-  backup format.
+- **Card backup and sharing:** #50 exports a deck as CSV or an Anki tab-separated file and imports pasted text of either format through `saveCard`, without review history. #52 saves and restores a JSON file with all decks, review history and paws, and exports to Anki. Still open: a privacy warning before saving, copy-to-clipboard for notes apps, a documented file format, and phones (see “Save and restore cards on phones”).
 - **Source context and earlier scenes:** store optional book/page/sentence metadata for new cards while retaining text when the book is gone. Prototype a paw action showing a distinct earlier example in the same book/pair; exclude later chapters, missing books and ambiguous locations, and prove due dates, grades, paws, progress and sync are unaffected. Consider multiple examples instead of rejecting every duplicate.
-- **Review flexibility:** optional native → target recall, trouble-card/leech handling and adjustable retention/learning steps for advanced users. Keep the simple five-card round as default.
-- **Word-list utility:** search word/meaning, filter New/Learning/Known and sort by due date, alphabet or recently added. Preserve `known()`, due updates and edit/delete flows at 320 px and by keyboard.
+- **Review flexibility:** trouble-card/leech handling and adjustable retention/learning steps for advanced users. Keep the simple five-card round as default. Recall in the other direction is described under “Practise in both directions”.
+- **Word-list utility:** search word/meaning, filter New/Learning/Known and sort by due date, alphabet or recently added. Preserve `known()`, due updates and edit/delete flows at 320 px and by keyboard. `src/Flashcards.tsx` sorts and renders every row at least once a minute, so compute rows once per deck change and check with 5,000 cards.
 - **Pronunciation in more places:** add speaker actions to the Add-word sheet and word list using deck language settings; stop playback when the sheet closes.
 - **Cross-tab due badges:** IndexedDB card changes do not emit `storage` events. Use a small card-change broadcast so other open tabs update due counts immediately.
 
 ### Reading and language support
 
-- **Selection and lookup:** allow long-press text selection without also toggling translation. Offer long-press/right-click word lookup that opens Add word with the word preselected, separate from opening the sentence translation.
-- **Keyboard-shortcuts help:** add a localized `?`/menu sheet for arrows, Space, Page Up/Down, Escape, Cmd+O and Cmd+1–4, with focus returned to the opening control.
-- **Continuous read-aloud:** optionally continue across pages until manual stop or end of book. Preserve the flag across Reader remounts and stop on dialogs, route changes, scan pages and manual stop; test synthetic audio, native bridges, offline mode and rapid turns.
-- **Speech speed:** offer a quiet remembered choice using web SpeechSynthesis `rate`, Mac `say -r` and native bridges.
+- **Keyboard-shortcuts help:** add a localized `?`/menu sheet, with focus returned to the opening control. Shortcuts: arrows, Space, Page Up/Down, Escape, Cmd+O and Cmd+1–4, Up and Down for sentences (#14), ⌘F or Ctrl-F (#46), and ⌘, ⌘] ⌘[ ⌘T ⌘D ⇧⌘R on the Mac (#35).
 - **Private reading statistics:** consider local-only today/week pages, listening time, reviews and books finished. Track meaningful events, honor reduced motion, and avoid public scores or punitive streaks.
-- **Better removal copy:** explicitly tell users that local word cards are kept when deleting a book.
 - **Folder reassurance:** show subtle sync status or last-check time on the linked-folder chip, keeping details in the existing dialog and avoiding noisy notifications.
+
+### Explain one word at a tap
+
+To look up one word, a learner has to translate the sentence, open **Add word** and pick the word again.
+
+- Long-press or right-click a word (or click it again while its sentence is open) to show a small bubble with its meaning, a speaker and **Save card**. A tap on the sentence keeps its present meaning.
+- `wordParts` in `src/cards.ts` (#43) splits a sentence into words. Use `document.caretPositionFromPoint` with the `caretRangeFromPoint` fallback to find the word without one element per word.
+- Single-word machine translation is often wrong without context. Consider a small bundled frequency dictionary per offline route and prefer it here.
+- Use the bundled models only. Never send a word to a service without the **Smart translation** button.
+- For a word that has a card, show the meaning from the card. Test 320 px, touch, right-to-left text and languages without spaces.
+
+### Copy and share a sentence or card
+
+Every sentence is a button, so its text cannot be selected. There is no copy, no macOS Look Up and no way into a note app.
+
+- First step: a copy action beside the star in `src/Answer.tsx` for the sentence and its translation, with a short confirmation. Use `navigator.clipboard` with an `execCommand('copy')` fallback, because the Android page may not have clipboard access.
+- On the Mac, add a context menu on a sentence with Copy, Look Up (`webContents.showDefinitionForSelection()` needs a selection), Add Word and Read Aloud.
+- Second step: allow selection in the page. A drag of more than a few pixels selects, a tap still translates. Test with touch, where a swipe turns the page.
+
+### Recognize other forms of a word
+
+#43 marks only the exact form, so “Hund” does not mark “Hunde”. Start with German and English and a small list of endings, and accept a match only if the stem has at least four letters. Compare against a list of false matches before shipping. Card keys must not change.
+
+### Practise in both directions
+
+Cards always ask for the meaning. Add these modes to free practice first, so that the review dates stay untouched:
+
+- Gap: the example sentence without the word.
+- Reverse: the meaning is shown, the word is recalled.
+- Listening: only the voice, then the word.
+
+Give each direction its own `memory` before it counts for reviews. Otherwise an easy direction would hide a weak one.
+
+### Translate a whole page for reading together
+
+A parent reading with a child has to open every sentence, and each one closes the last. Add “Show all translations” to the reading settings, off by default and kept per book. Prewritten and cached translations appear at once. Offline ones follow one after the other. With **Smart translation** on, ask once per book before sending whole pages.
+
+### Listen to and practise saved sentences
+
+Rows in `src/Favorites.tsx` only link back to the page, and starred sentences are never reviewed.
+
+- Add a speaker for the sentence and **Add word** with the saved sentence as its example, both in the language pair of the book.
+- Generate sentence cards with a gap (cloze) from `saved` rows and schedule them with the same FSRS scheduler. Keep the existing pair scoping and undo.
+
+### Mark a phrase and add a note
+
+A star keeps the whole sentence. After "Copy and share a sentence or card" allows selection, let the reader mark a few words and add a short note. Store start, end and text with the star, show the mark in the page with the CSS Custom Highlight API as #46 does, and make notes editable in Saved. A colour per star, a marker in the margin and a list in a side panel can follow. The star stays the quick action. Sync needs the new fields in `decode`.
+
+### Repeat after the voice
+
+On a card or a sentence, record the learner with `MediaRecorder`, then play the device voice and the recording one after the other. Keep recordings on the device, only until the page changes. Ask for the microphone at the first use and hide the button after a refusal. The Mac app needs `NSMicrophoneUsageDescription` and a permission exception in `mac/main.cjs`, which denies everything now.
 
 ### Novel touches
 
-- **Fox word of the day:** a dismissible offline shelf card featuring one local saved word or phrase.
+- **Fox word of the day:** a dismissible offline shelf card featuring one local saved word or phrase, or a sentence from the current book with a tap to open it in context.
 - **Completion and journey:** a quiet shelf Finished state, an accessible fox-paw/star completion stamp, and optional fox-trail landmarks tied to real books finished as well as reviews. Respect reduced motion and avoid decorative telemetry or punitive daily goals.
 - **Cover decoration:** imported books already receive deterministic tones and titles. Consider a subtle language ribbon or pattern while keeping titles legible in every supported appearance.
-- **Fox companion in the reader:** the fox sits in the page corner, perks its ears when a sentence is tapped, sleeps after a minute of idle reading and hops on a page turn. Cheap, and it makes the app memorable.
+- **Fox companion in the reader:** #53 lets the fox walk along the progress line. It could also perk its ears when a sentence is tapped, sleep after a minute of idle reading and hop on a page turn. Cheap, and it makes the app memorable.
 - **Peek translation on hover (desktop):** hovering a sentence for about 400 ms shows its translation in a floating card without opening the bubble and without disturbing the layout.
 - **Quote cards:** turn a starred sentence into a shareable image with the fox, the book title and both languages.
 - **Word trail:** every word added to the deck plants a tree on the existing trail banner, and known words bloom.
-- **Bedtime mode:** dim the page, read the chapter aloud with auto-advance, fade out at the end and leave the fox asleep.
-- **New-word cloud per chapter:** after a chapter, show the tapped words sized by how often they were looked up, with a one-tap "practise these".
+- **Bedtime mode:** dim the page, read the chapter aloud with the page turns from #48, fade out at the end and leave the fox asleep.
 - **Page-turn and translate sounds:** soft sounds from the existing chime code, following the card sound toggle.
-- **Sentence of the day:** a daily sentence from the current book on the shelf, with a tap to open it in context.
+- **Chapter and book endings:** after a chapter, show the tapped words sized by how often they were looked up, with a one-tap “practise these”. After the last page, show the same for the book, and the next unread one. The completion stamp above fits here.
+- **Readers of one family:** two people on one tablet share a position, stars and cards. Local names with a picture, without accounts, could separate `page-<id>`, `last`, stars, languages and decks. This touches every storage key and sync, so write the migration first.
+- **Parent lock:** an optional number for the translation settings, against accidental taps on the key, the provider and the cache. Say clearly that it is no real protection.
 
-### Not yet in the backlog
+### Larger additions
 
-- **Sentence cards (cloze) from starred sentences.** Starred sentences are collected but never reviewed. Generate cloze cards from `saved` rows and schedule them with the same FSRS scheduler; keep the existing pair scoping and undo.
 - **Free-book browser.** List public-domain titles for the book's language (Gutendex or an OPDS catalogue) and import the EPUB URL through the existing worker. Needs a clear disclosure that this leaves the device.
-- **Notes and coloured highlights.** `Saved` gains a colour and a note, with a margin marker and a list in a side panel. The star stays the quick action.
 - **Book metadata editing.** Filename titles and wrong languages are common; allow editing title and author inline next to the existing per-book language override.
-- **Offline dictionary.** Bundle a small frequency dictionary per bundled route and prefer it in the word popover; single-word machine translation is often wrong without context.
 - **Pre-translate a chapter offline.** A "Prepare this chapter" action fills the `lessons` cache for the next N sentences with progress, removing the wait on each tap for supported pairs.
 - **Reader ergonomics.** Line spacing and column width controls, and a bubble pointer that follows a multi-line sentence instead of assuming a single line.
-- **Side panel on wide windows.** Contents, bookmarks, saved sentences and the word list beside the page, toggleable, so a 1440 px window is not a 760 px column in empty space.
+- **Side panel on wide windows.** Contents, bookmarks, saved sentences and the word list beside the page, toggleable. #28 fills a wide window with several pages, so let the panel take the place of one column.
 
 ## Language and documentation
 
 ### Document bundled OCR coverage clearly
 
 `languages.ts` carries OCR codes for many languages, with `ocrBundled` derived from `src/ocr-models.json`. The current ten bundled models are German, English, Simplified Chinese, French, Spanish, Italian, Portuguese, Dutch, Russian and Japanese. Keep the README list, `src/ocr-models.json`, `public/ocr/*.traineddata` and Android Tesseract packs synchronized when adding a language, and test the unavailable-language message.
+
+### Offer more offline language pairs
+
+Only German → English, English → Chinese and German → Chinese work offline. Every other pair needs a paid service. Mozilla publishes more Bergamot models for the same engine. Check their size, licence and quality per direction first. The two bundled ones take 37 MB (German–English) and 52 MB (English–Chinese).
+
+- Let the reader download a pair in the translation settings, with its size, progress and a delete button. Store the files in the Cache API and check their SHA-256 against a list in the app.
+- Build routes through English from the installed directions in `src/translate.ts`. Say in the settings which pair is still missing a part.
+- The download is the only new connection. Name the server in the privacy text. Reading never sends text.
 
 ## Operations, packaging and test gaps
 
@@ -409,7 +565,7 @@ every asset, if update latency ever matters.
   upstream stays in `dist`, in the service-worker precache and in the iOS bundle. Add a clean step.
 - There is no CI workflow. `npm test` needs a built `dist` and Playwright Chromium, so nothing runs on a
   PR. A GitHub Actions job (build, `npm test`, `node tests/screen.mjs`) would catch most regressions.
-- Test gaps: OCR cancel, a very large book (import time and page-turn cost), an accessibility audit
+- Test gaps (#35 adds the Mac menu commands and `open-file` to `tests/mac.mjs`): OCR cancel, a very large book (import time and page-turn cost), an accessibility audit
   (axe-core), the Mac menu commands and `open-file`, and the service-worker update path.
 - `artifacts/` holds a full macOS `.app` and an iOS `.app` (hundreds of MB). They are gitignored, but
   working copies should prune them.
@@ -419,12 +575,18 @@ every asset, if update latency ever matters.
 - `spaced` in `cards.ts` starts false, becomes true after long-term recall and is reset by Again; `known()` also applies recall and stability thresholds, matching the README description.
 - OCR `recognizePage` checks its per-blob `WeakMap` cache before rasterising; the 160 ms progress delay avoids flashing on cached hits. Only the current Reader mount loses view state, as described above.
 - Translation bubble/explanation width assertions exist in `tests/lessons.mjs`; retain them during narrow-layout work. Keep the existing search-feature TOC coverage when changing Contents.
-- **Correction:** an earlier note said `paginate(book)` was already cached per book object. It is memoized per Reader mount at `Reader.tsx:35`; A7 therefore remains open with the measured evidence above.
+- **Correction:** an earlier note said `paginate(book)` was already cached per book object. On main it is memoized per Reader mount at `Reader.tsx:35`. #28 caches it per book across page turns (`layout` in `src/spread.ts`). An audit measured a median turn of 33 ms and a maximum of 50 ms with 40,000 synthetic sentences on 8,000 pages. If #28 is not merged, cache `paginate` in a `WeakMap` by book: identical pages and recovery behavior, one run per new or updated book, and the route remounts that reset transient reading state stay.
 - **Correction:** an earlier note said theme tokens were consolidated under `data-theme` with early `src/theme-init.js`. Those files and that boot path are absent at `4efc1dd` and `6827f3a`; do not treat the claim as verified.
 - **Service worker hazard:** a server with a single-page fallback answers a missing asset with `index.html` and a **200**, so `cache.addAll` stores a web page under a model name and every later offline translation aborts inside the engine with `Aborted()`. PR #58 refuses such responses; keep the guard when touching the worker.
 - **Correction:** `syncReading`'s own `!syncing()` guard never fires, because the only caller already guards the call. The real cost was the missing change detection, which PR #26 adds.
-- **Measured:** page turns stay inside one frame on desktop Chromium even for a 300-chapter book, so the route-keyed reader remount is a state-loss and architecture problem rather than a visible stutter today (see A7).
+- **Measured:** page turns stay inside one frame on desktop Chromium even for a 300-chapter book, so the route-keyed reader remount is a state-loss and architecture problem rather than a visible stutter today; #28 caches the pagination.
 - **Measured:** `messages()`, `uiLocale()` and `cardText()` cost about 0.2 µs per `localStorage` read, so caching them is a tidiness fix, not a performance one.
+- **Measured:** in a book with 4,828 pages a turn takes 1.3 ms, and about 7 ms with a six times slower processor (2026-12-24).
+- Because the reader is new for each page, listeners must be attached in `useLayoutEffect`. In `useEffect` they miss events right after a turn.
+- iOS has no `.withSecurityScope` bookmark option. `.minimalBookmark` in `FolderFiles.swift` is right for a folder from the document picker.
+- iOS `ReaderAssets.swift` refuses file types it does not know. Add new ones there, in `mac/main.cjs` and in `MainActivity.java`.
+- The Mac command for importing clicks the first `input[type=file]` in the page. Create other file inputs only when they are used.
+- A swipe sets a guard against a following click, but the guard is lost when the page turns. Browsers send no click after a touch swipe, so this has no effect today.
 
 ## Audit evidence and limits
 
