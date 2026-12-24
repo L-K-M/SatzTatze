@@ -256,6 +256,7 @@ export function Reader({entry,ai,book,requested,selected,saved,toggle,jump,warn,
     shape.current=start+'/'+count
     silence()
     setActive(-1)
+    clearHighlight()
   },[start,count])
   // Attach before the next paint. A held arrow key repeats faster than a page
   // can be painted, and a passive effect would drop the presses in between.
@@ -350,6 +351,8 @@ export function Reader({entry,ai,book,requested,selected,saved,toggle,jump,warn,
       if(token===audioSession.current && all && !document.querySelector('dialog[open]')
         && pages.slice(start+count,start+count+3).some(p=>p.lines.some(line=>line.text))) {
         onward=true
+        // Only pages turned by hand count for the way back.
+        if(origin)origin.turns--
         go(number+1)
         return
       }

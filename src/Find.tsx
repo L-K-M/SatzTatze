@@ -76,7 +76,7 @@ export function Find({book,pages,number,lang,close,pick}:Props) {
   return <Dialog title={m.find} close={close}>
     <form class="find-bar" onSubmit={e=>{
       e.preventDefault()
-      const line=all[middle]??all[0]
+      const line=all[middle]??all[middle-1]
       if(line)pick(line.page,line.index,term)
     }}>
       <label class="search"><Search size={22}/>

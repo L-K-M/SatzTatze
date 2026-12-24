@@ -90,8 +90,9 @@ export function awake() {
     if(document.hidden)return
     try {
       const next=await navigator.wakeLock.request('screen')
-      if(ended)await next.release()
-      else lock=next
+      if(ended)return await next.release()
+      void lock?.release().catch(()=>{})
+      lock=next
     } catch {}
   }
   void request()

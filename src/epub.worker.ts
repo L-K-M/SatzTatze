@@ -272,7 +272,7 @@ function parse(bytes: Uint8Array, filename:string, id:string, requestedLang:stri
     part = join(part,ahead)
   }
   // A last page that holds only its title, such as "Ende".
-  if(part && chapters.length) chapters.push({title:part,lines:[{text:part}]})
+  if(part) chapters.push({title:part,lines:[{text:part}]})
   if(!chapters.length) throw Error('empty')
   const book:Book = {id,lang:bookLang,chapters,images}
   return {entry,book}

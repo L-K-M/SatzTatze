@@ -93,9 +93,10 @@ async function acquire(code:string,signal:AbortSignal,report?:(value:number)=>vo
   if(shared&&(shared.code!==code||busy))await release()
   if(!shared){
     const core=await simd()?'tesseract-core-simd-lstm':'tesseract-core-lstm'
-    const worker=await createWorker(code,OEM.LSTM_ONLY,{
+    let own:Worker|undefined
+    const worker=own=await createWorker(code,OEM.LSTM_ONLY,{
       workerPath:'./ocr/worker.min.js',workerBlobURL:false,corePath:'./ocr/'+core+'.js',
-      langPath:'./ocr',gzip:false,cacheMethod:'none',errorHandler:()=>{void release()},
+      langPath:'./ocr',gzip:false,cacheMethod:'none',errorHandler:()=>{if(own&&shared?.worker===own)void release()},
       logger:({status,progress})=>{
         // Initializing the engine and loading language data each have their
         // own 0–100% cycle. Only report progress for the page itself.
@@ -104,6 +105,12 @@ async function acquire(code:string,signal:AbortSignal,report?:(value:number)=>vo
       }
     })
     await worker.setParameters({tessedit_pageseg_mode:PSM.AUTO})
+    // Starting takes seconds. Someone who cancelled meanwhile may already wait for
+    // another page, which has its own worker.
+    if(signal.aborted){
+      await worker.terminate().catch(()=>{})
+      throw Error('cancelled')
+    }
     shared={code,worker}
   }
   if(shared.idle!==undefined){clearTimeout(shared.idle);shared.idle=undefined}
