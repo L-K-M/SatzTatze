@@ -77,6 +77,11 @@ class Engine {
 }
 
 let engine: Engine | undefined
+export async function prepare(target:string,native:string) {
+  const route=routes[target+'>'+native]
+  if(!route)return
+  try {await (engine??=new Engine()).ensure(route)} catch {}
+}
 export async function translate(text:string,target:string,native:string):Promise<string> {
   const route=routes[target+'>'+native]
   if(!route)throw Error('offline-unavailable')

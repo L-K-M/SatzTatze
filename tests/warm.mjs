@@ -1,0 +1,46 @@
+import {chromium} from 'playwright'
+import {preview} from 'vite'
+import assert from 'node:assert/strict'
+import {epub} from './epub.mjs'
+
+const server=await preview({preview:{host:'127.0.0.1'}})
+const url=server.resolvedUrls.local[0]
+const browser=await chromium.launch({executablePath:process.env.CHROME})
+const models=['model.deen.intgemm.alphas.bin','lex.50.50.deen.s2t.bin','vocab.deen.spm',
+  'model.enzh.intgemm.alphas.bin','lex.50.50.enzh.s2t.bin','srcvocab.enzh.spm','trgvocab.enzh.spm']
+try{
+  // The service worker would fetch every model while installing.
+  const ctx=await browser.newContext({viewport:{width:390,height:844},serviceWorkers:'block'})
+  const p=await ctx.newPage()
+  p.setDefaultTimeout(30000)
+  const errors=[]
+  p.on('pageerror',e=>errors.push(e.message))
+  const loaded=new Set()
+  ctx.on('request',r=>{const name=new URL(r.url()).pathname.split('/').pop();if(models.includes(name))loaded.add(name)})
+  const settle=()=>p.waitForFunction(()=>!document.querySelector('.loading'))
+  await p.goto(url)
+  await p.locator('.answer').waitFor()
+  await p.waitForTimeout(1500)
+  assert.equal(loaded.size,0,'built-in stories never load the engine')
+  await p.locator('input[type=file]').setInputFiles([epub('Im Wald','Ein kleiner Hund schläft.'),epub('Bonjour','Bonjour le monde.','fr')])
+  await p.locator('.tile').filter({hasText:'Im Wald'}).waitFor()
+  // A book whose language pair has no offline models loads nothing.
+  await p.locator('.tile a').filter({hasText:'Bonjour'}).click()
+  await p.locator('#line-0').waitFor()
+  await p.waitForTimeout(1500)
+  assert.equal(loaded.size,0,'an unsupported pair loads nothing')
+  await p.locator('.reader-menu').click()
+  await p.locator('nav a[href="#shelf"]').click()
+  await p.locator('.tile a').filter({hasText:'Im Wald'}).click()
+  await p.locator('#line-0').waitFor()
+  for(let i=0;i<100&&loaded.size<models.length;i++)await p.waitForTimeout(100)
+  assert.deepEqual([...loaded].sort(),[...models].sort(),'opening the book loads every model of its pair before any tap')
+  assert.equal(await p.locator('.answer').count(),0)
+  const start=Date.now()
+  await p.locator('#line-0').click()
+  await p.locator('.meaning span[lang]').waitFor()
+  const first=Date.now()-start
+  assert.match(await p.locator('.meaning').innerText(),/狗/)
+  assert.deepEqual(errors,[])
+  console.log('Models load when a supported book opens; the first tap translated in',first,'ms')
+}finally{await browser.close();await server.close()}
