@@ -144,12 +144,14 @@ public final class MainActivity extends ComponentActivity {
         ocr = new OcrBridge(web);
         web.addJavascriptInterface(ocr, "AndroidOcr");
         if (state == null) folders.open(getIntent());
+        else folders.restore(getIntent(), state);
         if (state == null || web.restoreState(state) == null)
             web.loadUrl("https://" + HOST + "/index.html");
     }
 
     @Override protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
+        setIntent(intent);
         folders.open(intent);
     }
 
@@ -239,6 +241,7 @@ public final class MainActivity extends ComponentActivity {
 
     @Override protected void onSaveInstanceState(Bundle out) {
         web.saveState(out);
+        folders.save(out);
         super.onSaveInstanceState(out);
     }
     @Override protected void onDestroy() {

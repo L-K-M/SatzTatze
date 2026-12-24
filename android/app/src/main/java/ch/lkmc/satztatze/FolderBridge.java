@@ -6,6 +6,7 @@ import android.content.SharedPreferences;
 import android.content.UriPermission;
 import android.database.Cursor;
 import android.net.Uri;
+import android.os.Bundle;
 import android.provider.DocumentsContract;
 import android.util.Base64;
 import android.webkit.JavascriptInterface;
@@ -24,6 +25,7 @@ import java.util.concurrent.ArrayBlockingQueue;
 import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
+import java.util.UUID;
 import java.util.regex.Pattern;
 import static java.nio.charset.StandardCharsets.UTF_8;
 
@@ -32,6 +34,7 @@ import static java.nio.charset.StandardCharsets.UTF_8;
 final class FolderBridge {
     private static final String PAGE = "https://appassets.androidplatform.net/index.html";
     private static final String KEY = "folder";
+    private static final String OPEN_ID = "openId", OPEN_URI = "openUri";
     private static final int READ = Intent.FLAG_GRANT_READ_URI_PERMISSION;
     private static final int FLAGS = Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION;
     static final int CHUNK = 262144;
@@ -52,29 +55,51 @@ final class FolderBridge {
     private final ThreadPoolExecutor io = new ThreadPoolExecutor(1, 1, 10, TimeUnit.SECONDS,
             new ArrayBlockingQueue<>(4));
     private final FolderReadSession reads = new FolderReadSession();
+    // The book another app opened last. The ID is ours and never comes from its intent.
+    private String openId, openUri;
     private int pending;
     private volatile boolean closed;
 
     FolderBridge(ComponentActivity activity, WebView web) {
         this.activity = activity;
         this.reader = web;
-        this.inbox = new EpubInbox(activity.getCacheDir());
         this.prefs = activity.getPreferences(android.content.Context.MODE_PRIVATE);
+        this.inbox = new EpubInbox(activity.getCacheDir(), prefs);
         this.picker = activity.registerForActivityResult(new ActivityResultContracts.OpenDocumentTree(), this::chosen);
     }
 
     // The initial inbox scan and subsequent copies run on the same serial queue.
     // A running reader also needs a wake-up when a new intent arrives.
-    void open(Intent intent) {
+    void open(Intent intent) { open(intent, UUID.randomUUID().toString()); }
+
+    // The app is back after the system stopped it. Finish an interrupted copy, but do
+    // not bring back a book that is already in the reader. After onNewIntent, the
+    // system still hands out the intent of the first launch, which was done long ago.
+    void restore(Intent intent, Bundle state) {
+        openId = state.getString(OPEN_ID);
+        openUri = state.getString(OPEN_URI);
+        if (openId == null) open(intent);
+        else if (String.valueOf(intent.getData()).equals(openUri)) open(intent, openId);
+    }
+
+    void save(Bundle state) {
+        if (openId == null) return;
+        state.putString(OPEN_ID, openId);
+        state.putString(OPEN_URI, openUri);
+    }
+
+    private void open(Intent intent, String id) {
         if (!Intent.ACTION_VIEW.equals(intent.getAction())
                 || (intent.getFlags() & Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0) return;
         Uri uri = intent.getData();
         if (uri == null || !"content".equals(uri.getScheme())) return;
+        openId = id;
+        openUri = uri.toString();
         try {
             io.execute(() -> {
                 reads.reset();
                 try {
-                    inbox.receive(activity.getContentResolver(), uri, intent.getType());
+                    inbox.receive(activity.getContentResolver(), uri, intent.getType(), id);
                     reader.post(() -> {
                         if (!closed) reader.evaluateJavascript("window.dispatchEvent(new Event('booksAvailable'))", null);
                     });
