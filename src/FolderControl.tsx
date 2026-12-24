@@ -4,7 +4,7 @@ import {Dialog} from './common'
 import {command,folderAvailable,inboxAvailable,iosFolders,readFile,type Item} from './folders'
 import {importFile} from './import'
 import {addBook,read,write,library,syncing} from './storage'
-import {syncReading} from './sync'
+import {resetSyncCache,syncReading} from './sync'
 import {getLanguageSettings,uiLocale} from './languages'
 import {messages} from './i18n'
 
@@ -95,6 +95,7 @@ export function useFolders(ready:boolean,refresh:()=>Promise<void>,warn:(s:strin
         setShare(false)
         write('reading-sync','')
         write('folder-records','[]')
+        resetSyncCache()
         setStatus('')
         problem(undefined)
         setName(result.name||'')
@@ -102,6 +103,7 @@ export function useFolders(ready:boolean,refresh:()=>Promise<void>,warn:(s:strin
       }
       if(action==='toggle'){
         if(!write('reading-sync',syncing()?'':'yes'))throw Error()
+        resetSyncCache()
         setShare(syncing())
         setStatus('')
       }

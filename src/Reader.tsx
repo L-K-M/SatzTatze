@@ -191,15 +191,22 @@ export function Reader({entry,ai,book,requested,selected,saved,toggle,jump,warn,
       setBack(origin.page)
     }
     if(origin && (origin.book!==book.id || shows(origin.page))) origin=null
+  },[])
+  // Show the search result once its sheet has closed, on this page or the next.
+  useLayoutEffect(()=>{
     const found=arrival
+    if(menu || !found || !shows(found.page))return
     arrival=null
-    if(!found || !shows(found.page))return
     const line=document.getElementById('line-'+lineAt(found.page,found.index))
     if(!line)return
     const {top,bottom}=line.getBoundingClientRect()
     if(top<0 || bottom>innerHeight-120)line.scrollIntoView({block:'center'})
     highlight(line,found.query)
-  },[])
+    // Enter translates the sentence, and a screen reader reads on from here.
+    // The other keys stay with the page, as after a click.
+    pointed.current=line
+    line.focus({preventScroll:true})
+  },[menu])
   useLayoutEffect(()=>clearHighlight,[])
   useLayoutEffect(()=>{
     if (!progress(book.id,wanted)) warn(m.progressSaveError)
@@ -513,12 +520,6 @@ export function Reader({entry,ai,book,requested,selected,saved,toggle,jump,warn,
       </nav>
     </Dialog>}
     {menu==='find' && <Find key="find" book={book.id} pages={pages} number={start} lang={target} close={()=>setMenu(null)} pick={(p,index,query)=>{
-      if(shows(p)){
-        setMenu(null)
-        const line=document.getElementById('line-'+lineAt(p,index))
-        if(line){highlight(line,query);line.scrollIntoView({block:'nearest'})}
-        return
-      }
       arrival={page:p,index,query}
       goTo(p)
     }}/>}

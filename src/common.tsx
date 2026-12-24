@@ -79,7 +79,10 @@ export function Dialog({title,close,closeLabel,variant='sheet',actions,locked,ch
       // the new sheet that the user just chose from the reader menu.
       finished.current = true
       trackModal(false)
+      // Closing with a result can already have moved the focus to its place on the page.
+      const placed = document.activeElement
       if (el.open) el.close()
+      if (placed instanceof HTMLElement && placed!==document.body && !el.contains(placed)) return placed.focus({preventScroll:true})
       // Return focus to the control that opened the dialog, or to the screen heading if that control is gone.
       const target = last instanceof HTMLElement && last.isConnected ? last : document.querySelector<HTMLElement>('main h1')
       target?.focus({preventScroll:true})

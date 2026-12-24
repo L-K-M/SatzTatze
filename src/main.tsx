@@ -61,6 +61,8 @@ function App() {
   const firstLine=useRef(first)
   const importing=useRef(false)
   const waiting=useRef<File[]>([])
+  // Neither a shortcut nor a drop may import behind an open dialog.
+  const canImport=()=>!document.querySelector('dialog[open]')
   const entry=entries.find(e=>e.id===id)
   const notify=(text:string,action?:Note['action'])=>setNote({id:++notes,text,action})
   const warn=(text:string)=>text?notify(text):setNote(null)
@@ -112,7 +114,9 @@ function App() {
     window.addEventListener('storage',storage)
     window.addEventListener('hashchange',onRoute)
     const importShortcut=(e:KeyboardEvent)=>{
-      if((e.ctrlKey||e.metaKey)&&e.key==='o'){e.preventDefault();input.current?.click()}
+      if(e.defaultPrevented || e.altKey || e.shiftKey || !(e.ctrlKey||e.metaKey) || e.key!=='o')return
+      e.preventDefault()
+      if(!e.repeat)input.current?.click()
     }
     window.addEventListener('keydown',importShortcut)
     const menuCommand=(e:Event)=>{if((e as CustomEvent).detail==='settings')showSettings(true)}
@@ -153,7 +157,8 @@ function App() {
   useEffect(()=>{
     if(!ready)return
     const heading=document.querySelector<HTMLElement>('main h1')
-    if(heading && !firstLine.current) heading.focus({preventScroll:true})
+    // A search result has already moved the focus to its sentence.
+    if(heading && !firstLine.current && !document.activeElement?.matches('.sentence')) heading.focus({preventScroll:true})
   },[book,route,ready])
   async function add(list:File[]) {
     // Files chosen or dropped during an import wait for their turn.
@@ -252,9 +257,12 @@ function App() {
   return <div class={view==='read'?'app reading':'app'} onDragOver={e=>{
       // Covers and links can be dragged too. Only files can be imported.
       if(!e.dataTransfer?.types.includes('Files'))return
-      e.preventDefault();setDrag(true)
+      e.preventDefault()
+      const allowed=canImport()
+      e.dataTransfer.dropEffect=allowed?'copy':'none'
+      setDrag(allowed)
     }} onDragLeave={e=>{if(!e.relatedTarget)setDrag(false)}}
-    onDrop={e=>{if(!drag)return;e.preventDefault();setDrag(false);if(e.dataTransfer)void add(Array.from(e.dataTransfer.files))}}>
+    onDrop={e=>{if(!drag)return;e.preventDefault();setDrag(false);if(e.dataTransfer && canImport())void add(Array.from(e.dataTransfer.files))}}>
     <div class="status-scrim" aria-hidden="true"/>
     {view!=='read' && <>
     <a class="rail-brand" href="#shelf" aria-label={m.brandAria} title="SatzTatze"><img alt="" src="./fox.svg"/></a>
@@ -294,6 +302,7 @@ function App() {
     {drag && <div class="drop" aria-hidden="true"><FileUp size={40} strokeWidth={1.75}/>{m.dropEpub}</div>}
     {note && <Snackbar note={note} dismiss={()=>setNote(null)}/>}
     <input ref={input} type="file" hidden multiple accept=".epub,application/epub+zip" aria-label={m.chooseEpub}
+      onClick={e=>{if(!canImport())e.preventDefault()}}
       onChange={e=>{void add(Array.from(e.currentTarget.files||[]));e.currentTarget.value=''}}/>
   </div>
 }

@@ -274,6 +274,28 @@ try{
   await click(upgrade,'nav a[href="#saved"]')
   await check(upgrade,'.saved a[href="#read/fox/0/2"]','旧句子')
   assert.equal(await upgrade.locator('.saved').count(),1,'undo survives sync with a published deletion')
+
+  // One answer over the file limit is left out alone. Older ones still sync.
+  await upgrade.evaluate(async()=>{
+    const db=await new Promise(resolve=>{const r=indexedDB.open('satztatze');r.onsuccess=()=>resolve(r.result)})
+    const tx=db.transaction('lessons','readwrite')
+    tx.objectStore('lessons').put({text:'x'.repeat(9*1024*1024),time:Date.now()},['fox','huge'])
+    tx.objectStore('lessons').put({text:'klein',time:5},['fox','small'])
+    await new Promise(resolve=>{tx.oncomplete=resolve})
+    db.close()
+  })
+  await click(upgrade,'nav a[href="#shelf"]')
+  await sync(upgrade)
+  const mine='satztatze-'+await upgrade.evaluate(()=>localStorage.getItem('sync-device'))+'.json'
+  assert.deepEqual(JSON.parse(folder.get(mine)).answers.map(row=>row[1]),['small'])
+  // Linking a folder again reads its files, even if their names and times are known.
+  await click(upgrade,'.folder-link')
+  await click(upgrade,'.unlink')
+  await click(upgrade,'.choose-folder')
+  await check(upgrade,'.folder-options [role=status]','已检查')
+  reads.length=0
+  await enable(upgrade)
+  assert.ok(reads.some(name=>name.startsWith('satztatze-a')))
   await upgrade.close()
   folder.clear()
   console.log('Legacy removals, conflicting language tags and undo after sync passed')

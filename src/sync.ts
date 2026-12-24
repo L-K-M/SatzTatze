@@ -84,6 +84,9 @@ function wins(incoming:RecordValue,local?:RecordValue){
 const merged=new Map<string,string>()
 let scope='',written:{text:string;size:number;version?:string}|undefined
 
+// Another folder can hold a file with the same name, size and time.
+export function resetSyncCache() {merged.clear();written=undefined;scope=''}
+
 // Some file providers round times to seconds. A file that changed just now can
 // change again without a new time or size, so read it until it has settled.
 function versionOf({stamp,size}:Item) {
@@ -98,7 +101,7 @@ export async function syncReading(items:Item[],books:Set<string>,all=false) {
   const own=deviceFile()
   const state=items.filter(f=>stateName.test(f.name))
   const booksKey=Array.from(allowed).sort().join()
-  if(all || scope!==booksKey){merged.clear();written=undefined;scope=booksKey}
+  if(all || scope!==booksKey){resetSyncCache();scope=booksKey}
   const done=new Map<string,string>()
   const remote:Snapshot={version:current,pages:{},marks:{},answers:[]}
   let previous='',issues=0
@@ -185,13 +188,14 @@ export async function syncReading(items:Item[],books:Set<string>,all=false) {
   for(const [name,version] of done)merged.set(name,version)
 
   // Keep the latest answers within the file budget. Progress and bookmarks
-  // always take priority. Never truncate a JSON file.
+  // always take priority. Never truncate a JSON file. One oversized answer is
+  // left out alone, and a full budget is not a problem with the synced files.
   const encoder=new TextEncoder()
   let budget=8*1024*1024-encoder.encode(JSON.stringify(out)).length
   if(budget<0)throw Error()
   for(const row of Array.from(rows.values()).sort((a,b)=>b[2].time-a[2].time)){
     const size=encoder.encode(JSON.stringify(row)).length+1
-    if(size>budget){issues++;break}
+    if(size>budget)continue
     out.answers.push(row)
     budget-=size
   }
