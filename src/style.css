@@ -393,6 +393,9 @@ html:has(.reading){scroll-padding-block:calc(var(--inset-top) + 8px) calc(var(--
   transition:background-color var(--effects-time),color var(--effects-time)}
 .sentence[aria-expanded=true] span{background:var(--mark);color:var(--on-mark)}
 .playing span{text-decoration:underline 3px var(--primary);text-underline-offset:7px;text-decoration-skip-ink:none}
+/* Words on a card that are still being learned. Known ones lose the dots. */
+.sentence mark{background:none;color:inherit;text-decoration:underline dotted var(--primary) 2px;text-underline-offset:.24em;text-decoration-skip-ink:none}
+.example mark{background:none;color:inherit;font-weight:750}
 @media(hover:hover){.sentence[aria-expanded=false]:hover span{background:var(--surface-high)}}
 
 /* Translation bubble */
