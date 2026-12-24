@@ -45,6 +45,7 @@ export function Library({entries,query,setQuery,pick,busy,ask,href,configure,fol
   const filtered = entries.filter(b=>(b.title+' '+b.author).normalize().toLowerCase().includes(term))
   const imported = entries.some(b=>b.imported)
   const hasStories = entries.some(b=>!b.imported)
+  const empty = !entries.length
   return <main class="screen shelf">
     <header class="screen-head">
       <img class="mascot" src="./fox.svg" alt=""/>
@@ -52,9 +53,9 @@ export function Library({entries,query,setQuery,pick,busy,ask,href,configure,fol
       <button class="icon-btn ai-settings" aria-label={m.translateSettings} title={m.translateSettings} aria-haspopup="dialog" onClick={configure}>
         <Languages size={22}/>
       </button>
-      <button class={'fab import'+(scrolled?' collapsed':'')} onClick={pick} disabled={!!busy} aria-label={busy||m.importEpub}>
+      {!empty && <button class={'fab import'+(scrolled?' collapsed':'')} onClick={pick} disabled={!!busy} aria-label={busy||m.importEpub}>
         {busy ? <Spinner/> : <Plus size={24}/>}<span class="fab-label">{busy||m.importEpub}</span>
-      </button>
+      </button>}
     </header>
     <div class="shelf-tools">
       {(entries.length>0 || query) && <div class="search" role="search">
@@ -63,10 +64,18 @@ export function Library({entries,query,setQuery,pick,busy,ask,href,configure,fol
           aria-keyshortcuts="Meta+F Control+F" placeholder={m.searchPlaceholder} onInput={e=>setQuery(e.currentTarget.value)}/>
         {query && <button class="icon-btn" aria-label={m.clearSearch} onClick={clear}><X size={20}/></button>}
       </div>}
-      {!imported && !query && <p class={'shelf-hint'+(hasStories?' with-stories':'')}>{hasStories?m.shelfHint:m.shelfHintImportOnly}</p>}
+      {hasStories && !imported && !query && <p class="shelf-hint">{m.shelfHint}</p>}
       {folder}
     </div>
     <p class="sr-only" role="status">{term ? filtered.length ? m.foundBooks(filtered.length) : m.notFound : ''}</p>
+    {empty && <div class="empty shelf-empty">
+      <img class="empty-art" src="./fox.svg" alt=""/>
+      <h2>{m.emptyShelfTitle}</h2>
+      <p>{m.emptyShelfText}</p>
+      <button class="btn filled" onClick={pick} disabled={!!busy}>
+        {busy ? <Spinner/> : <Plus size={20}/>}{busy||m.importEpub}
+      </button>
+    </div>}
     {term && !filtered.length && <div class="no-results">
       <p>{m.noResults(query.trim())}</p>
       <button class="btn tonal" onClick={clear}>{m.showAll}</button>

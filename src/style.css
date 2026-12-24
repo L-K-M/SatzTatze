@@ -360,8 +360,7 @@ h1:focus{outline:none}
     border-radius:var(--shape-s);background:var(--surface-container)}
   .shelf-tools .search input{font:var(--body-m)}
   .shelf-tools .search .icon-btn{width:36px;height:36px}
-  .shelf-tools .shelf-hint{flex:auto;margin:0}
-  .shelf-tools .with-stories{display:none}
+  .shelf-tools .shelf-hint{display:none}
   .shelf-tools .folder-link{max-width:50%;min-height:36px;margin-left:auto}
   .shelf-section{margin-top:28px}
   .app:has(.fab.import) .snackbar{bottom:calc(var(--chrome-bottom) + 24px)}
