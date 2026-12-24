@@ -33,6 +33,9 @@ try {
     await fits('dialog[open]')
     await fits('.panel-head button')
     await fits('.ai-save')
+    // WebKit on iOS 26 gives a sheet no height if these start from 0%. No engine
+    // these tests run in does that, so check the rule itself.
+    assert.deepEqual(await page.locator('dialog .panel, dialog .panel-body').evaluateAll(all=>all.map(el=>getComputedStyle(el).flexBasis)),['auto','auto'])
     if(process.env.SNAPSHOTS)await page.screenshot({path:'artifacts/settings-'+width+'.png'})
     await close()
   }

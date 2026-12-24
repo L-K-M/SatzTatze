@@ -544,12 +544,14 @@ dialog{padding:0;border:0;margin:auto;color:var(--on-surface);max-width:none;max
 dialog[open]{display:flex;flex-direction:column}
 dialog::backdrop{background:var(--scrim);animation:fade 240ms var(--effects) both}
 dialog.closing::backdrop{animation:fade-out 190ms var(--effects) both}
-.panel{display:flex;flex-direction:column;min-height:0;flex:1;overflow-wrap:anywhere}
+/* Not flex:1. Its basis of 0% gives a dialog without a set height no height at all
+   in WebKit on iOS 26, so only the backdrop shows. */
+.panel{display:flex;flex-direction:column;min-height:0;flex:1 1 auto;overflow-wrap:anywhere}
 .panel-head{display:flex;align-items:center;gap:8px;flex:none}
 /* EPUB titles can be longer than the screen. Keep the complete title
    scrollable without pushing out the tools or confirmation buttons. */
 .panel-head h2{flex:1;min-width:0;max-height:24vh;max-height:24dvh;overflow:auto;overscroll-behavior:contain}
-.panel-body{overflow:auto;overscroll-behavior:contain;min-height:0;flex:1}
+.panel-body{overflow:auto;overscroll-behavior:contain;min-height:0;flex:1 1 auto}
 .panel-body p{line-height:1.6}
 
 dialog.sheet{margin:auto auto 0;width:min(100%,640px);max-height:min(88vh,calc(100% - var(--inset-top) - 24px));max-height:min(88dvh,calc(100% - var(--inset-top) - 24px));

@@ -23,7 +23,7 @@ struct SatzTatzeApp: App {
                 } message: {
                     Text(NSLocalizedString("receive_failed_message", comment: "Why receiving failed"))
                 }
-                .background(Color(uiColor: .systemBackground).ignoresSafeArea())
+                .background(AppearanceBridge.paper(appearance).ignoresSafeArea())
                 .preferredColorScheme(appearance == "auto" ? nil : appearance == "dark" ? .dark : .light)
         }
     }
@@ -37,6 +37,15 @@ private extension Notification.Name {
 // follow it, also at the next launch.
 private final class AppearanceBridge: NSObject, WKScriptMessageHandler {
     static let key = "appearance"
+
+    // The same as --bg in src/style.css. It shows behind the status bar and the home indicator.
+    static func paper(_ choice: String) -> Color {
+        if choice == "sepia" { return Color(red: 0xf4 / 255, green: 0xec / 255, blue: 0xdb / 255) }
+        return Color(uiColor: UIColor {
+            $0.userInterfaceStyle == .dark ? UIColor(red: 0x0e / 255, green: 0x15 / 255, blue: 0x13 / 255, alpha: 1)
+                : UIColor(red: 0xf4 / 255, green: 0xf8 / 255, blue: 0xf6 / 255, alpha: 1)
+        })
+    }
 
     func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
         guard message.frameInfo.isMainFrame, message.frameInfo.securityOrigin.protocol == ReaderAssets.home.scheme,
