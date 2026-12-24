@@ -403,8 +403,17 @@ html:has(.reading){scroll-padding-block:calc(var(--inset-top) + 8px) calc(var(--
   padding:0 var(--inset-right) var(--inset-bottom) var(--inset-left)}
 .reader-controls{display:grid;grid-template-columns:minmax(48px,1fr) minmax(144px,auto) minmax(48px,1fr);align-items:center;
   max-width:760px;margin:auto;padding:0 max(4px,calc(var(--margin) - 8px))}
-.reader-progress{height:2px;background:var(--surface-highest)}
-.reader-progress i{display:block;height:100%;background:var(--primary);min-width:2px}
+.reader-progress{position:relative;height:2px;background:var(--surface-highest)}
+.reader-progress i{display:block;height:100%;width:var(--at);background:var(--primary);min-width:2px;animation:progress-line var(--spring-time) var(--decelerate)}
+.reader-progress b{position:absolute;top:0;width:2px;height:100%;background:var(--bg)}
+/* The fox walks along the line, one hop per page. */
+.reader-progress img{position:absolute;top:-8px;left:clamp(12px,var(--at),calc(100% - 12px));width:20px;margin-left:-10px;pointer-events:none;
+  animation:progress-walk var(--spring-time) var(--decelerate),progress-hop var(--spring-time) ease-out}
+/* It would cover the edge of a scan. */
+.scan .reader-progress img{display:none}
+@keyframes progress-line{from{width:var(--from)}}
+@keyframes progress-walk{from{left:clamp(12px,var(--from),calc(100% - 12px))}}
+@keyframes progress-hop{40%{transform:translateY(-5px)}}
 .reader-menu,.speak,.scan-action{display:flex;align-items:center;justify-content:center;gap:6px;min-width:48px;min-height:48px;
   padding:0 8px;white-space:nowrap;font:var(--label-l);color:var(--on-surface-variant);border-radius:var(--shape-m)}
 .reader-menu{justify-self:start}

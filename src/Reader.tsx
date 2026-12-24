@@ -21,6 +21,8 @@ type Props = {
 
 // Direction of the last page turn. The next page reads it once to slide in from that side.
 let turned=0
+// Where the fox stood on the progress line, so that it can walk on from there.
+let stood={book:'',at:0}
 
 export function Reader({entry,ai,book,requested,selected,saved,toggle,jump,warn,configure,languages}:Props) {
   const m=messages()
@@ -66,6 +68,14 @@ export function Reader({entry,ai,book,requested,selected,saved,toggle,jump,warn,
       if(typeof mode==='object')setMode('image')
     }
   },[ai,pair.key])
+  const at=100*(number+1)/pages.length
+  const [from]=useState(()=>stood.book===book.id?stood.at:at)
+  useLayoutEffect(()=>{stood={book:book.id,at}},[])
+  // A gap where each chapter starts. Too many would only look like a dotted line.
+  const starts=useMemo(()=>{
+    const all=pages.flatMap((p,i)=>i && p.chapter!==pages[i-1].chapter?[100*i/pages.length]:[])
+    return all.length>40?[]:all
+  },[pages])
   const audioSession=useRef(0)
   const article=useRef<HTMLElement>(null)
   const [zoomed,setZoomed]=useState(()=>(window.visualViewport?.scale??1)>1.01)
@@ -247,7 +257,9 @@ export function Reader({entry,ai,book,requested,selected,saved,toggle,jump,warn,
       {last && !scan && <p class="the-end"><img src="./fox.svg" alt=""/>{m.endOfBook}</p>}
     </article>
     <footer class="dock">
-      <div class="reader-progress" aria-hidden="true"><i style={{width:100*(number+1)/pages.length+'%'}}/></div>
+      <div class="reader-progress" aria-hidden="true" style={{'--at':at+'%','--from':from+'%'}}>
+        <i/>{starts.map(start=><b key={start} style={{left:start+'%'}}/>)}<img src="./fox.svg" alt=""/>
+      </div>
       <div class="reader-controls">
         <button ref={tools} class="reader-menu" aria-label={m.menu} aria-haspopup="dialog" onClick={()=>{if(busy)setMode('image');setMenu('tools')}}>
           <img src="./fox.svg" alt=""/><span>{m.menu}</span>
