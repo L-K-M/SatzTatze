@@ -263,6 +263,13 @@ function Review({current:c,round,pair,advance,leave,notify}:ReviewProps){
     }
   },[shown])
   useEffect(()=>()=>stop(),[])
+  useEffect(()=>{
+    if(!shown||round.free)return
+    const update=()=>setTime(Date.now())
+    const timer=window.setInterval(update,60000)
+    window.addEventListener('focus',update)
+    return ()=>{window.clearInterval(timer);window.removeEventListener('focus',update)}
+  },[shown,round.free])
   useLayoutEffect(()=>{
     const keys=(e:KeyboardEvent)=>{
       if(e.repeat||e.altKey||e.metaKey||e.ctrlKey||e.defaultPrevented||document.querySelector('dialog[open]'))return
