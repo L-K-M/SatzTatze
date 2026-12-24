@@ -5,7 +5,11 @@ import assert from 'node:assert/strict'
 
 const server=await preview({preview:{host:'127.0.0.1'}})
 const browser=await chromium.launch({executablePath:process.env.CHROME})
-const folder=new Map(),inbox=new Map(),errors=[]
+const folder=new Map(),inbox=new Map(),errors=[],reads=[]
+// A write in the past, so that unchanged files count as settled.
+const stamps=new WeakMap()
+let clock=Date.now()-3600000
+const stamp=data=>{if(!stamps.has(data))stamps.set(data,String(clock+=1000));return stamps.get(data)}
 const book=epub('Im Park','Wir liefen zur Bank. Dort setzten wir uns hin.')
 folder.set('Park.epub',book.buffer)
 const answer='我们跑向长椅。'
@@ -24,7 +28,8 @@ async function device(platform,width) {
     if(op==='unlink')chosen=false
     if(['choose','status','unlink'].includes(op))return {name:chosen?'Familie':''}
     assert.ok(chosen||incoming)
-    if(op==='list')return {files:[...store].map(([name,data])=>({name,size:data.length,stamp:String(data.length)}))}
+    if(op==='list')return {files:[...store].map(([name,data])=>({name,size:data.length,stamp:stamp(data)}))}
+    if(op==='read')reads.push(name)
     if(op==='read')return {data:store.get(name).subarray(offset,offset+262144).toString('base64')}
     if(op==='write'){
       assert.ok(!incoming)
@@ -152,6 +157,28 @@ try{
   await a.locator('.reader[aria-label="Per Mail"]').waitFor()
   assert.equal(inbox.size,0)
   assert.equal(folder.size,4)
+  // A page turn publishes the new position without reading unchanged files, and
+  // a folder check keeps the covers that are already on screen.
+  const own='satztatze-'+await a.evaluate(()=>localStorage.getItem('sync-device'))+'.json'
+  const written=async(count)=>{
+    for(let i=0;i<60 && JSON.parse(folder.get(own)).pages[await a.evaluate(()=>localStorage.getItem('last'))]?.[0]!==count;i++)await a.waitForTimeout(100)
+    assert.equal(JSON.parse(folder.get(own)).pages[await a.evaluate(()=>localStorage.getItem('last'))]?.[0],count)
+  }
+  folder.set('Mail.epub',shared.buffer)
+  await rerun(a)
+  await written(0)
+  reads.length=0
+  await click(a,'.next')
+  await written(1)
+  assert.deepEqual(reads,[])
+  await click(a,'.reader-menu')
+  await click(a,'nav a[href="#shelf"]')
+  await a.locator('.tile.imported img').first().waitFor()
+  const covers=()=>a.locator('.tile.imported img').evaluateAll(all=>all.map(img=>img.src))
+  const before=await covers()
+  await sync(a)
+  assert.ok(reads.length>1,'Check now reads every file again')
+  assert.ok(before.length && (await covers()).every((src,i)=>src===before[i]))
   await a.close()
   await b.close()
 

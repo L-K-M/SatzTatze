@@ -78,16 +78,45 @@ function wins(incoming:RecordValue,local?:RecordValue){
   return typeof incoming==='number' && typeof local!=='number'
 }
 
-export async function syncReading(items:Item[],books:Set<string>) {
+// A page turn triggers a sync, and each device's file can hold 8 MiB. Skip files
+// that did not change since a completed merge: their entries are already in the
+// local stores. A different set of books needs every file again.
+const merged=new Map<string,string>()
+let scope='',written:{text:string;size:number;version?:string}|undefined
+
+// Some file providers round times to seconds. A file that changed just now can
+// change again without a new time or size, so read it until it has settled.
+function versionOf({stamp,size}:Item) {
+  const time=Number(stamp)
+  if(!(time>0))return ''
+  const age=Date.now()-(time<1e11?time*1000:time)
+  return age>=0 && age<120000?'':stamp+'/'+size
+}
+
+export async function syncReading(items:Item[],books:Set<string>,all=false) {
   const allowed=new Set([...shelf.map(e=>e.id),...books])
   const own=deviceFile()
+  const state=items.filter(f=>stateName.test(f.name))
+  const booksKey=Array.from(allowed).sort().join()
+  if(all || scope!==booksKey){merged.clear();written=undefined;scope=booksKey}
+  const done=new Map<string,string>()
   const remote:Snapshot={version:current,pages:{},marks:{},answers:[]}
   let previous='',issues=0
-  for(const item of items.filter(f=>stateName.test(f.name))){
+  for(const item of state){
+    const version=versionOf(item)
+    // Only this device writes its own file. Read it again if it is not the one
+    // written last, for example after a storage provider restored an old copy.
+    if(item.name===own && written?.size===item.size && (written.version??item.stamp)===item.stamp) {
+      previous=written.text
+      written.version=item.stamp
+      continue
+    }
+    if(item.name!==own && version && merged.get(item.name)===version)continue
     try {
       const text=await (await readFile(item)).text()
       if(item.name===own)previous=text
       const snapshot=decode(text,allowed)
+      if(version)done.set(item.name,version)
       for(const [id,p] of Object.entries(snapshot.pages)){
         if(!remote.pages[id]||p[1]>remote.pages[id][1])remote.pages[id]=p
       }
@@ -152,6 +181,9 @@ export async function syncReading(items:Item[],books:Set<string>) {
     if(page!==null && validPage(+page))out.pages[id]=[+page,Number(read('read-at-'+id))||1]
   }
 
+  // The merge is complete. From here on only this device's file can fail.
+  for(const [name,version] of done)merged.set(name,version)
+
   // Keep the latest answers within the file budget. Progress and bookmarks
   // always take priority. Never truncate a JSON file.
   const encoder=new TextEncoder()
@@ -164,6 +196,9 @@ export async function syncReading(items:Item[],books:Set<string>) {
     budget-=size
   }
   const text=JSON.stringify(out)
-  if(text!==previous && syncing())await command({op:'write',name:own,text})
+  if(text!==previous && syncing()) {
+    await command({op:'write',name:own,text})
+    written={text,size:encoder.encode(text).length}
+  }
   return issues
 }

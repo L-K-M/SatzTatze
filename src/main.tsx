@@ -60,7 +60,13 @@ function App() {
   async function refresh(){
     const db=await library
     const imported=(await db.getAll('shelf')).sort((a,b)=>b.imported!-a.imported!)
-    setImported(imported)
+    // Folder checks run every 45 seconds. Keep the entry objects of unchanged
+    // books, because a new cover Blob would load every cover again.
+    setImported(old=>{
+      const known=new Map(old.map(e=>[e.id,e]))
+      const next=imported.map(e=>known.get(e.id)?.imported===e.imported?known.get(e.id)!:e)
+      return next.length===old.length && next.every((e,i)=>e===old[i])?old:next
+    })
     await reloadSaved()
   }
   const folder=useFolders(ready,refresh,warn)
