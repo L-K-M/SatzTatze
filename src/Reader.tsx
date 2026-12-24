@@ -1,8 +1,9 @@
 import {useState,useEffect,useLayoutEffect,useRef,useMemo} from 'preact/hooks'
 import {Layers, List, Star, Type, Play, Square, ChevronRight, ChevronLeft, Pointer, LibraryBig, Languages, Bookmark, MonitorSmartphone, ScanText, Image as ImageIcon} from 'lucide-preact'
-import {paginate, savedKey as makeSavedKey, bookmarkKey as makeBookmarkKey, type Book, type Entry, type Sentence, type Saved} from './books'
+import {savedKey as makeSavedKey, bookmarkKey as makeBookmarkKey, type Book, type Entry, type Sentence, type Saved} from './books'
 import {DueBadge} from './DueBadge'
 import {Answer} from './Answer'
+import {layout,type Frame} from './spread'
 import type {Config} from './ai'
 import {read,write,progress} from './storage'
 import {say,stop} from './audio'
@@ -19,6 +20,13 @@ type Props = {
   toggle:(value:Saved)=>void; jump:(page:number)=>void; warn:(message:string)=>void; configure:()=>void
 }
 
+// The space for text on a tablet or computer. Phones show one page at a time,
+// where the browser's own bars change the height while scrolling.
+function measure() {
+  if(innerWidth<600 || innerHeight<500) return null
+  return {width:Math.min(760,innerWidth)-48,height:innerHeight-86}
+}
+
 // Direction of the last page turn. The next page reads it once to slide in from that side.
 let turned=0
 
@@ -32,9 +40,28 @@ export function Reader({entry,ai,book,requested,selected,saved,toggle,jump,warn,
   const nativeWord=native.code==='zh-Hans'||native.code==='zh-Hant'?'中文':nativeName
   const voiceError=m.voiceError(targetName)
   const levels=[m.sizeSmall,m.sizeMedium,m.sizeLarge,m.sizeXLarge]
-  const pages=useMemo(()=>paginate(book),[book])
-  const number = Math.max(0,Math.min(requested,pages.length-1))
-  const original=pages[number]
+  const [size,setSize]=useState(()=>Math.min(3,Math.max(0,Number(read('size')??1)||0)))
+  const [room,setRoom]=useState(measure)
+  // The illustrated stories keep their five sentences to a page.
+  const frame=useMemo<Frame|null>(()=>entry.imported && room ? {...room,level:size} : null,[entry,room,size])
+  const {pages,spreads}=layout(book,frame)
+  const wanted = Math.max(0,Math.min(requested,pages.length-1))
+  // `number` counts spreads. `wanted` and `start` are pages, which is what gets stored.
+  const spreadOf=(page:number)=>{
+    let low=0,high=spreads.length-1
+    while(low<high) {const mid=(low+high+1)>>1; if(spreads[mid].start<=page)low=mid; else high=mid-1}
+    return low
+  }
+  const number=spreadOf(wanted)
+  const {start,count}=spreads[number]
+  const original=useMemo(()=>count===1 ? pages[start] :
+    {chapter:pages[start].chapter,lines:pages.slice(start,start+count).flatMap(p=>p.lines)},[pages,start,count])
+  // The page and the position on it for a line on screen.
+  const place=(line:number):[number,number]=>{
+    let page=start
+    while(page<start+count-1 && line>=pages[page].lines.length) line-=pages[page++].lines.length
+    return [page,line]
+  }
   const first=original.lines[0]
   const picture=!first.text && first.image ? book.images[first.image] : undefined
   const [mode,setMode]=useState<'image'|'text'|ScanTap>(picture && selected>=0?'text':'image')
@@ -44,13 +71,12 @@ export function Reader({entry,ai,book,requested,selected,saved,toggle,jump,warn,
   const page=recognized ? {...original,lines:recognized.lines} : original
   const source=book.chapters[page.chapter]
   const chapter=recognized ? {...source,lines:recognized.lines} : source
-  const opening = number===0 || pages[number-1].chapter!==page.chapter
-  const last = number===pages.length-1
+  const opening = start===0 || pages[start-1].chapter!==page.chapter
+  const last = number===spreads.length-1
   const [enter]=useState(()=>{const from=turned; turned=0; return from})
   const [menu,setMenu]=useState<'tools'|'toc'|'size'|null>(null)
-  const [size,setSize]=useState(()=>Math.min(3,Math.max(0,Number(read('size')??1)||0)))
   const [serif,setSerif]=useState(()=>read('font')!=='sans')
-  const [active,setActive]=useState(selected)
+  const [active,setActive]=useState(()=>selected<0 ? selected : pages.slice(start,wanted).reduce((sum,p)=>sum+p.lines.length,selected))
   const [playing,setPlaying]=useState(-1)
   const [reading,setReading]=useState(false)
   const [hinted,setHinted]=useState(()=>!!read('tapped'))
@@ -79,15 +105,16 @@ export function Reader({entry,ai,book,requested,selected,saved,toggle,jump,warn,
   const tools=useRef<HTMLButtonElement>(null)
   const swipe=useRef<{x:number;y:number;t:number;id:number;moving:boolean}|null>(null)
   const swiped=useRef(-1e9)
-  const key=book.id+'/'+number+'/'+active
-  const savedRecordKey=makeSavedKey(book.id,number,active,false,pair.key)
+  const [activePage,activeLine]=place(active)
+  const key=book.id+'/'+activePage+'/'+activeLine
+  const savedRecordKey=makeSavedKey(book.id,activePage,activeLine,false,pair.key)
   const star=saved.find(s=>s.key===savedRecordKey && (!recognized || s.text===page.lines[active]?.text))
-  const bookmarkKey=makeBookmarkKey(book.id,number)
-  const bookmark=saved.find(s=>s.key===bookmarkKey)
-  const toggleBookmark=()=>toggle(bookmark??{key:bookmarkKey,bookmark:true,book:book.id,page:number,index:-1,
-    text:original.lines[0].text||m.pageFallback(number+1),translation:'',pair:pair.key,date:Date.now()})
+  const bookmarkKey=makeBookmarkKey(book.id,start)
+  const bookmark=saved.find(s=>s.bookmark && s.book===book.id && s.page>=start && s.page<start+count)
+  const toggleBookmark=()=>toggle(bookmark??{key:bookmarkKey,bookmark:true,book:book.id,page:start,index:-1,
+    text:original.lines[0].text||m.pageFallback(start+1),translation:'',pair:pair.key,date:Date.now()})
   // The page saved by another device through the synced folder, if it differs from this one.
-  const [remote,setRemote]=useState(number)
+  const [remote,setRemote]=useState(wanted)
   function silence() {
     ++audioSession.current
     stop()
@@ -96,19 +123,37 @@ export function Reader({entry,ai,book,requested,selected,saved,toggle,jump,warn,
   }
   useEffect(()=>()=>{ ++audioSession.current; stop() },[])
   useLayoutEffect(()=>{
-    if (!progress(book.id,number)) warn(m.progressSaveError)
+    if (!progress(book.id,wanted)) warn(m.progressSaveError)
     write('pages-'+book.id,String(pages.length))
     write('last',book.id)
     write('started','yes')
-  },[number,book.id])
+  },[wanted,book.id])
   useLayoutEffect(()=>{
-    setRemote(Number(read('page-'+book.id)??number))
-  },[saved,number,book.id])
-  function go(pageNumber:number) {
-    if(pageNumber<0 || pageNumber>=pages.length || pageNumber===number) return
-    turned=pageNumber>number?1:-1
-    jump(pageNumber)
+    setRemote(Number(read('page-'+book.id)??wanted))
+  },[saved,wanted,book.id])
+  function go(next:number) {
+    if(next<0 || next>=spreads.length || next===number) return
+    turned=next>number?1:-1
+    jump(spreads[next].start)
   }
+  // A resize or another text size changes how much fits. Closing the open
+  // translation avoids moving it to a different sentence.
+  const shape=useRef(start+'/'+count)
+  useLayoutEffect(()=>{
+    let timer:number|undefined
+    const resize=()=>{clearTimeout(timer); timer=window.setTimeout(()=>setRoom(old=>{
+      const next=measure()
+      return old?.width===next?.width && old?.height===next?.height?old:next
+    }),120)}
+    window.addEventListener('resize',resize)
+    return ()=>{clearTimeout(timer); window.removeEventListener('resize',resize)}
+  },[])
+  useLayoutEffect(()=>{
+    if(shape.current===start+'/'+count)return
+    shape.current=start+'/'+count
+    silence()
+    setActive(-1)
+  },[start,count])
   useEffect(()=>{
     function keydown(e:KeyboardEvent) {
       if(menu || document.querySelector('dialog[open]') || e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey) return
@@ -155,7 +200,7 @@ export function Reader({entry,ai,book,requested,selected,saved,toggle,jump,warn,
   function answer(item:Sentence,i:number) {
     return <Answer key={key+'/'+pair.key} {...{entry,chapter,item,ai,pair}} tapped={tapped.current} saved={star}
       silence={silence} playing={playing===i} listen={()=>listen(i)} inline={!scan}
-      save={(translation,origin)=>toggle(star??{key:makeSavedKey(book.id,number,i,false,pair.key),book:book.id,page:number,index:i,text:item.text,translation,origin,pair:pair.key,date:Date.now()})}/>
+      save={(translation,origin)=>toggle(star??{key:makeSavedKey(book.id,...place(i),false,pair.key),book:book.id,page:place(i)[0],index:place(i)[1],text:item.text,translation,origin,pair:pair.key,date:Date.now()})}/>
   }
   // A horizontal swipe on the page turns it. Vertical movement keeps scrolling,
   // and swipes from the screen edges are left to the system back gesture.
@@ -195,7 +240,7 @@ export function Reader({entry,ai,book,requested,selected,saved,toggle,jump,warn,
     const fast=Math.abs(dx)/Math.max(1,e.timeStamp-s.t)>.45
     if(e.type==='pointerup' && (Math.abs(dx)>72 || (Math.abs(dx)>32 && fast))) go(number+(dx<0?1:-1))
   }
-  const goTo=(p:number)=>{setMenu(null); go(p)}
+  const goTo=(p:number)=>{setMenu(null); if(p>=0 && p<pages.length) go(spreadOf(p))}
   const pickSize=(value:number)=>{setSize(value); write('size',String(value))}
   // Reserve taps on text for translation. Blank paper uses Leaflit's edge
   // turns and centre menu, with the same actions always reachable by button.
@@ -219,8 +264,8 @@ export function Reader({entry,ai,book,requested,selected,saved,toggle,jump,warn,
   return <main class={'reader'+(scan?' scan':'')+(zoomed?' zoomed':'')} aria-label={entry.title}
     onPointerDown={swipeStart} onPointerMove={swipeMove} onPointerUp={swipeEnd} onPointerCancel={swipeEnd}
     onClick={tapPage} onClickCapture={e=>{if(e.detail && e.timeStamp-swiped.current<400){e.stopPropagation();e.preventDefault()}}}>
-    {remote!==number && remote>=0 && remote<pages.length && read('page-'+book.id)!==null &&
-      <button class="btn tonal resume-sync" onClick={()=>go(remote)}>
+    {(remote<start || remote>=start+count) && remote>=0 && remote<pages.length && read('page-'+book.id)!==null &&
+      <button class="btn tonal resume-sync" onClick={()=>go(spreadOf(remote))}>
         <MonitorSmartphone size={20}/>{m.resumeOtherPage(remote+1)}
       </button>}
     <article ref={article} class={'page'+(serif?'':' sans')+(enter>0?' from-next':enter<0?' from-prev':'')} style={{'--level':size}}>
@@ -234,7 +279,7 @@ export function Reader({entry,ai,book,requested,selected,saved,toggle,jump,warn,
         : !scan && !hinted && <p class="hint"><Pointer size={18}/>{m.hintTap(nativeWord)}</p>}
       <div class="passage">
         {(scan?original:page).lines.map((item:Sentence,i:number)=><div class="line" key={i}>
-          {item.image && <Picture blob={book.images[item.image]} alt={scan?m.pageAlt(number+1):m.illustrationAlt}/>}
+          {item.image && <Picture blob={book.images[item.image]} alt={scan?m.pageAlt(start+1):m.illustrationAlt}/>}
           {scan && recognized?.lines[active] && <ScanAnswer key={key+'/'+pair.key} scan={recognized} index={active} lang={target.code}
             close={()=>{silence();setActive(-1)}}>{answer(recognized.lines[active],active)}</ScanAnswer>}
           {item.text && <button id={'line-'+i} lang={target.code} dir={target.dir??'ltr'} aria-expanded={active===i}
@@ -247,15 +292,15 @@ export function Reader({entry,ai,book,requested,selected,saved,toggle,jump,warn,
       {last && !scan && <p class="the-end"><img src="./fox.svg" alt=""/>{m.endOfBook}</p>}
     </article>
     <footer class="dock">
-      <div class="reader-progress" aria-hidden="true"><i style={{width:100*(number+1)/pages.length+'%'}}/></div>
+      <div class="reader-progress" aria-hidden="true"><i style={{width:100*(start+count)/pages.length+'%'}}/></div>
       <div class="reader-controls">
         <button ref={tools} class="reader-menu" aria-label={m.menu} aria-haspopup="dialog" onClick={()=>{if(busy)setMode('image');setMenu('tools')}}>
           <img src="./fox.svg" alt=""/><span>{m.menu}</span>
         </button>
         <div class="toolbar" role="group" aria-label={m.pageTurnGroup}>
           <button class="icon-btn turn prev" disabled={!number} aria-label={m.prevPage} onClick={()=>go(number-1)}><ChevronLeft/></button>
-          <button class="pageNumber" aria-haspopup="dialog" aria-label={m.pageCountAria(number+1,pages.length)}
-            onClick={()=>{if(busy)setMode('image');setMenu('toc')}}><b>{number+1}</b> <span>/ {pages.length}</span></button>
+          <button class="pageNumber" aria-haspopup="dialog" aria-label={m.pageCountAria(count>1?`${start+1}–${start+count}`:start+1,pages.length)}
+            onClick={()=>{if(busy)setMode('image');setMenu('toc')}}><b>{start+1}{count>1 && '–'+(start+count)}</b> <span>/ {pages.length}</span></button>
           {last ? <a class="icon-btn turn next" aria-label={m.backToShelf} title={m.backToShelf} href="#shelf"><LibraryBig size={22}/></a>
             : <button class="icon-btn turn next" aria-label={m.nextPage} onClick={()=>go(number+1)}><ChevronRight/></button>}
         </div>
@@ -296,7 +341,7 @@ export function Reader({entry,ai,book,requested,selected,saved,toggle,jump,warn,
     {menu==='toc' && <Dialog title={m.tocTitle} close={()=>setMenu(null)}>
       <form class="jump" onSubmit={e=>{e.preventDefault();goTo(Number(new FormData(e.currentTarget).get('p'))-1)}}>
         <label>{m.jumpToPage}<input name="p" type="number" inputMode="numeric" enterKeyHint="go" required min={1} max={pages.length}
-          defaultValue={number+1}/>{m.pageUnit}</label>
+          defaultValue={start+1}/>{m.pageUnit}</label>
         <span class="of">{m.ofPages(pages.length)}</span>
         <button class="btn tonal">{m.jump}</button>
       </form>
