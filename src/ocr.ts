@@ -66,6 +66,52 @@ async function raster(blob:Blob) {
   } finally {URL.revokeObjectURL(url)}
 }
 
+// Starting a worker compiles the engine and loads the language data again.
+// Keep the last worker alive while a book is being read and release it after a
+// quiet minute, so the second and later pages do not pay for it again.
+const IDLE_MS=60000
+let shared:{code:string;worker:Worker;idle?:number}|undefined
+let busy=false
+// Progress and errors of the page that currently owns the shared worker.
+let owner:{signal:AbortSignal;report?:(value:number)=>void}|undefined
+
+async function release() {
+  const current=shared
+  shared=undefined
+  owner=undefined
+  if(!current)return
+  if(current.idle!==undefined)clearTimeout(current.idle)
+  await current.worker.terminate().catch(()=>{})
+}
+
+function park() {
+  if(!shared||shared.idle!==undefined)return
+  shared.idle=window.setTimeout(()=>{void release()},IDLE_MS)
+}
+
+async function acquire(code:string,signal:AbortSignal,report?:(value:number)=>void) {
+  if(shared&&(shared.code!==code||busy))await release()
+  if(!shared){
+    const core=await simd()?'tesseract-core-simd-lstm':'tesseract-core-lstm'
+    const worker=await createWorker(code,OEM.LSTM_ONLY,{
+      workerPath:'./ocr/worker.min.js',workerBlobURL:false,corePath:'./ocr/'+core+'.js',
+      langPath:'./ocr',gzip:false,cacheMethod:'none',errorHandler:()=>{void release()},
+      logger:({status,progress})=>{
+        // Initializing the engine and loading language data each have their
+        // own 0–100% cycle. Only report progress for the page itself.
+        if(owner&&!owner.signal.aborted&&status==='recognizing text'&&progress>0)
+          owner.report?.(Math.min(1,progress))
+      }
+    })
+    await worker.setParameters({tessedit_pageseg_mode:PSM.AUTO})
+    shared={code,worker}
+  }
+  if(shared.idle!==undefined){clearTimeout(shared.idle);shared.idle=undefined}
+  owner={signal,report}
+  busy=true
+  return shared.worker
+}
+
 export async function recognizePage(blob:Blob,signal:AbortSignal,onProgress?:(value:number)=>void,langCode='de') {
   const lang=language(langCode)??language('de')!
   if(!lang.ocr||!lang.ocrBundled)throw Error('ocr-unavailable')
@@ -74,6 +120,7 @@ export async function recognizePage(blob:Blob,signal:AbortSignal,onProgress?:(va
   if(cached&&cached.lang===lang.code)return cached.scan
   let worker:Worker|undefined
   let finished=false
+  let served=false
   let timer:number|undefined
   const cancel=new AbortController()
   const stop=()=>cancel.abort()
@@ -83,21 +130,11 @@ export async function recognizePage(blob:Blob,signal:AbortSignal,onProgress?:(va
     timer=window.setTimeout(stop,60000)
   })
   async function webScan(image:HTMLCanvasElement) {
-    const core=await simd()?'tesseract-core-simd-lstm':'tesseract-core-lstm'
     if(cancel.signal.aborted)throw Error('cancelled')
-    worker=await createWorker(ocrCode as string,OEM.LSTM_ONLY,{
-      workerPath:'./ocr/worker.min.js',workerBlobURL:false,corePath:'./ocr/'+core+'.js',
-      langPath:'./ocr',gzip:false,cacheMethod:'none',errorHandler:stop,
-      logger:({status,progress})=>{
-        // Initializing the engine and loading language data each have their
-        // own 0–100% cycle. Only report progress for the page itself.
-        if(!finished && !signal.aborted && status==='recognizing text' && progress>0)
-          onProgress?.(Math.min(1,progress))
-      }
-    })
-    if(finished){await worker.terminate();throw Error('cancelled')}
-    await worker.setParameters({tessedit_pageseg_mode:PSM.AUTO})
+    worker=await acquire(ocrCode as string,cancel.signal,onProgress)
+    if(finished||cancel.signal.aborted){await release();throw Error('cancelled')}
     const result=await worker.recognize(image,{},{blocks:true})
+    served=true
     return (result.data.blocks??[]).flatMap(block=>block.paragraphs)
   }
   async function run() {
@@ -117,6 +154,12 @@ export async function recognizePage(blob:Blob,signal:AbortSignal,onProgress?:(va
     finished=true
     clearTimeout(timer)
     signal.removeEventListener('abort',stop)
-    await worker?.terminate()
+    // A page that finished leaves the worker ready for the next one. A page
+    // that was cancelled or failed may have left it mid-job: end it.
+    if(worker){
+      busy=false
+      if(served&&!cancel.signal.aborted)park()
+      else await release()
+    }
   }
 }
