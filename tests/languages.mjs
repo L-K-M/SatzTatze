@@ -291,6 +291,7 @@ try {
   await click('.next')
   await check('h1','Größe')
   await check('.sentence','Zwölf Bäume.')
+  assert.deepEqual(await page.locator('.sentence').allInnerTexts(),['Zwölf Bäume.'])
   console.log('Declared encodings, three-letter language codes, tables and footnote links passed')
   assert.deepEqual(errors,[])
 } finally {await browser.close();await server.close()}

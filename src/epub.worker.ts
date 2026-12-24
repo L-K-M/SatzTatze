@@ -36,7 +36,7 @@ function decode(data:Uint8Array) {
   if (data[0]===255 && data[1]===254) return new TextDecoder('utf-16le').decode(data)
   if (data[0]===254 && data[1]===255) return new TextDecoder('utf-16be').decode(data)
   if (data[0]===239 && data[1]===187 && data[2]===191) return new TextDecoder().decode(data)
-  const start = new TextDecoder('latin1').decode(data.subarray(0,1024))
+  const start = new TextDecoder('latin1').decode(data.subarray(0,4096))
   const name = (/^\s*<\?xml[^>]*?encoding\s*=\s*["']([\w.:-]+)/i.exec(start) ?? /<meta[^>]*?charset\s*=\s*["']?([\w.:-]+)/i.exec(start))?.[1]
   try {
     // Many files declare one encoding and are saved as UTF-8 all the same.
@@ -49,8 +49,8 @@ function decode(data:Uint8Array) {
 // A footnote number is a link, not part of the sentence: "Haus.3 Dann" would
 // otherwise be read, translated and spoken with the number.
 const noteLink = (el:Element) => tag(el)==='a' && (/(^|\s)(noteref|annoref)(\s|$)/.test(el.attribs['epub:type'] ?? '') ||
-  el.attribs.role==='doc-noteref' || (/#/.test(el.attribs.href ?? '') && /^[\s\[(]*(\d{1,4}|[*†‡]+)[\])\s]*$/.test(textContent(el)) &&
-    (el.parent && isTag(el.parent) && tag(el.parent)==='sup' || el.children.some(child=>isTag(child) && tag(child)==='sup'))))
+  el.attribs.role==='doc-noteref' || (/#/.test(el.attribs.href ?? '') && /^[\s\[(]*([\d¹²³⁰⁴-⁹]{1,4}|[*†‡]+|[a-z])[.\])\s]*$/.test(textContent(el)) &&
+    (/(^|\s)(footnote|endnote|noteref|fnanchor|fnref)/i.test(el.attribs.class ?? '') || el.parent && isTag(el.parent) && tag(el.parent)==='sup' || el.children.some(child=>isTag(child) && tag(child)==='sup'))))
 type Mark = {title:string; fragment:string}
 const fragment = (link:string) => {
   const part = link.split('#')[1] ?? ''
