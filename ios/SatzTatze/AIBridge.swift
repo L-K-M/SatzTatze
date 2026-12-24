@@ -66,7 +66,9 @@ final class AIBridge: NSObject, WKScriptMessageHandlerWithReply {
         return URL(string: String(url.absoluteString.dropLast(suffix.count)) + "/" + catalog)
     }
 
-    private func request(_ data: [String: Any], _ url: URL, _ binding: Data) async throws -> [String: Any] {
+    // Off the main actor: sealing and opening a key touches the Keychain, which
+    // can block for tens of milliseconds on every translation and model list.
+    private nonisolated func request(_ data: [String: Any], _ url: URL, _ binding: Data) async throws -> [String: Any] {
         var token = data["key"] as? String ?? ""
         var req = URLRequest(url: url)
         if let catalog = data["catalog"] as? String {
@@ -109,14 +111,16 @@ final class AIBridge: NSObject, WKScriptMessageHandlerWithReply {
         config.timeoutIntervalForResource = 20
         let session = URLSession(configuration: config, delegate: NoRedirects(), delegateQueue: nil)
         defer { session.invalidateAndCancel() }
-        let (bytes, response) = try await session.bytes(for: req)
+        // A download writes the body to a file instead of handing it over one
+        // byte at a time: a large model list is megabytes, and the size is
+        // checked before the file is read into memory.
+        let (file, response) = try await session.download(for: req)
         let status = (response as? HTTPURLResponse)?.statusCode ?? 0
         guard status == 200 else { return ["status": status] }
-        var payload = Data()
-        for try await byte in bytes {
-            guard payload.count < limit else { return ["status": 502] }
-            payload.append(byte)
-        }
+        let size = (try? FileManager.default.attributesOfItem(atPath: file.path)[.size] as? Int) ?? 0
+        guard size > 0, size <= limit else { return ["status": 502] }
+        let payload = try Data(contentsOf: file)
+        guard payload.count <= limit else { return ["status": 502] }
         return ["status": status, "text": String(decoding: payload, as: UTF8.self)]
     }
 }
