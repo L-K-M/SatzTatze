@@ -6,6 +6,7 @@ final class SpeechBridge: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerD
     private weak var reader: WKWebView?
     private let voice = AVSpeechSynthesizer()
     private var current: (utterance: AVSpeechUtterance, id: Int)?
+    private var rate: Float = 0.82
 
     static func attach(to reader: WKWebView) {
         let bridge = SpeechBridge()
@@ -16,6 +17,7 @@ final class SpeechBridge: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerD
         let source = """
             window.SatzTatzeAudio = {
               speak: (text,id,lang) => window.webkit.messageHandlers.speech.postMessage({text,id,lang}),
+              rate: value => window.webkit.messageHandlers.speech.postMessage({rate:value}),
               stop: () => window.webkit.messageHandlers.speech.postMessage({})
             }
             """
@@ -27,6 +29,10 @@ final class SpeechBridge: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerD
               message.frameInfo.securityOrigin.protocol == ReaderAssets.home.scheme,
               message.frameInfo.securityOrigin.host == ReaderAssets.home.host,
               let body = message.body as? [String: Any] else { return }
+        if let value = body["rate"] as? Double, value.isFinite {
+            rate = Float(min(1.5, max(0.5, value)))
+            return
+        }
         current = nil
         voice.stopSpeaking(at: .immediate)
         guard let id = body["id"] as? Int else { return }
@@ -47,7 +53,7 @@ final class SpeechBridge: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerD
         }
         let utterance = AVSpeechUtterance(string: text)
         utterance.voice = selectedVoice
-        utterance.rate = AVSpeechUtteranceDefaultSpeechRate * 0.82
+        utterance.rate = AVSpeechUtteranceDefaultSpeechRate * rate
         current = (utterance, id)
         voice.speak(utterance)
     }

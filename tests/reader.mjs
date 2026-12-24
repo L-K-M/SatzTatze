@@ -97,6 +97,45 @@ await p.locator('[aria-label="移除 Ein Tag"]').waitFor({state:'detached'})
 await click('nav a[href="#saved"]')
 await check('.saved','Waldrand')
 assert.equal(await p.locator('.saved').count(),1)
+
+// Reading aloud goes on to the end of the book, at the chosen speed.
+const loud=await browser.newContext({viewport:{width:390,height:800}})
+await loud.addInitScript(()=>{
+  window.played=[];window.rates=[]
+  window.SatzTatzeAudio={
+    speak(text,id){window.played.push(text);setTimeout(()=>window.speechFinished(id,true),40)},
+    stop(){},rate(value){window.rates.push(value)}
+  }
+})
+p=await loud.newPage()
+await p.goto(url+'#shelf')
+await input([good])
+await click('.tile.imported a')
+await click('.reader-menu')
+await click('.font')
+await p.locator('.seg').filter({hasText:'慢'}).click()
+await p.keyboard.press('Escape')
+await p.locator('dialog').waitFor({state:'detached'})
+await click('.speak')
+await check('.pageNumber','2 / 3')
+await p.locator('.speak.on').waitFor()
+await check('.pageNumber','3 / 3')
+await p.waitForFunction(()=>window.played.length===4)
+await p.locator('.speak:not(.on)').waitFor()
+assert.deepEqual(await p.evaluate(()=>window.played),
+  ['Der kleine Hund spielt mit einem roten Ball.','Wo ist deine Katze?','Die Sonne scheint.','Heute bin ich sehr müde.'])
+assert.deepEqual(await p.evaluate(()=>[...new Set(window.rates)]),[.65])
+// Stopping during the page turn stays stopped.
+await click('.prev')
+await check('.pageNumber','2 / 3')
+await click('.speak')
+await check('.pageNumber','3 / 3')
+await p.keyboard.press('Escape')
+await p.waitForTimeout(1200)
+assert.equal(await p.locator('.speak.on').count(),0)
+assert.equal(await p.evaluate(()=>window.played.length),5)
+await loud.close()
+
 assert.deepEqual(remote,[])
 assert.deepEqual(errors,[])
 console.log('Mixed import, duplicate, search, image, chapter, offline, removal and no remote traffic OK')
