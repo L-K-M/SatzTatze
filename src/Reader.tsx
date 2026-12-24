@@ -19,6 +19,13 @@ type Props = {
   toggle:(value:Saved)=>void; jump:(page:number)=>void; warn:(message:string)=>void; configure:()=>void
 }
 
+// Open a long table of contents at the current chapter.
+function showCurrent() {
+  const row=document.querySelector<HTMLElement>('.toc[aria-current=true]')
+  const body=row?.closest<HTMLElement>('.panel-body')
+  if(row && body) body.scrollTop+=row.getBoundingClientRect().top-body.getBoundingClientRect().top-body.clientHeight/3
+}
+
 // Direction of the last page turn. The next page reads it once to slide in from that side.
 let turned=0
 
@@ -195,6 +202,8 @@ export function Reader({entry,ai,book,requested,selected,saved,toggle,jump,warn,
     const fast=Math.abs(dx)/Math.max(1,e.timeStamp-s.t)>.45
     if(e.type==='pointerup' && (Math.abs(dx)>72 || (Math.abs(dx)>32 && fast))) go(number+(dx<0?1:-1))
   }
+  // The dialog opens in its own effect, which runs before this one.
+  useEffect(()=>{if(menu==='toc') showCurrent()},[menu])
   const goTo=(p:number)=>{setMenu(null); go(p)}
   const pickSize=(value:number)=>{setSize(value); write('size',String(value))}
   // Reserve taps on text for translation. Blank paper uses Leaflit's edge
@@ -226,7 +235,8 @@ export function Reader({entry,ai,book,requested,selected,saved,toggle,jump,warn,
     <article ref={article} class={'page'+(serif?'':' sans')+(enter>0?' from-next':enter<0?' from-prev':'')} style={{'--level':size}}>
       <header class={opening&&!picture?'chapter':'sr-only'}>
         {opening && !entry.imported && <div class={'banner '+book.id} aria-hidden="true"><div class="art"/></div>}
-        <p class="chapter-no">{m.chapterNo(page.chapter+1)}</p>
+        {entry.imported ? <p class="chapter-no" lang={target.code} dir={target.dir??'ltr'}>{entry.title}</p>
+          : <p class="chapter-no">{m.chapterNo(page.chapter+1)}</p>}
         <h1 tabIndex={-1} lang={target.code} dir={target.dir??'ltr'}>{chapter.title}</h1>
         {chapter.translation && <p class="chapter-zh" lang={native.code} dir={native.dir??'ltr'}>{chapter.translation}</p>}
       </header>
@@ -280,7 +290,7 @@ export function Reader({entry,ai,book,requested,selected,saved,toggle,jump,warn,
       detail={typeof mode==='object'?m.scanDetailChosen
         :active>=0?m.scanDetailSaved:m.scanDetailTap(nativeWord)}/>}
     {menu==='tools' && <Dialog title={entry.title} close={()=>setMenu(null)}>
-      <p class="current-chapter">{m.chapterNo(page.chapter+1)} · <span lang={target.code} dir={target.dir??'ltr'}>{chapter.title}</span></p>
+      <p class="current-chapter">{!entry.imported && m.chapterNo(page.chapter+1)+' · '}<span lang={target.code} dir={target.dir??'ltr'}>{chapter.title}</span></p>
       <nav class="reader-tools" aria-label={m.readingMenu}>
         <button class="contents" aria-haspopup="dialog" onClick={()=>setMenu('toc')}><List/>{m.contents}</button>
         <button class="bookmark" aria-pressed={!!bookmark} aria-label={m.bookmark} onClick={toggleBookmark}>
@@ -303,7 +313,7 @@ export function Reader({entry,ai,book,requested,selected,saved,toggle,jump,warn,
       <ol class="toc-list">
         {pages.map(({chapter:c},i)=>i>0&&pages[i-1].chapter===c?null:<li key={i}>
           <button class="toc" aria-current={c===page.chapter} onClick={()=>goTo(i)}>
-            <span class="toc-no">{c+1}</span>
+            {!entry.imported && <span class="toc-no">{c+1}</span>}
             <span class="toc-title"><b lang={target.code} dir={target.dir??'ltr'}>{book.chapters[c].title}</b>
               {book.chapters[c].translation && <small lang={native.code} dir={native.dir??'ltr'}>{book.chapters[c].translation}</small>}</span>
             <span class="toc-page">{i+1}</span>

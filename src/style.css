@@ -490,10 +490,11 @@ dialog.progress{inset:50% auto auto 50%;margin:0;translate:-50% -50%;width:min(c
   .sheet .panel-head{padding:20px 12px 4px 24px;cursor:auto;touch-action:auto}
   .handle{display:none}
   .sheet .seg span{background:var(--surface-highest)}
+  .sheet .jump{background:var(--surface-high)}
 }
 
-/* Contents sheet */
-.jump{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;padding:4px 0 20px;color:var(--on-surface-variant)}
+/* Contents sheet. The page field stays in place while a long list scrolls. */
+.jump{position:sticky;top:-8px;z-index:1;margin-top:-8px;background:var(--surface-low);display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;padding:12px 0 14px;color:var(--on-surface-variant)}
 .jump label{display:flex;align-items:center;gap:8px;color:var(--on-surface)}
 .jump .of{font:var(--body-m)}
 .jump input{width:64px;height:48px;padding:0 8px;border:1px solid var(--outline);border-radius:var(--shape-m);background:transparent;text-align:center;
