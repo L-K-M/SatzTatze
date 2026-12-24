@@ -35,6 +35,8 @@ const androidCall:Port=async request=>{
 }
 
 export const iosFolders=!!ios
+// The phone apps can neither save a file nor pick one other than an EPUB yet.
+export const exchangesFiles=!(ios||android)
 export const inboxAvailable=!!(ios||android)
 export const folderAvailable=!!(ios||android||window.SatzTatzeFiles||window.showDirectoryPicker)
 export const stateName=/^satztatze-[a-f0-9]{32}\.json$/

@@ -1,14 +1,15 @@
 import {useEffect,useLayoutEffect,useRef,useState} from 'preact/hooks'
-import {ArrowRight,BookOpen,Check,ChevronRight,CircleHelp,Music2,VolumeX,PawPrint,RotateCcw,Square,Volume2,X} from 'lucide-preact'
+import {ArrowRight,BookOpen,Check,ChevronRight,CircleHelp,Download,FileText,Upload,Music2,VolumeX,PawPrint,RotateCcw,Square,Volume2,X} from 'lucide-preact'
 import {type Grade} from 'ts-fsrs'
 import {say,stop} from './audio'
 import {Dialog,Loading,type Note} from './common'
 import {makePair,validPairKey,uiLocale,languageName,type LanguageSettings,type Pair} from './languages'
 import {read,write} from './storage'
 import {Example} from './Words'
+import {exchangesFiles} from './folders'
 import {messages} from './i18n'
 import {cardText} from './cardText'
-import {CardChanged,getDeck,saveCard,removeCard,restoreCard,reviewCard,known,preview,dueCards,grades,roundSize,type WordCard} from './cards'
+import {CardChanged,ankiNotes,exportCards,importCards,getDeck,saveCard,removeCard,restoreCard,reviewCard,known,preview,dueCards,grades,roundSize,type WordCard} from './cards'
 import {Trail} from './Trail'
 import {chime,prepareSound,hush,soundOn} from './chimes'
 import './cards.css'
@@ -176,9 +177,49 @@ function DeckView({deckKey,choose,start,notify}:{deckKey:string;choose:(value:st
           </button></li>
         })}</ul>
       </>}
+      {exchangesFiles && <DeckFiles cards={cards} pair={deckKey} reload={reload} notify={notify}/>}
       {editing && <EditCard card={editing} pair={pair} close={()=>edit(undefined)} reload={reload} notify={notify}/>}
     </>}
   </>
+}
+
+function DeckFiles({cards,pair,reload,notify}:{cards:WordCard[];pair:string;reload:()=>void;notify:Notify}){
+  const input=useRef<HTMLInputElement|null>(null)
+  const t=cardText(),m=messages()
+  function download(name:string,text:string,type:string){
+    const link=document.createElement('a')
+    link.href=URL.createObjectURL(new Blob([text],{type}))
+    link.download=name
+    link.click()
+    setTimeout(()=>URL.revokeObjectURL(link.href),60000)
+  }
+  async function backup(){
+    try{download('SatzTatze '+new Date().toLocaleDateString('sv')+'.json',await exportCards(),'application/json')}
+    catch{notify(t.loadError)}
+  }
+  async function restore(file?:File){
+    if(!file)return
+    try{
+      const n=await importCards(await file.text())
+      notify(n?t.restored(n):t.upToDate)
+      reload()
+    }catch(e){notify(e instanceof DOMException?m.saveError:t.badBackup)}
+  }
+  function pick(){
+    // Not in the page, where importing a book looks for its own file input.
+    const file=input.current=document.createElement('input')
+    file.type='file'
+    file.accept='.json,application/json'
+    file.onchange=()=>restore(file.files?.[0])
+    file.click()
+  }
+  return <div class="deck-files">
+    {cards.length>0 && <>
+      <button class="btn text backup" onClick={backup}><Download size={18}/>{t.backup}</button>
+      <button class="btn text anki" onClick={()=>download('SatzTatze '+pair.replace('>','-')+'.txt',ankiNotes(cards),'text/plain')}><FileText size={18}/>{t.anki}</button>
+    </>}
+    <button class="btn text restore" onClick={pick}><Upload size={18}/>{t.restore}</button>
+  </div>
 }
 
 type ReviewProps={current:WordCard;pair:Pair;round:Round;notify:Notify;advance:(grade?:Grade)=>Promise<void>;leave:()=>void}

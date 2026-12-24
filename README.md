@@ -74,7 +74,7 @@ Open **Cards** from the reader menu, the navigation bar or with ⌘4 on Mac. Pic
 
 While you read, dots mark the words on your cards that you are still learning, wherever they appear again in exactly this form. They disappear once a word counts as **Known**.
 
-Each scheduled answer earns one paw print, regardless of difficulty. Five prints advance the fox to the next level. The music button toggles sound effects separately from pronunciation. Motion follows the system setting. Tap a word in the list to edit its meaning or delete it. A card keeps its word, meaning, book title, example and progress on this device even if you remove the book. The shared reading folder excludes flashcards. Clearing the app or site data deletes them.
+Each scheduled answer earns one paw print, regardless of difficulty. Five prints advance the fox to the next level. The music button toggles sound effects separately from pronunciation. Motion follows the system setting. Tap a word in the list to edit its meaning or delete it. A card keeps its word, meaning, book title, example and progress on this device even if you remove the book. The shared reading folder excludes flashcards. Clearing the app or site data deletes them. In the Mac app and in browsers, **Save backup** below the word list writes all decks with their review dates to a file, and **Restore backup** adds them again. A card that was reviewed later on this device stays as it is. **Export for Anki** writes the words of the open deck as a text file for Anki, without review dates.
 
 ### Why these intervals?
 

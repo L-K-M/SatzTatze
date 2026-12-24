@@ -151,3 +151,59 @@ export async function reviewCard(c:WordCard,grade:Grade) {
   changed()
   return {card,total}
 }
+
+// A backup holds every deck with its reviews. Dates become text in JSON.
+export async function exportCards() {
+  const tx=(await decks()).transaction(['cards','paws'])
+  const paws=tx.objectStore('paws')
+  const [cards,pairs,counts]=await Promise.all([tx.objectStore('cards').getAll(),paws.getAllKeys(),paws.getAll()])
+  return JSON.stringify({app:'SatzTatze',version:1,
+    cards:cards.map(({key,revision,...card})=>card),
+    paws:Object.fromEntries(pairs.map((pair,i)=>[pair,counts[i]]))},null,1)
+}
+
+const text=(value:unknown,max:number)=>typeof value==='string'&&value.length<=max?value:undefined
+const count=(value:unknown)=>typeof value==='number'&&Number.isFinite(value)&&value>=0&&value<1e9?value:undefined
+function restored(value:any):WordCard|undefined {
+  const word=text(value?.word,120)?.trim(),meaning=text(value?.meaning,500)?.trim(),pair=text(value?.pair,40)
+  const memory=value?.memory
+  if(!word||!meaning||!pair||!validPairKey(pair)||!memory)return
+  const numbers=['stability','difficulty','scheduled_days','learning_steps','reps','lapses'].map(name=>[name,count(memory[name])])
+  const due=new Date(memory.due),last=memory.last_review?new Date(memory.last_review):undefined
+  if(numbers.some(([,n])=>n===undefined)||![0,1,2,3].includes(memory.state)||isNaN(+due)||last&&isNaN(+last))return
+  return {key:keyFor(pair,word),pair,word,meaning,sentence:text(value.sentence,2000)??'',title:text(value.title,1000)??'',
+    spaced:value.spaced===true,revision:revision(),
+    memory:{...Object.fromEntries(numbers),state:memory.state,due,...(last&&{last_review:last})} as Card}
+}
+
+// Adds the cards of a backup. Where a card exists already, the one reviewed
+// last stays, so an old backup never takes back later reviews.
+export async function importCards(json:string) {
+  const data=JSON.parse(json)
+  if(data?.app!=='SatzTatze'||data.version!==1||!Array.isArray(data.cards))throw Error()
+  const found=(data.cards as unknown[]).map(restored).filter(card=>card!==undefined)
+  if(data.cards.length && !found.length)throw Error()
+  const tx=(await decks()).transaction(['cards','paws'],'readwrite')
+  const cards=tx.objectStore('cards'),paws=tx.objectStore('paws')
+  let added=0
+  for(const card of found){
+    const old=await cards.get(card.key)
+    if(old && +(old.memory.last_review??0)>=+(card.memory.last_review??0))continue
+    await cards.put(card)
+    if(await paws.getKey(card.pair)===undefined)await paws.add(0,card.pair)
+    added++
+  }
+  for(const [pair,value] of Object.entries(data.paws??{})){
+    const total=count(value)
+    if(validPairKey(pair)&&total!==undefined)await paws.put(Math.max(Math.floor(total),await paws.get(pair)??0),pair)
+  }
+  await tx.done
+  return added
+}
+
+// Tab-separated notes with the header lines that Anki reads.
+export function ankiNotes(cards:WordCard[]) {
+  const field=(value:string)=>value.replace(/\s+/g,' ').trim()
+  return ['#separator:tab','#html:false','#columns:Word\tMeaning\tSentence\tBook',
+    ...cards.map(c=>[c.word,c.meaning,c.sentence,c.title].map(field).join('\t'))].join('\n')+'\n'
+}
