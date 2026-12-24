@@ -17,6 +17,7 @@ import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
 import org.json.JSONArray;
 import org.json.JSONObject;
+import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
@@ -64,7 +65,11 @@ final class FolderBridge {
         this.activity = activity;
         this.reader = web;
         this.prefs = activity.getPreferences(android.content.Context.MODE_PRIVATE);
-        this.inbox = new EpubInbox(activity.getCacheDir(), prefs);
+        // The system may clear the cache before the reader has imported a book. Up to
+        // 1.7.0 the inbox was there, so take along what still waits in it.
+        File old = new File(activity.getCacheDir(), "incoming");
+        if (old.isDirectory()) old.renameTo(new File(activity.getFilesDir(), "incoming"));
+        this.inbox = new EpubInbox(activity.getFilesDir(), prefs);
         this.picker = activity.registerForActivityResult(new ActivityResultContracts.OpenDocumentTree(), this::chosen);
     }
 

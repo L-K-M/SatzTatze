@@ -103,4 +103,36 @@ public final class EpubInboxTest {
         assertThrows(IOException.class, () -> receive("../bad"));
         assertEquals(0, files().length);
     }
+
+    @Test public void waitingBooksAreLimitedInNumber() throws Exception {
+        for (int i = 1; i <= 8; i++) receive("00000000-0000-0000-0000-00000000000" + i);
+        assertThrows(IOException.class, () -> receive("00000000-0000-0000-0000-000000000009"));
+        assertEquals(8, files().length);
+        assertTrue(files()[0].delete());
+        receive("00000000-0000-0000-0000-000000000009");
+        assertEquals(8, files().length);
+    }
+
+    @Test public void waitingBooksAreLimitedInSizeWithTheNewOne() throws Exception {
+        receive(FIRST);
+        try (java.io.RandomAccessFile big = new java.io.RandomAccessFile(files()[0], "rw")) {
+            big.setLength(192L * 1024 * 1024 - 2);
+        }
+        assertThrows(IOException.class, () -> receive(SECOND));
+        assertEquals(1, files().length);
+        try (java.io.RandomAccessFile big = new java.io.RandomAccessFile(files()[0], "rw")) {
+            big.setLength(192L * 1024 * 1024 - 3);
+        }
+        receive(SECOND);
+        assertEquals(2, files().length);
+    }
+
+    @Test public void leftoverOfAnInterruptedCopyIsRemoved() throws Exception {
+        receive(FIRST);
+        File partial = new File(new File(cache, "incoming"), "book123.partial");
+        Files.write(partial.toPath(), new byte[]{1});
+        receive(SECOND);
+        assertFalse(partial.exists());
+        assertEquals(2, files().length);
+    }
 }

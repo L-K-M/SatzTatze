@@ -99,13 +99,13 @@ public final class MainActivityTest {
     }
 
     private static File[] files() {
-        File[] files = new File(RuntimeEnvironment.getApplication().getCacheDir(), "incoming")
+        File[] files = new File(RuntimeEnvironment.getApplication().getFilesDir(), "incoming")
                 .listFiles((dir, name) -> name.endsWith(".epub"));
         return files == null ? new File[0] : files;
     }
 
     private static void deleteIncoming() throws Exception {
-        File directory = new File(RuntimeEnvironment.getApplication().getCacheDir(), "incoming");
+        File directory = new File(RuntimeEnvironment.getApplication().getFilesDir(), "incoming");
         if (!directory.exists()) return;
         try (Stream<java.nio.file.Path> paths = Files.walk(directory.toPath())) {
             paths.sorted(Comparator.reverseOrder()).forEach(path -> path.toFile().delete());
@@ -256,5 +256,16 @@ public final class MainActivityTest {
             else controller.get().onNewIntent(intent);
             awaitFiles(name.equals("mine") ? 1 : 2);
         }
+    }
+
+    @Test public void bookWaitingInTheOldInboxIsKept() throws Exception {
+        File old = new File(RuntimeEnvironment.getApplication().getCacheDir(), "incoming");
+        assertTrue(old.mkdirs());
+        String name = "00000000-0000-0000-0000-000000000001-Old.epub";
+        Files.write(new File(old, name).toPath(), new byte[]{1, 2, 3});
+        controller = Robolectric.buildActivity(MainActivity.class, new Intent(Intent.ACTION_MAIN)).create();
+        assertStableFiles(1);
+        assertEquals(name, files()[0].getName());
+        assertFalse(old.exists());
     }
 }

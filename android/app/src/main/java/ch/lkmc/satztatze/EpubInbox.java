@@ -25,11 +25,13 @@ final class EpubInbox {
     private static final Pattern NAME = Pattern.compile("[0-9a-f-]{36}-[^/\\\\]+[.]epub");
     private static final Pattern ID = Pattern.compile("[0-9a-f-]{36}");
     private static final String COMPLETED = "completedOpen";
+    private static final int MAX_FILES = 8;
+    private static final long MAX_BYTES = 192L * 1024 * 1024;
     private final File directory;
     private final SharedPreferences prefs;
 
-    EpubInbox(File cache, SharedPreferences prefs) {
-        directory = new File(cache, "incoming");
+    EpubInbox(File parent, SharedPreferences prefs) {
+        directory = new File(parent, "incoming");
         this.prefs = prefs;
     }
 
@@ -48,6 +50,17 @@ final class EpubInbox {
             prefs.edit().putString(COMPLETED, id).apply();
             return;
         }
+        // The reader deletes a copy once it has imported it. Limit the waiting ones, so
+        // that repeated intents cannot fill the device. A partial file belongs to a copy
+        // that never finished, because the system stopped the app.
+        long room = MAX_BYTES;
+        int count = 0;
+        File[] waiting = directory.listFiles();
+        if (waiting != null) for (File item : waiting) {
+            if (item.getName().endsWith(".partial")) { item.delete(); continue; }
+            room -= item.length();
+            if (++count >= MAX_FILES) throw new IOException();
+        }
         File partial = File.createTempFile("book", ".partial", directory);
         try {
             // Cloud providers may not know the size or support seeking. Read once
@@ -60,6 +73,7 @@ final class EpubInbox {
                 for (int n; (n = in.read(buffer)) != -1; ) {
                     total += n;
                     if (total > FolderBridge.MAX_EPUB) throw new TooLarge();
+                    if (total > room) throw new IOException();
                     if (n == 0 || Thread.currentThread().isInterrupted()) throw new IOException();
                     out.write(buffer, 0, n);
                 }
