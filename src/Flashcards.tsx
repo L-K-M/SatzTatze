@@ -1,5 +1,5 @@
 import {useEffect,useLayoutEffect,useRef,useState} from 'preact/hooks'
-import {ArrowRight,BookOpen,Check,ChevronRight,CircleHelp,Music2,VolumeX,PawPrint,RotateCcw,Square,Volume2,X} from 'lucide-preact'
+import {ArrowRight,BookOpen,Check,ChevronRight,CircleHelp,Download,Music2,VolumeX,PawPrint,RotateCcw,Square,Volume2,X} from 'lucide-preact'
 import {type Grade} from 'ts-fsrs'
 import {say,stop} from './audio'
 import {Dialog,Loading,type Note} from './common'
@@ -10,6 +10,7 @@ import {cardText} from './cardText'
 import {CardChanged,getDeck,saveCard,removeCard,restoreCard,reviewCard,known,preview,dueCards,grades,roundSize,type WordCard} from './cards'
 import {Trail} from './Trail'
 import {chime,prepareSound,hush,soundOn} from './chimes'
+import {exportDeck,importDeck,saveFile} from './cardExport'
 import './cards.css'
 
 type Notify=(text:string,action?:Note['action'])=>void
@@ -34,6 +35,11 @@ export function Flashcards({languages,start,notify}:Props){
   const [key,select]=useState(validPairKey(last)?last:fallback)
   const [sound,setSound]=useState(soundOn)
   const [help,showHelp]=useState(false)
+  const [backup,showBackup]=useState(false)
+  const [version,setVersion]=useState(0)
+  const [paste,setPaste]=useState('')
+  const [busy,setBusy]=useState(false)
+  const [status,setStatus]=useState('')
   function toggle(){
     if(!write('card-sound',sound?'off':'on'))return notify(messages().saveError)
     setSound(!sound)
@@ -41,17 +47,51 @@ export function Flashcards({languages,start,notify}:Props){
     else {prepareSound();chime('save')}
   }
   const t=cardText(),m=messages()
+  async function run(action:'csv'|'tsv'|'import'){
+    if(busy)return
+    setBusy(true)
+    setStatus('')
+    try{
+      if(action==='import'){
+        const {added,skipped}=await importDeck(paste,key)
+        setStatus(t.imported(added,skipped))
+        if(added){setPaste('');setVersion(version+1)}
+      }else{
+        const {name,text}=await exportDeck(key,action==='tsv'?'\t':',')
+        saveFile(name,text)
+      }
+    }catch{
+      setStatus(action==='import'?t.importFailed:t.exportFailed)
+    }finally{setBusy(false)}
+  }
   return <main class="screen flashcards">
     <header class="screen-head">
       <h1 tabIndex={-1}>{m.navCards}</h1>
       <button class="icon-btn effects" aria-label={t.sound} title={t.sound} aria-pressed={sound} onClick={toggle}>
         {sound?<Music2/>:<VolumeX/>}
       </button>
+      <button class="icon-btn" aria-label={t.backup} title={t.backup} aria-haspopup="dialog"
+        onClick={()=>{setStatus('');showBackup(true)}}><Download/></button>
       <button class="icon-btn" aria-label={t.help} title={t.help} onClick={()=>showHelp(true)}><CircleHelp/></button>
     </header>
-    <DeckView key={key} deckKey={key} choose={value=>{write('deck',value);select(value)}} start={start} notify={notify}/>
+    <DeckView key={key+'/'+version} deckKey={key} choose={value=>{write('deck',value);select(value)}} start={start} notify={notify}/>
     {help && <Dialog title={t.help} close={()=>showHelp(false)}>
       <div class="card-help">{t.instructions.map(s=><p key={s}>{s}</p>)}</div>
+    </Dialog>}
+    {backup && <Dialog title={t.backup} close={()=>showBackup(false)} locked={busy}>
+      <div class="card-help">
+        <p>{t.backupIntro}</p>
+        <div class="backup-actions">
+          <button class="btn tonal" disabled={busy} onClick={()=>run('csv')}>{t.exportCsv}</button>
+          <button class="btn tonal" disabled={busy} onClick={()=>run('tsv')}>{t.exportAnki}</button>
+        </div>
+        <label class="backup-import">{t.importLabel}
+          <textarea rows={5} value={paste} spellcheck={false} placeholder={t.importPlaceholder}
+            onInput={e=>setPaste(e.currentTarget.value)}/>
+        </label>
+        <button class="btn filled" disabled={busy||!paste.trim()} onClick={()=>run('import')}>{t.importNow}</button>
+        {status && <p role="status">{status}</p>}
+      </div>
     </Dialog>}
   </main>
 }

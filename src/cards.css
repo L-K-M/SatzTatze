@@ -127,3 +127,11 @@
   font:var(--label-m);border-radius:var(--shape-full);min-width:21px;min-height:21px;padding:0 5px}
 .nav .due-count{position:absolute;top:-3px;right:-3px}
 .card-link{color:var(--primary);text-decoration:underline}
+
+/* Card backup: two export buttons and a paste area. */
+.backup-actions{display:flex;flex-wrap:wrap;gap:8px}
+.backup-import{display:grid;gap:6px;font:var(--title-s);color:var(--on-surface-variant)}
+.backup-import textarea{width:100%;min-width:0;padding:12px;border:1px solid var(--outline);border-radius:var(--shape-m);
+  background:var(--surface-lowest);color:var(--on-surface);font:var(--body-m);line-height:1.5;resize:vertical}
+.backup-import textarea:focus{border-color:var(--primary);box-shadow:inset 0 0 0 1px var(--primary)}
+@media(prefers-color-scheme:dark){.backup-import textarea{background:var(--surface-container)}}
