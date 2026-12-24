@@ -179,23 +179,25 @@ final class FolderBridge {
             try { reply(id, new JSONObject().put("cancelled", true)); } catch (Exception ignored) {}
             return;
         }
-        io.execute(() -> {
-            reads.reset();
-            ContentResolver resolver = activity.getContentResolver();
-            String old = prefs.getString(KEY, null);
-            try {
-                try { resolver.takePersistableUriPermission(uri, FLAGS); }
-                catch (SecurityException readOnly) { resolver.takePersistableUriPermission(uri, READ); }
-                String name = displayName(resolver, DocumentsContract.buildDocumentUriUsingTree(uri,
-                        DocumentsContract.getTreeDocumentId(uri)));
-                prefs.edit().putString(KEY, uri.toString()).putString("folderName", name).apply();
-                if (!uri.toString().equals(old)) release(resolver, old);
-                reply(id, new JSONObject().put("name", name));
-            } catch (Exception ignored) {
-                if (!uri.toString().equals(old)) release(resolver, uri.toString());
-                reply(id, fail());
-            }
-        });
+        try {
+            io.execute(() -> {
+                reads.reset();
+                ContentResolver resolver = activity.getContentResolver();
+                String old = prefs.getString(KEY, null);
+                try {
+                    try { resolver.takePersistableUriPermission(uri, FLAGS); }
+                    catch (SecurityException readOnly) { resolver.takePersistableUriPermission(uri, READ); }
+                    String name = displayName(resolver, DocumentsContract.buildDocumentUriUsingTree(uri,
+                            DocumentsContract.getTreeDocumentId(uri)));
+                    prefs.edit().putString(KEY, uri.toString()).putString("folderName", name).apply();
+                    if (!uri.toString().equals(old)) release(resolver, old);
+                    reply(id, new JSONObject().put("name", name));
+                } catch (Exception ignored) {
+                    if (!uri.toString().equals(old)) release(resolver, uri.toString());
+                    reply(id, fail());
+                }
+            });
+        } catch (RejectedExecutionException ignored) { reply(id, fail()); }
     }
 
     private static void release(ContentResolver resolver, String id) {
