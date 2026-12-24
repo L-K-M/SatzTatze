@@ -115,6 +115,14 @@ const aliases:Record<string,string>={
   'hu-hu':'hu','ro-ro':'ro','bg-bg':'bg','hr-hr':'hr','sr-rs':'sr','el-gr':'el',
   'tr-tr':'tr','uk-ua':'uk','nl-nl':'nl'
 }
+// Older EPUBs use the three-letter codes of ISO 639-2, some in two variants.
+const threeLetters='deu:de ger:de eng:en zho:zh-Hans chi:zh-Hans cmn:zh-Hans fra:fr fre:fr spa:es ita:it por:pt nld:nl dut:nl swe:sv nor:no nob:no '+
+  'nno:no dan:da fin:fi pol:pl ces:cs cze:cs slk:sk slo:sk hun:hu ron:ro rum:ro bul:bg hrv:hr srp:sr rus:ru ukr:uk ell:el gre:el tur:tr '+
+  'ara:ar heb:he fas:fa per:fa hin:hi jpn:ja kor:ko vie:vi tha:th ind:id msa:ms may:ms cat:ca'
+for(const row of threeLetters.split(' ')) {
+  const [alias,code]=row.split(':')
+  aliases[alias]=code
+}
 for(const [alias,code] of Object.entries(aliases))byCode.set(alias,byCode.get(code.toLowerCase())!)
 
 export function language(code?:string|null):Language|undefined {

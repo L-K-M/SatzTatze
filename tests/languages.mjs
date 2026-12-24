@@ -1,7 +1,7 @@
 import {chromium} from 'playwright'
 import {preview} from 'vite'
 import assert from 'node:assert/strict'
-import {epub,scanEpub} from './epub.mjs'
+import {epub,oldEpub,scanEpub} from './epub.mjs'
 
 const server=await preview({preview:{host:'127.0.0.1'}})
 const url=server.resolvedUrls.local[0]
@@ -251,5 +251,17 @@ try {
   await click('.next')
   assert.ok((await page.locator('#line-0').innerText()).startsWith('👩‍🚀'))
   console.log('Script subtag and long paragraph boundaries passed')
+  await click('.reader-menu')
+  await click('nav a[href="#shelf"]')
+  await page.locator('input[type=file]').setInputFiles(oldEpub())
+  await page.locator('.tile a').filter({hasText:'Alt'}).click()
+  await page.locator('h1[lang="de"]').filter({hasText:'Über die Straße'}).waitFor()
+  assert.deepEqual(await page.locator('.sentence').allInnerTexts(),['Er grüßte schön.','Dann ging er heim.','Siehe Seite 4.','Jahr','Ort'])
+  await click('.next')
+  assert.deepEqual(await page.locator('.sentence').allInnerTexts(),['1900','Köln'])
+  await click('.next')
+  await check('h1','Größe')
+  await check('.sentence','Zwölf Bäume.')
+  console.log('Declared encodings, three-letter language codes, tables and footnote links passed')
   assert.deepEqual(errors,[])
 } finally {await browser.close();await server.close()}
