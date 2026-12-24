@@ -1,5 +1,5 @@
 import {render} from 'preact'
-import {useState,useEffect,useMemo,useRef} from 'preact/hooks'
+import {useState,useEffect,useLayoutEffect,useMemo,useRef} from 'preact/hooks'
 import {BookOpen, LibraryBig, Star, FileUp, Layers} from 'lucide-preact'
 import {samples,shelf, type Book as Story, type Entry, type Saved} from './books'
 import {library,addBook,read,removeBook,write,saveMark,changed,normalizeBook,normalizeSaved} from './storage'
@@ -155,7 +155,8 @@ function App() {
     } else if(view!=='shelf' && view!=='saved' && view!=='cards') location.hash='shelf'
     return ()=>{alive=false}
   },[view,id,ready,entry])
-  useEffect(()=>{
+  // Focus the destination before its shortcuts can move focus again.
+  useLayoutEffect(()=>{
     if(!ready)return
     const heading=document.querySelector<HTMLElement>('main h1')
     // A search result has already moved the focus to its sentence.
@@ -267,7 +268,7 @@ function App() {
     <DockBadge/>
     <div class="status-scrim" aria-hidden="true"/>
     {view!=='read' && <>
-    <a class="rail-brand" href="#shelf" aria-label={m.brandAria} title="SatzTatze"><img alt="" src="./fox.svg"/></a>
+    <a class="rail-brand" href="#shelf" aria-label={m.brandAria} title="SatzTatze"><img alt="" src="./fox.svg"/><span>SatzTatze</span></a>
     <nav ref={bar} class="nav" aria-label={m.mainNavAria}>
       {nav.map(({name,Icon,id:tab})=>tab==='read'&&!nextBook?null:<a key={tab} class="nav-item" aria-current={view===tab?'page':undefined}
         href={tab==='read'?start:'#'+tab}>

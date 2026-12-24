@@ -133,6 +133,12 @@ try{
   await p.locator('.reader').waitFor()
   assert.equal(await menu('shelf'),'Library')
   await p.locator('.shelf').waitFor()
+  // Find should work immediately when the menu switches to the library.
+  await p.keyboard.press('Meta+f')
+  await p.locator('.shelf input[type=search]:focus').waitFor()
+  await p.keyboard.type('Neue')
+  await p.locator('.shelf .book-title').filter({hasText:'Neue Bücher'}).waitFor()
+  assert.equal(await p.locator('.shelf .tile').count(),1)
   console.log('Native menu navigation and interface language passed')
   // Page commands only apply in the reader. A book opened from Finder is
   // imported and shown, and the original file stays where it is.

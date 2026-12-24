@@ -1,4 +1,4 @@
-import {useEffect,useRef,useState} from 'preact/hooks'
+import {useLayoutEffect,useRef,useState} from 'preact/hooks'
 import type {ComponentChildren} from 'preact'
 import {Languages, Plus, Search, Trash2, X} from 'lucide-preact'
 import {pageCount, type Entry} from './books'
@@ -25,13 +25,24 @@ export function Library({entries,query,setQuery,pick,busy,ask,href,configure,fol
   const [scrolled,setScrolled] = useState(false)
   const search = useRef<HTMLInputElement>(null)
   const clear = ()=>{setQuery(''); search.current?.focus()}
-  useEffect(()=>{
+  useLayoutEffect(()=>{
     const onScroll = ()=>setScrolled(scrollY>96)
+    function find(e:KeyboardEvent) {
+      if(e.defaultPrevented || e.isComposing || e.altKey || e.shiftKey || !(e.metaKey||e.ctrlKey)
+        || e.key.toLowerCase()!=='f' || !search.current || document.querySelector('dialog[open]'))return
+      e.preventDefault()
+      search.current.focus()
+      search.current.select()
+    }
     addEventListener('scroll',onScroll,{passive:true})
-    return ()=>removeEventListener('scroll',onScroll)
+    addEventListener('keydown',find)
+    return ()=>{
+      removeEventListener('scroll',onScroll)
+      removeEventListener('keydown',find)
+    }
   },[])
-  const term = query.trim().toLowerCase()
-  const filtered = entries.filter(b=>(b.title+' '+b.author).toLowerCase().includes(term))
+  const term = query.trim().normalize().toLowerCase()
+  const filtered = entries.filter(b=>(b.title+' '+b.author).normalize().toLowerCase().includes(term))
   const imported = entries.some(b=>b.imported)
   const hasStories = entries.some(b=>!b.imported)
   return <main class="screen shelf">
@@ -41,15 +52,20 @@ export function Library({entries,query,setQuery,pick,busy,ask,href,configure,fol
       <button class="icon-btn ai-settings" aria-label={m.translateSettings} title={m.translateSettings} aria-haspopup="dialog" onClick={configure}>
         <Languages size={22}/>
       </button>
+      <button class={'fab import'+(scrolled?' collapsed':'')} onClick={pick} disabled={!!busy} aria-label={busy||m.importEpub}>
+        {busy ? <Spinner/> : <Plus size={24}/>}<span class="fab-label">{busy||m.importEpub}</span>
+      </button>
     </header>
-    {(imported || query) && <label class="search">
-      <Search size={22}/>
-      <input ref={search} value={query} type="search" enterKeyHint="search" aria-label={m.searchPlaceholder} placeholder={m.searchPlaceholder}
-        onInput={e=>setQuery(e.currentTarget.value)}/>
-      {query && <button class="icon-btn" aria-label={m.clearSearch} onClick={clear}><X size={20}/></button>}
-    </label>}
-    {!imported && !query && <p class="shelf-hint">{hasStories?m.shelfHint:m.shelfHintImportOnly}</p>}
-    {folder && <div class="shelf-tools">{folder}</div>}
+    <div class="shelf-tools">
+      {(entries.length>0 || query) && <div class="search" role="search">
+        <label for="shelf-search"><Search size={22}/></label>
+        <input id="shelf-search" ref={search} value={query} type="search" enterKeyHint="search" aria-label={m.searchPlaceholder}
+          aria-keyshortcuts="Meta+F Control+F" placeholder={m.searchPlaceholder} onInput={e=>setQuery(e.currentTarget.value)}/>
+        {query && <button class="icon-btn" aria-label={m.clearSearch} onClick={clear}><X size={20}/></button>}
+      </div>}
+      {!imported && !query && <p class={'shelf-hint'+(hasStories?' with-stories':'')}>{hasStories?m.shelfHint:m.shelfHintImportOnly}</p>}
+      {folder}
+    </div>
     <p class="sr-only" role="status">{term ? filtered.length ? m.foundBooks(filtered.length) : m.notFound : ''}</p>
     {term && !filtered.length && <div class="no-results">
       <p>{m.noResults(query.trim())}</p>
@@ -62,9 +78,6 @@ export function Library({entries,query,setQuery,pick,busy,ask,href,configure,fol
         <ul class="book-grid">{items.map(b=><BookTile key={b.id} book={b} href={href(b.id)} ask={ask}/>)}</ul>
       </section> : null
     })}
-    <button class={'fab import'+(scrolled?' collapsed':'')} onClick={pick} disabled={!!busy} aria-label={busy||m.importEpub}>
-      {busy ? <Spinner/> : <Plus size={24}/>}<span class="fab-label">{busy||m.importEpub}</span>
-    </button>
   </main>
 }
 
