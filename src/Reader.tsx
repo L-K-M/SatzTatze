@@ -138,6 +138,8 @@ export function Reader({entry,ai,book,requested,selected,saved,toggle,jump,warn,
     return ()=>viewport.removeEventListener('resize',resize)
   },[])
   const tools=useRef<HTMLButtonElement>(null)
+  // The sentence last clicked. It keeps the focus, but keys are meant for the page.
+  const pointed=useRef<Element|null>(null)
   const swipe=useRef<{x:number;y:number;t:number;id:number;moving:boolean}|null>(null)
   const swiped=useRef(-1e9)
   const [activePage,activeLine]=place(active)
@@ -235,16 +237,30 @@ export function Reader({entry,ai,book,requested,selected,saved,toggle,jump,warn,
         const step=e.key==='ArrowDown'?1:-1
         const next=active<0 && step<0 ? page.lines.length-1 : active+step
         e.preventDefault()
-        if(page.lines[next]?.text) choose(next)
+        // Holding the key would ask for the translation of every sentence it passes.
+        if(e.repeat) return
+        if(page.lines[next]?.text) {
+          if(document.activeElement?.matches('.sentence') && document.activeElement!==pointed.current) document.getElementById('line-'+next)?.focus({preventScroll:true})
+          choose(next)
+        }
         else if(next>=page.lines.length) go(number+1)
         else if(active>=0) choose(active)
       }
-      const space=e.key===' ' && !(e.target as Element).closest('button,a,input,select,textarea')
-      if(space || e.key==='PageDown' || e.key==='PageUp') {
+      // A click leaves the focus on its sentence. Only after Tab does Space mean that button.
+      const target=e.target instanceof Element ? e.target : document.body
+      const control=target.closest<HTMLElement>('button,a,input,select,textarea')
+      if(e.key==='Tab') pointed.current=null
+      const clicked=!!control && control===pointed.current
+      const space=e.key===' ' && (!control || clicked)
+      if((space || e.key==='PageDown' || e.key==='PageUp') && !target.closest('.scan-answer')) {
         // Scroll a long page to its end first, as in any other reader.
         const back=e.key==='PageUp' || (space && e.shiftKey)
         const room=back ? scrollY : document.documentElement.scrollHeight-innerHeight-scrollY
-        if(room>4 || zoomed) return
+        if(clicked) control!.blur()
+        if(room>4 || zoomed) {
+          if(clicked && space) {e.preventDefault(); scrollBy(0,(back?-1:1)*(innerHeight-140))}
+          return
+        }
         e.preventDefault()
         if(!e.repeat) go(number+(back?-1:1))
       }
@@ -425,7 +441,7 @@ export function Reader({entry,ai,book,requested,selected,saved,toggle,jump,warn,
           {scan && recognized?.lines[active] && <ScanAnswer key={key+'/'+pair.key} scan={recognized} index={active} lang={target.code}
             close={()=>{silence();setActive(-1)}}>{answer(recognized.lines[active],active)}</ScanAnswer>}
           {item.text && <button id={'line-'+i} lang={target.code} dir={target.dir??'ltr'} aria-expanded={active===i}
-            class={'sentence'+(playing===i?' playing':'')} onClick={()=>choose(i)}>
+            class={'sentence'+(playing===i?' playing':'')} onClick={e=>{pointed.current=e.detail?e.currentTarget:null;choose(i)}}>
             <span><Words text={item.text} pair={pair} keys={learning}/></span>
           </button>}
           {item.text && active===i && answer(item,i)}
