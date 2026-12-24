@@ -34,8 +34,20 @@ export const samples: Book[] = stories.map(({id,chapters}) => ({
   }))
 }))
 
-// Pages have stable boundaries even when the reader changes the type size.
+// Reader remounts on every page turn. The loaded book stays immutable,
+// including during OCR, and a replacement copy gets its own index.
+const pageCache=new WeakMap<Book,Page[]>()
 export function paginate(book:Book) {
+  let pages=pageCache.get(book)
+  if(!pages) {
+    pages=buildPages(book)
+    pageCache.set(book,pages)
+  }
+  return pages
+}
+
+// Pages have stable boundaries even when the reader changes the type size.
+function buildPages(book:Book) {
   const pages: Page[] = []
   book.chapters.forEach(({lines},chapter) => {
     let current: Sentence[] = []
