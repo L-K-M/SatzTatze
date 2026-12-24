@@ -23,7 +23,13 @@ type Props = {
 function showCurrent() {
   const row=document.querySelector<HTMLElement>('.toc[aria-current=true]')
   const body=row?.closest<HTMLElement>('.panel-body')
-  if(row && body) body.scrollTop+=row.getBoundingClientRect().top-body.getBoundingClientRect().top-body.clientHeight/3
+  if(!row || !body) return
+  // In a low window, keep the row clear of the page field that stays on top.
+  const field=body.querySelector<HTMLElement>('.jump')?.offsetHeight ?? 0
+  // The sheet grows while it opens, so measured distances are smaller than they will be.
+  const {top,height}=body.getBoundingClientRect()
+  const scale=height/body.offsetHeight || 1
+  body.scrollTop+=(row.getBoundingClientRect().top-top)/scale-Math.max(field,body.clientHeight/3)
 }
 
 // Direction of the last page turn. The next page reads it once to slide in from that side.
