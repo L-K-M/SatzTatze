@@ -67,9 +67,22 @@ window.addEventListener('speechDone',event=>{
 
 // Keep the screen on while a book is read aloud. Phones pause the page, and
 // with it the reading, when they lock.
-export async function awake() {
-  try {
-    const lock=await navigator.wakeLock.request('screen')
-    return ()=>{void lock.release().catch(()=>{})}
-  } catch {return ()=>{}}
+export function awake() {
+  let lock:WakeLockSentinel|undefined,ended=false
+  const request=async()=>{
+    if(document.hidden)return
+    try {
+      const next=await navigator.wakeLock.request('screen')
+      if(ended)await next.release()
+      else lock=next
+    } catch {}
+  }
+  void request()
+  // A hidden window loses the lock, so ask again when it is back.
+  document.addEventListener('visibilitychange',request)
+  return ()=>{
+    ended=true
+    document.removeEventListener('visibilitychange',request)
+    void lock?.release().catch(()=>{})
+  }
 }

@@ -41,8 +41,8 @@ let turned=0
 // Reading aloud reached the end of the page and goes on with the next one.
 let onward=false
 // Reading aloud keeps the screen on.
-let asleep:Promise<()=>void>|undefined
-const release=()=>{void asleep?.then(sleep=>sleep());asleep=undefined}
+let asleep:(()=>void)|undefined
+const release=()=>{asleep?.();asleep=undefined}
 const pause=(ms:number)=>new Promise(done=>setTimeout(done,ms))
 // Where the fox stood on the progress line, so that it can walk on from there.
 let stood={book:'',at:0}
