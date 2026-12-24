@@ -33,6 +33,7 @@ const zh={
   foundBooks:(n:number)=>`找到 ${n} 本书`,notFound:'没有找到',
   noResults:(query:string)=>`没有找到“${query}”`,showAll:'显示全部的书',
   importedBooks:'导入的书',bilingualStories:'双语小故事',importEpub:'导入 EPUB',
+  continueReading:'继续阅读',resume:'继续',
   pageOf:(p:number,t:number)=>`${p} / ${t} 页`,readToPage:(p:number)=>`读到第 ${p} 页`,
   removeTitle:'移除',removeAria:(title:string)=>`移除 ${title}`,
 
@@ -192,6 +193,7 @@ const en:Messages={
   foundBooks:n=>`${n} ${n===1?'book':'books'} found`,notFound:'Nothing found',
   noResults:query=>`No results for “${query}”`,showAll:'Show all books',
   importedBooks:'Imported books',bilingualStories:'Illustrated stories',importEpub:'Import EPUB',
+  continueReading:'Continue reading',resume:'Resume',
   pageOf:(p,t)=>`${p} / ${t} pages`,readToPage:p=>`Read to page ${p}`,
   removeTitle:'Remove',removeAria:title=>`Remove ${title}`,
 

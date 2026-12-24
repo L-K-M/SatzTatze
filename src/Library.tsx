@@ -1,6 +1,6 @@
 import {useEffect,useRef,useState} from 'preact/hooks'
 import type {ComponentChildren} from 'preact'
-import {Languages, Plus, Search, Trash2, X} from 'lucide-preact'
+import {ArrowRight, Languages, Plus, Search, Trash2, X} from 'lucide-preact'
 import {pageCount, type Entry} from './books'
 import {read} from './storage'
 import {Picture, Spinner} from './common'
@@ -23,6 +23,7 @@ type Props = {
 export function Library({entries,query,setQuery,pick,busy,ask,href,configure,folder}:Props) {
   const m=messages()
   const [scrolled,setScrolled] = useState(false)
+  const [,refresh] = useState(0)
   const search = useRef<HTMLInputElement>(null)
   const clear = ()=>{setQuery(''); search.current?.focus()}
   useEffect(()=>{
@@ -30,10 +31,25 @@ export function Library({entries,query,setQuery,pick,busy,ask,href,configure,fol
     addEventListener('scroll',onScroll,{passive:true})
     return ()=>removeEventListener('scroll',onScroll)
   },[])
+  // Progress can change while the shelf stays open: on another page of the
+  // app, in a folder-sync check, or in another window.
+  useEffect(()=>{
+    const update = ()=>refresh(value=>value+1)
+    const onStorage = (e:StorageEvent)=>{
+      if(!e.key || e.key==='last' || e.key==='started' || e.key.startsWith('page-') || e.key.startsWith('pages-')) update()
+    }
+    addEventListener('readingChanged',update)
+    addEventListener('storage',onStorage)
+    return ()=>{removeEventListener('readingChanged',update);removeEventListener('storage',onStorage)}
+  },[])
   const term = query.trim().toLowerCase()
   const filtered = entries.filter(b=>(b.title+' '+b.author).toLowerCase().includes(term))
   const imported = entries.some(b=>b.imported)
   const hasStories = entries.some(b=>!b.imported)
+  const last = read('last')
+  const lastBook = entries.find(b=>b.id===last)
+  // Only offer to resume a book that actually has a saved reading position.
+  const continueBook = lastBook && read('page-'+lastBook.id)!==null ? lastBook : undefined
   return <main class="screen shelf">
     <header class="screen-head">
       <img class="mascot" src="./fox.svg" alt=""/>
@@ -42,6 +58,7 @@ export function Library({entries,query,setQuery,pick,busy,ask,href,configure,fol
         <Languages size={22}/>
       </button>
     </header>
+    {!query && continueBook && <ContinueCard book={continueBook} href={href(continueBook.id)}/>}
     {(imported || query) && <label class="search">
       <Search size={22}/>
       <input ref={search} value={query} type="search" enterKeyHint="search" aria-label={m.searchPlaceholder} placeholder={m.searchPlaceholder}
@@ -71,6 +88,35 @@ export function Library({entries,query,setQuery,pick,busy,ask,href,configure,fol
 // Each imported book without a cover gets a typographic cover in one of four tones.
 const tones = ['teal','orange','amber','blue']
 const tone = (id:string) => tones[[...id].reduce((sum,c)=>sum+c.charCodeAt(0),0)%tones.length]
+
+function ContinueCard({book,href}:{book:Entry;href:string}) {
+  const m = messages()
+  const lang = language(bookLanguage(book)) ?? language('de')!
+  const saved = read('page-'+book.id)
+  if (saved === null) return null
+  const page = Number(saved)+1
+  const total = pageCount(book.id)
+  const percent = total ? Math.min(100,page/total*100) : 0
+  return <a class="continue-card" href={href}>
+    <div class={'cover continue-cover '+(book.imported ? 'local '+(book.cover?'':tone(book.id)) : book.id)}>
+      {book.imported
+        ? book.cover ? <Picture blob={book.cover}/> : <span class="cover-title" lang={lang.code} dir={lang.dir??'ltr'}>{book.title}</span>
+        : <div class="art"/>}
+    </div>
+    <div class="continue-copy">
+      <span class="continue-kicker">{m.continueReading}</span>
+      <b class="continue-title" lang={lang.code} dir={lang.dir??'ltr'}>{book.title}</b>
+      {book.author && <span class="continue-author">{book.author}</span>}
+      <span class="continue-progress">
+        {total ? <>
+          <span class="meter" aria-hidden="true"><i style={{width:percent+'%'}}/></span>
+          <span>{m.pageOf(page,total)}</span>
+        </> : <span>{m.readToPage(page)}</span>}
+      </span>
+    </div>
+    <span class="continue-go">{m.resume}<ArrowRight size={18}/></span>
+  </a>
+}
 
 function BookTile({book,href,ask}:{book:Entry;href:string;ask:(entry:Entry)=>void}) {
   const m=messages()
