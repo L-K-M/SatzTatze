@@ -30,11 +30,20 @@ function resolve(base:string, link:string) {
   return parts.join('/')
 }
 
+// Fonts, stylesheets, scripts and media are never read: the reader keeps only
+// text and raster images. Inflating them costs memory and time on a phone, and
+// a book with embedded audio could otherwise exceed the expanded size limit
+// although nothing in it is ever shown.
+const unused = /\.(?:ttf|otf|woff2?|mp3|m4a|m4b|ogg|oga|opus|wav|flac|mp4|m4v|webm|mov|avi|css|js)$/i
+
 function parse(bytes: Uint8Array, filename:string, id:string, requestedLang:string, ui:'zh'|'en') {
   let size = 0, count = 0
   const files = unzipSync(bytes,{filter({name,originalSize}) {
-    if (++count > 10000 || originalSize > 24*MB || (size += originalSize) > 128*MB) throw Error('large')
-    return !name.endsWith('/') && !name.split('/').some(s=>s==='..'||s==='__proto__')
+    if (++count > 10000) throw Error('large')
+    if (name.endsWith('/') || name.split('/').some(s=>s==='..'||s==='__proto__')) return false
+    if (unused.test(name)) return false
+    if (originalSize > 24*MB || (size += originalSize) > 128*MB) throw Error('large')
+    return true
   }})
   const get = (path:string) => Object.hasOwn(files,path) ? files[path] : undefined
   const markup = (path:string,xmlMode=true) => {
