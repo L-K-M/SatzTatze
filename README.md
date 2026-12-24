@@ -21,7 +21,7 @@
 
 ## Reading and privacy
 
-Select one or more DRM-free EPUB files with **导入 EPUB**. You can turn scanned pages and pinch to zoom. The Mac app also supports drag and drop and Command-O. Swipe left or right, tap the arrows at the bottom of the page, or use the left and right arrow keys to turn pages. Tap the page number to jump to a page or chapter. Tap the fox or the blank middle of the page for the bookshelf, favorites, bookmarks and settings. Tapping empty space at either edge turns the page. On Android, swipe in from a screen edge to reveal the system bars. The back gesture closes an open sheet before it leaves the reader. Tap a sentence for its translation in your native language. Four original illustrated stories include sentence-aligned Simplified Chinese translations of German text so a child can try the reader before importing a book; they are shown only for German → Simplified Chinese.
+Select one or more DRM-free EPUB files with **导入 EPUB**. You can turn scanned pages and pinch to zoom. The Mac app also supports drag and drop, Command-O, **Open With → SatzTatze** in Finder and files dropped on its Dock icon. Swipe left or right, tap the arrows at the bottom of the page, or use the left and right arrow keys to turn pages. Tap the page number to jump to a page or chapter. Tap the fox or the blank middle of the page for the bookshelf, favorites, bookmarks and settings. Tapping empty space at either edge turns the page. On Android, swipe in from a screen edge to reveal the system bars. The back gesture closes an open sheet before it leaves the reader. Tap a sentence for its translation in your native language. Four original illustrated stories include sentence-aligned Simplified Chinese translations of German text so a child can try the reader before importing a book; they are shown only for German → Simplified Chinese.
 
 By default, translation runs locally with [Bergamot](https://github.com/browsermt/bergamot-translator) and [Mozilla translation models](https://github.com/mozilla/translations). The bundled offline routes are German → English, English → Simplified Chinese and German → Simplified Chinese (via English). Names, idioms and pronouns can change in either step. A machine translation is marked 机器翻译. Other language pairs use the optional online service and say clearly when offline translation is unavailable. The voice controls use an installed voice for the book's language; audio is independent of translation.
 
@@ -151,6 +151,8 @@ The development APK is android/app/build/outputs/apk/debug/app-debug.apk. Keep t
 With the APK installed, set `ANDROID_SERIAL` to the test device and run `sh tests/android-open.sh` with `adb` on your path. This checks Android’s app chooser matching without opening a book.
 
 ### Apple silicon Mac
+
+The build declares EPUB as a document type, so Finder offers SatzTatze under **Open With**, and a double-click or a file dropped on the Dock icon opens in the app. `node tests/mac.mjs` hands over an EPUB the same way.
 
 The Mac build uses Electron. Set SIGN_IDENTITY to the SHA-1 of a valid Apple Development identity and BUILD_TMP to a writable scratch directory. Run npm run mac after npm run build. The signed app is written under artifacts/SatzTatze-darwin-arm64. This is a local development build.
 

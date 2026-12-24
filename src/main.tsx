@@ -94,7 +94,21 @@ function App() {
     }
     window.addEventListener('keydown',importShortcut)
     syncBack()
+    // The Mac app hands over EPUBs from Finder or the Dock icon one at a time.
+    let queue=Promise.resolve()
+    const receive=(event:Event)=>{
+      const {token,name}=(event as CustomEvent).detail
+      queue=queue.then(async()=>{
+        try {
+          const response=await fetch('./open/'+token)
+          if(!response.ok)throw Error()
+          await add([new File([await response.blob()],name,{type:'application/epub+zip'})])
+        }catch{notify(messages().saveError)}
+      }).catch(()=>{})
+    }
+    window.addEventListener('satztatzeOpen',receive)
     return ()=>{
+      window.removeEventListener('satztatzeOpen',receive)
       window.removeEventListener('storage',storage)
       window.removeEventListener('hashchange',onRoute)
       window.removeEventListener('keydown',importShortcut)

@@ -4,6 +4,7 @@ contextBridge.exposeInMainWorld('SatzTatzeAudio',{
   stop:()=>ipcRenderer.send('readAloud')
 })
 ipcRenderer.on('finished',(_,id,ok)=>window.dispatchEvent(new CustomEvent('speechDone',{detail:{id,ok}})))
+ipcRenderer.on('openFile',(_,token,name)=>window.dispatchEvent(new CustomEvent('satztatzeOpen',{detail:{token,name}})))
 ipcRenderer.on('readerCommand',(_,action)=>{
   if(document.querySelector('dialog[open]'))return
   if(action==='open')document.querySelector('input[type=file]')?.click()

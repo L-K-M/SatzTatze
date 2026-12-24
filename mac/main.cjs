@@ -1,6 +1,9 @@
 const {app, BrowserWindow, protocol, ipcMain, Menu, session, nativeTheme} = require('electron')
-const {join,extname} = require('node:path')
-const {readFile} = require('node:fs/promises')
+const {join,extname,basename} = require('node:path')
+const {readFile,stat} = require('node:fs/promises')
+const {createReadStream} = require('node:fs')
+const {Readable} = require('node:stream')
+const {randomUUID} = require('node:crypto')
 const {spawn,execFile} = require('node:child_process')
 
 const base='satztatze://reader/'
@@ -58,6 +61,17 @@ function command(action) {
   win.focus()
   win.webContents.send('readerCommand',action)
 }
+// Finder, the Dock icon and `open` name a path; the reader only ever sees a one-time URL.
+const opened=new Map()
+app.on('open-file',(event,path)=>{
+  event.preventDefault()
+  if(!/\.epub$/i.test(path))return
+  if(!win)createWindow()
+  const token=randomUUID()
+  opened.set(token,path)
+  app.addRecentDocument(path)
+  win.webContents.send('openFile',token,basename(path))
+})
 let menuLocale
 function setMenu(locale) {
   if(locale===menuLocale)return
@@ -84,6 +98,17 @@ app.whenReady().then(()=>{
     const url=new URL(request.url)
     const path=url.pathname.slice(1)
     if (url.host!=='reader'||!/^[-a-zA-Z0-9_./]+$/.test(path)||path.includes('..')) return new Response(null,{status:403})
+    const file=path.match(/^open\/([0-9a-f-]{36})$/)
+    if(file) {
+      const source=opened.get(file[1])
+      opened.delete(file[1])
+      try {
+        if(!source)return new Response(null,{status:404})
+        const {size}=await stat(source)
+        if(size>64*1024*1024)return new Response(null,{status:413})
+        return new Response(Readable.toWeb(createReadStream(source)),{headers:{'Content-Type':'application/epub+zip','Content-Length':String(size)}})
+      }catch{return new Response(null,{status:404})}
+    }
     try{
       const data=await readFile(join(__dirname,'dist',path))
       return new Response(data,{headers:{'Content-Type':types[extname(path)]||'application/octet-stream'}})

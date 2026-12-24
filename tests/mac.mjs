@@ -1,6 +1,7 @@
 import {_electron as electron} from 'playwright'
 import {mkdtempSync,rmSync,mkdirSync,writeFileSync,readFileSync,readdirSync} from 'node:fs'
-import {join} from 'node:path'
+import {execFileSync} from 'node:child_process'
+import {join,resolve} from 'node:path'
 import {tmpdir} from 'node:os'
 import {zipSync,strToU8} from 'fflate'
 import assert from 'node:assert/strict'
@@ -25,7 +26,7 @@ const local=createServer(async(req,res)=>{
 await new Promise(resolve=>local.listen(0,'127.0.0.1',resolve))
 try{
   const launch=()=>electron.launch({
-    executablePath:'/Applications/SatzTatze.app/Contents/MacOS/SatzTatze',
+    executablePath:process.env.SATZTATZE_APP||'/Applications/SatzTatze.app/Contents/MacOS/SatzTatze',
     args:['--user-data-dir='+profile], timeout:20000
   })
   app=await launch()
@@ -134,6 +135,25 @@ try{
   assert.equal(await menu('shelf'),'Library')
   await p.locator('.shelf').waitFor()
   console.log('Native menu navigation and interface language passed')
+  // Finder, the Dock icon and `open` hand EPUBs to the running app.
+  const plist=JSON.parse(execFileSync('plutil',['-convert','json','-o','-',resolve(process.env.SATZTATZE_APP||'/Applications/SatzTatze.app/Contents/MacOS/SatzTatze','../../Info.plist')],{encoding:'utf8'}))
+  assert.ok(plist.CFBundleDocumentTypes.some(type=>type.LSItemContentTypes.includes('org.idpf.epub-container')),'EPUB is a document type of the app')
+  const shared=join(profile,'Per Finder.epub')
+  writeFileSync(shared,epub('Per Finder','Guten Tag aus dem Finder!').buffer)
+  const notes=join(profile,'notes.txt')
+  writeFileSync(notes,'kein Buch')
+  const hand=path=>app.evaluate(({app},path)=>{app.emit('open-file',{preventDefault(){}},path)},path)
+  await hand(shared)
+  await p.locator('.tile').filter({hasText:'Per Finder'}).waitFor()
+  await hand(notes)
+  await p.locator('dialog').waitFor({state:'detached'})
+  await p.waitForTimeout(400)
+  assert.equal(await p.locator('dialog').count(),0,'other file types are ignored')
+  await hand(shared)
+  await p.locator('dialog').filter({hasText:'already in your library'}).waitFor()
+  await p.keyboard.press('Escape')
+  await p.locator('dialog').waitFor({state:'detached'})
+  console.log('EPUBs opened from Finder are imported once; other files are ignored')
 }finally {
   local.close()
   await app?.close()
