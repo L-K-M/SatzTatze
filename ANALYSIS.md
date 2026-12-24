@@ -70,7 +70,7 @@ Notes for merging the last 18 rows of the table (from #13 to #53):
 
 - They change some of the same files, above all `src/Reader.tsx`. Merged one by one in this order, ten go in cleanly and eight need small fixes: #13, #27, #24, #14, #15, #16, #20, #37, #39, #36, #41, #43, #52, #48, #53, #46, #35, #28.
 - #28 comes last, because it separates screenfuls from pages in the reader. Positions, bookmarks and links stay page numbers.
-- [#63](https://github.com/L-K-M/SatzTatze/pull/63) is a draft with all 18 merged and the conflicts resolved. All ten test files pass on it. Merge either #63 or the single pull requests.
+- [#63](https://github.com/L-K-M/SatzTatze/pull/63) is a draft with all 18 merged and the conflicts resolved. All ten test files pass on it, and a signed Mac build of it passes `tests/mac.mjs`. Merge either #63 or the single pull requests.
 - #13, #24 and #27 change sentences and chapters of newly imported books only. A book on the shelf keeps its old ones. Two devices with different imports of one file then disagree about page numbers, so merge these three close together. See “Bring stored books up to date”.
 
 ## Preserve these invariants
@@ -375,7 +375,7 @@ No code sets an audio session, so the ring switch probably silences reading alou
 #21 and #35 both add Settings with ⌘,. #35 also adds Previous and Next Page, Contents, Bookmark, Read Aloud and Open Recent, and disables them while a dialog is open. #46 adds ⌘F for the open book.
 
 - Add **Find in Book…** to the menu once #46 is merged. The page handles the keys itself, so the item only needs a `menuCommand` with `find`. On the shelf, ⌘F should show and focus the search, which is hidden until a book is imported or a query exists.
-- Show a check mark on Bookmark for a bookmarked page and change Read Aloud to Stop while it plays. The page reports only whether a book is open (`SatzTatzeShell.reading`), so send the bookmark and playing state as well.
+- Show a check mark on Bookmark for a bookmarked page and change Read Aloud to Stop while it plays. The page reports only whether a book is open (`SatzTatzeShell.reading`), so send the bookmark and playing state as well. Dim Read Aloud on a picture page without recognized text, where it does nothing.
 - Add a Help item that leads to the existing help.
 - Keep both menu languages synchronized, preserve standard editing shortcuts and avoid a permanent toolbar above the story.
 - Extend `tests/mac.mjs` to switch books/languages and invoke commands in text fields, OCR sheets and confirmation alerts. Verify enablement, inactive windows, VoiceOver names and focus return. OCR progress and confirmations should ignore commands for safety; decide separately for non-modal answer bubbles and text fields, then test each.
@@ -458,6 +458,10 @@ every asset, if update latency ever matters.
 - `src/scan.ts`: `scanTap` allocates a canvas and reads pixels on every tap on a scan page.
 - `src/main.tsx`: the `storage` event handler closes the settings dialog on any settings change, including
   one made by the same app in another tab.
+- `src/languages.ts`: `chi`, `zho` and `cmn` (#27) always mean Simplified Chinese, so a Traditional book is read and
+  translated with the wrong setting. Compare a sample of the text with characters that exist in only one script.
+- `src/style.css`: on a scanned page, the floating “Back to page” button (#46) covers the top of the picture for up to
+  four page turns. Let the reader dismiss it.
 - `src/Flashcards.tsx`: `Review` re-registers its `keydown` handler on every render (no dependency array).
 - `src/translate.ts`: a model download of up to 85 MB blocks the first translation with only "Translating…"
   dots. Add streaming progress and a "prepare models" action; PR #57 warms the models when a supported book
@@ -481,7 +485,7 @@ every asset, if update latency ever matters.
 - **Saved-item utility:** search/filter bookmarks and sentences by book/language/text, export a documented local backup, and add copy-to-clipboard with an async fallback and snackbar. Preserve pair scoping, removal and undo.
 - **Retrieval test before choosing controls:** seed 100 bookmarks/excerpts across books, including two titles with the same opening, Arabic text and a phrase remembered only in translation. Test zero results, clear, removal/undo, opening an excerpt and returning with filter, position and focus restored at 320 px and on Mac.
 - **Manual card creation:** add a Cards-screen action for word, meaning, optional example and source title. Reuse `WordPicker`/`word-form`, `keyFor` normalization, validation, duplicate checks and `saveCard`; adapt suggestion buttons when no source sentence exists and preserve deck isolation, due rules, undo and focus.
-- **Card backup and sharing:** #50 exports a deck as CSV or an Anki tab-separated file and imports pasted text of either format through `saveCard`, without review history. #52 saves and restores a JSON file with all decks, review history and paws, and exports to Anki. Still open: a privacy warning before saving, copy-to-clipboard for notes apps, a documented file format, and phones (see “Save and restore cards on phones”).
+- **Card backup and sharing:** #50 exports a deck as CSV or an Anki tab-separated file and imports pasted text of either format through `saveCard`, without review history. #52 saves and restores a JSON file with all decks, review history and paws, and exports to Anki. Still open: a privacy warning before saving, copy-to-clipboard for notes apps, a documented file format, a single file for Anki that also fits the two fields of its Basic note (sentence and book need a note type with four), and phones (see “Save and restore cards on phones”).
 - **Source context and earlier scenes:** store optional book/page/sentence metadata for new cards while retaining text when the book is gone. Prototype a paw action showing a distinct earlier example in the same book/pair; exclude later chapters, missing books and ambiguous locations, and prove due dates, grades, paws, progress and sync are unaffected. Consider multiple examples instead of rejecting every duplicate.
 - **Review flexibility:** trouble-card/leech handling and adjustable retention/learning steps for advanced users. Keep the simple five-card round as default. Recall in the other direction is described under “Practise in both directions”.
 - **Word-list utility:** search word/meaning, filter New/Learning/Known and sort by due date, alphabet or recently added. Preserve `known()`, due updates and edit/delete flows at 320 px and by keyboard. `src/Flashcards.tsx` sorts and renders every row at least once a minute, so compute rows once per deck change and check with 5,000 cards.
