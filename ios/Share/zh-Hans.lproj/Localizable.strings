@@ -1,0 +1,5 @@
+"receiving" = "正在接收 EPUB…";
+"done" = "完成";
+"receive_failed" = "无法接收，请在 SatzTatze 中选择不超过 64 MB 的 EPUB。";
+"received" = "已接收 %d 本书。打开 SatzTatze 即可导入。";
+"skipped" = "有 %d 个文件未接收。";

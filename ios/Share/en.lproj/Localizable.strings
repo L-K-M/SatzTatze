@@ -1,0 +1,5 @@
+"receiving" = "Receiving EPUB…";
+"done" = "Done";
+"receive_failed" = "Could not receive it. Choose an EPUB of 64 MB or less in SatzTatze.";
+"received" = "Received %d book(s). Open SatzTatze to import.";
+"skipped" = "%d file(s) were not received.";

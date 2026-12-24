@@ -13,12 +13,12 @@ final class ShareViewController: UIViewController {
         status.adjustsFontForContentSizeCategory = true
         status.numberOfLines = 0
         status.textAlignment = .center
-        status.text = "正在接收 EPUB…"
-        let done = UIButton(type: .system, primaryAction: UIAction(title: "完成") { [weak self] _ in
+        status.text = NSLocalizedString("receiving", comment: "Shown while a shared EPUB is copied")
+        let done = UIButton(type: .system, primaryAction: UIAction(title: NSLocalizedString("done", comment: "Close the share sheet")) { [weak self] _ in
             self?.extensionContext?.completeRequest(returningItems: nil)
         })
         done.configuration = .filled()
-        done.setTitle("完成", for: .normal)
+        done.setTitle(NSLocalizedString("done", comment: "Close the share sheet"), for: .normal)
         done.isHidden = true
         let stack = UIStackView(arrangedSubviews: [status,done])
         stack.axis = .vertical
@@ -49,9 +49,13 @@ final class ShareViewController: UIViewController {
                 }
                 if ok { count += 1 }
             }
-            status.text = count == 0 ? "无法接收，请在 SatzTatze 中选择不超过 64 MB 的 EPUB。" :
-                "已接收 \(count) 本书。打开 SatzTatze 即可导入。" +
-                (count < attachments.count ? "\n有 \(attachments.count - count) 个文件未接收。" : "")
+            let received = String(format: NSLocalizedString("received", comment: "How many books arrived"), count)
+            let skipped = count < attachments.count
+                ? "\n" + String(format: NSLocalizedString("skipped", comment: "How many files were not received"),
+                                attachments.count - count)
+                : ""
+            status.text = count == 0 ? NSLocalizedString("receive_failed", comment: "Nothing could be received")
+                : received + skipped
             done.isHidden = false
         }
     }

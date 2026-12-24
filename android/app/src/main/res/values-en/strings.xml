@@ -1,0 +1,4 @@
+<resources>
+    <string name="open_epub_failed">Could not read this book. Download the EPUB and import it from the library.</string>
+    <string name="epub_too_large">This book is too large. Choose an EPUB of 64 MB or less.</string>
+</resources>
