@@ -29,7 +29,7 @@ export function Reader({entry,ai,book,requested,selected,saved,toggle,jump,warn,
   const target=pair.target, native=pair.native
   const targetName=languageName(target.code,ui)
   const nativeName=languageName(native.code,ui)
-  const nativeWord=native.code==='zh-Hans'||native.code==='zh-Hant'?'中文':nativeName
+  const nativeWord=ui==='zh'?'中文':nativeName
   const voiceError=m.voiceError(targetName)
   const levels=[m.sizeSmall,m.sizeMedium,m.sizeLarge,m.sizeXLarge]
   const pages=useMemo(()=>paginate(book),[book])
