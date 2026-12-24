@@ -62,6 +62,9 @@ export function AISettings({config,languages,entry,close,apply}:Props) {
   // edit must not require the key or turn an authenticated server into a keyless one.
   const preserveConfig=config && !readyForAI(config) && !key && provider===config.provider &&
     endpoint===config.endpoint && draft.model===config.model
+  // Saving without a change to these must not close the open answer or stop reading aloud.
+  const unchanged=config && provider===config.provider && endpoint===config.endpoint && draft.model===config.model
+    && draft.key===config.key && draft.sealed===config.sealed && (!entry || note.trim()===(read(notesKey(entry.id))||''))
   async function submit(test:boolean) {
     if(busy)return
     if(on && (test || !preserveConfig)) {
@@ -76,8 +79,9 @@ export function AISettings({config,languages,entry,close,apply}:Props) {
         const result=await testConnection(draft,pair)
         report(m.testSuccess(result))
       } else {
+        const same=unchanged
         if(on && entry && !write(notesKey(entry.id),note.trim())) throw Error()
-        const savedConfig=on&&preserveConfig?config:await saveConfig(on?draft:null)
+        const savedConfig=on&&(preserveConfig||same)?config:await saveConfig(on?draft:null)
         saveLanguageSettings(draftLang)
         if(entry && bookLang && bookLang!==initialBookLang && !write('book-lang-'+entry.id,bookLang))throw Error()
         apply(savedConfig)

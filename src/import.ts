@@ -6,7 +6,8 @@ export function importFile(file:File, settings:LanguageSettings=getLanguageSetti
   const m=messagesFor(uiLocale(settings))
   return new Promise<{entry:Entry;book:Book}>((resolve,reject)=>{
     const worker = new Worker(new URL('./epub.worker.ts',import.meta.url),{type:'module'})
-    const timer = setTimeout(()=>fail('large'),30000)
+    // Allow a slow phone more time for a large illustrated book.
+    const timer = setTimeout(()=>fail('large'),30000+file.size/2**20*2000)
     function close() { clearTimeout(timer); worker.terminate() }
     function fail(reason:string) {
       close()
