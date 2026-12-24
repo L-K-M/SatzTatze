@@ -17,11 +17,10 @@ ipcRenderer.on('readerCommand',(_,action)=>{
     else location.hash='shelf'
   }
 })
-window.addEventListener('DOMContentLoaded',()=>{
-  const update=()=>ipcRenderer.send('readerLocale',document.documentElement.lang)
-  new MutationObserver(update).observe(document.documentElement,{attributes:true,attributeFilter:['lang']})
-  update()
-})
+// Only the page itself knows the language. The one written in index.html is a placeholder.
+new MutationObserver(records=>{
+  if(records.some(r=>r.target===document.documentElement))ipcRenderer.send('readerLocale',document.documentElement.lang)
+}).observe(document,{subtree:true,attributes:true,attributeFilter:['lang']})
 // The same hooks as in the Android shell: space for the title bar, and which
 // menu commands make sense right now.
 contextBridge.exposeInMainWorld('SatzTatzeShell',{
