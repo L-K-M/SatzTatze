@@ -176,13 +176,13 @@ function DeckView({deckKey,choose,start,notify}:{deckKey:string;choose:(value:st
           </button></li>
         })}</ul>
       </>}
-      {exchangesFiles && <DeckFiles cards={cards} pair={deckKey} reload={reload} notify={notify}/>}
+      {exchangesFiles && <DeckFiles cards={cards} any={pairs.length>0} pair={deckKey} reload={reload} notify={notify}/>}
       {editing && <EditCard card={editing} pair={pair} close={()=>edit(undefined)} reload={reload} notify={notify}/>}
     </>}
   </>
 }
 
-function DeckFiles({cards,pair,reload,notify}:{cards:WordCard[];pair:string;reload:()=>void;notify:Notify}){
+function DeckFiles({cards,any,pair,reload,notify}:{cards:WordCard[];any:boolean;pair:string;reload:()=>void;notify:Notify}){
   const input=useRef<HTMLInputElement|null>(null)
   const t=cardText(),m=messages()
   function download(name:string,text:string,type:string){
@@ -213,10 +213,9 @@ function DeckFiles({cards,pair,reload,notify}:{cards:WordCard[];pair:string;relo
     file.click()
   }
   return <div class="deck-files">
-    {cards.length>0 && <>
-      <button class="btn text backup" onClick={backup}><Download size={18}/>{t.backup}</button>
-      <button class="btn text anki" onClick={()=>download('SatzTatze '+pair.replace('>','-')+'.txt',ankiNotes(cards),'text/plain')}><FileText size={18}/>{t.anki}</button>
-    </>}
+    {/* The backup holds every deck, so it is offered beside an empty one too. */}
+    {any && <button class="btn text backup" onClick={backup}><Download size={18}/>{t.backup}</button>}
+    {cards.length>0 && <button class="btn text anki" onClick={()=>download('SatzTatze '+pair.replace('>','-')+'.txt',ankiNotes(cards),'text/plain')}><FileText size={18}/>{t.anki}</button>}
     <button class="btn text restore" onClick={pick}><Upload size={18}/>{t.restore}</button>
   </div>
 }
