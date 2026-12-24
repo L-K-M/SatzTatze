@@ -1,4 +1,4 @@
-import {useEffect,useLayoutEffect,useRef,useState} from 'preact/hooks'
+import {useEffect,useLayoutEffect,useMemo,useRef,useState} from 'preact/hooks'
 import {ArrowRight,BookOpen,Check,ChevronRight,CircleHelp,Download,FileText,Upload,Music2,VolumeX,PawPrint,RotateCcw,Square,Volume2,X} from 'lucide-preact'
 import {type Grade} from 'ts-fsrs'
 import {say,stop} from './audio'
@@ -23,11 +23,24 @@ function pairLabel(key:string){
   const [a,b]=key.split('>')
   return languageName(a,uiLocale())+' → '+languageName(b,uiLocale())
 }
+// A word list formats one date per row. Building an Intl.DateTimeFormat per
+// row costs about 30 µs each, so a large deck drops a frame on every render.
+// The three possible shapes are built once per interface language instead.
+const stamps=new Map<string,Intl.DateTimeFormat>()
 function stamp(time:number,now:number){
   const date=new Date(time)
-  return new Intl.DateTimeFormat(uiLocale(),{hour:'numeric',minute:'2-digit',
-    ...(date.toDateString()===new Date(now).toDateString()?{}:{month:'short',day:'numeric'}),
-    ...(date.getFullYear()===new Date(now).getFullYear()?{}:{year:'numeric'})}).format(date)
+  const today=date.toDateString()===new Date(now).toDateString()
+  const year=date.getFullYear()===new Date(now).getFullYear()
+  const locale=uiLocale()
+  const key=locale+(today?'':'-day')+(year?'':'-year')
+  let format=stamps.get(key)
+  if(!format){
+    format=new Intl.DateTimeFormat(locale,{hour:'numeric',minute:'2-digit',
+      ...(today?{}:{month:'short',day:'numeric'}),
+      ...(year?{}:{year:'numeric'})})
+    stamps.set(key,format)
+  }
+  return format.format(date)
 }
 
 export function Flashcards({languages,start,notify}:Props){
@@ -99,6 +112,9 @@ function DeckView({deckKey,choose,start,notify}:{deckKey:string;choose:(value:st
       document.querySelector<HTMLElement>('.round-result h2')?.focus({preventScroll:true})
     }
   },[round])
+  // The list order depends on the deck only. Sorting it again on every render
+  // (each due tick, focus and review) is wasted work for a large deck.
+  const ordered=useMemo(()=>deck?deck.cards.slice().sort((a,b)=>+a.memory.due- +b.memory.due):[],[deck])
   if(failed)return <p role="alert">{t.loadError} <button class="btn tonal" onClick={reload}>{m.retry}</button></p>
   if(!deck)return <Loading label={m.navCards}/>
   const {paws,cards,pairs}=deck
@@ -167,7 +183,7 @@ function DeckView({deckKey,choose,start,notify}:{deckKey:string;choose:(value:st
       </div>
       {cards.length>0 && <>
         <div class="word-count"><h2>{t.words}</h2><span>{t.learned(cards.filter(c=>known(c,now)).length,cards.length)}</span></div>
-        <ul class="word-list">{cards.slice().sort((a,b)=>+a.memory.due- +b.memory.due).map(c=>{
+        <ul class="word-list">{ordered.map(c=>{
           const status=known(c,now)?t.known:c.memory.reps?t.learning:t.fresh
           return <li key={c.key}><button class="word-row" onClick={()=>edit(c)}>
             <span lang={source} dir={pair.target.dir??'ltr'}>{c.word}</span>
