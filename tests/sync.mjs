@@ -154,6 +154,26 @@ try{
   await sync(a)
   assert.equal(await a.locator('[aria-label="移除 Später"]').count(),0)
   assert.ok(folder.has('Later.EPUB'))
+  // A broken file should not require reselecting the folder, which resets
+  // sync and forgets that we intentionally removed Später from this shelf.
+  const retry=async name=>{
+    await click(a,'.folder-link')
+    await click(a,'.check-folder')
+    await a.locator('.folder-status.error').waitFor()
+    assert.equal(await a.locator('.choose-folder').count(),0)
+    assert.ok(await a.locator('.unlink').isEnabled())
+    assert.ok(await a.locator('.folder-options input').isChecked())
+    if(process.env.SNAPSHOTS)await a.screenshot({path:'artifacts/retry-folder.png'})
+    folder.delete(name)
+    await sync(a)
+    assert.equal(await a.evaluate(()=>localStorage.getItem('reading-sync')),'yes')
+    assert.equal(await a.locator('[aria-label="移除 Später"]').count(),0)
+  }
+  folder.set('Pending.epub',Buffer.from('incomplete'))
+  await retry('Pending.epub')
+  const invalidState='satztatze-'+'0'.repeat(32)+'.json'
+  folder.set(invalidState,Buffer.from('{'))
+  await retry(invalidState)
   await click(b,'.folder-link')
   await check(b,'.folder-options','Familie')
   if(process.env.SNAPSHOTS)await b.screenshot({path:'artifacts/folder-sync.png'})

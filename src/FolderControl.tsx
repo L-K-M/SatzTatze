@@ -78,7 +78,7 @@ export function useFolders(ready:boolean,refresh:()=>Promise<void>,warn:(s:strin
   const [busy,setBusy]=useState(false)
   const [share,setShare]=useState(syncing)
   const [status,setStatus]=useState('')
-  const [error,problem]=useState('')
+  const [error,problem]=useState<{message:string; reselect:boolean}>()
   const gate=useRef(false)
   const pending=useRef(false)
   const lastInboxError=useRef(0)
@@ -96,7 +96,7 @@ export function useFolders(ready:boolean,refresh:()=>Promise<void>,warn:(s:strin
         write('reading-sync','')
         write('folder-records','[]')
         setStatus('')
-        problem('')
+        problem(undefined)
         setName(result.name||'')
         if(action==='unlink')return
       }
@@ -131,10 +131,13 @@ export function useFolders(ready:boolean,refresh:()=>Promise<void>,warn:(s:strin
       const ui=uiLocale(getLanguageSettings())
       const time=new Date().toLocaleTimeString(ui==='zh'?'zh-CN':'en-US',{hour:'2-digit',minute:'2-digit'})
       setStatus(m.folderStatus(time,ids.size,syncing()&&!issues))
-      problem(errors.length?m.folderErrors(errors.length,errors.slice(0,3).join(ui==='zh'?'、':', ')):
-        issues?m.folderSyncIssues:'')
+      const warning=errors.length?m.folderErrors(errors.length,errors.slice(0,3).join(ui==='zh'?'、':', ')):
+        issues?m.folderSyncIssues:''
+      // A bad book or snapshot does not invalidate the folder grant. Choosing
+      // again resets sync consent and our record of removed reading copies.
+      problem(warning?{message:warning,reselect:false}:undefined)
     } catch {
-      problem(m.folderAccessError)
+      problem({message:m.folderAccessError,reselect:true})
     } finally {
       gate.current=false
       setBusy(false)
@@ -178,7 +181,7 @@ export function useFolders(ready:boolean,refresh:()=>Promise<void>,warn:(s:strin
     </button>
     {open && <Dialog title={m.folderDialogTitle} close={()=>show(false)} actions={<>
       {name && <button disabled={busy} class="btn text unlink" onClick={()=>check('unlink')}>{m.disconnect}</button>}
-      {!name||error ? <button class="btn filled choose-folder" disabled={busy} onClick={()=>check('choose')}>
+      {!name||error?.reselect ? <button class="btn filled choose-folder" disabled={busy} onClick={()=>check('choose')}>
         <FolderOpen size={20}/>{name?m.reselect:m.selectFolder}
       </button> : <button class="btn filled check-folder" disabled={busy} onClick={()=>check('now')}>
         <RefreshCw size={18}/>{m.checkNow}
@@ -195,7 +198,7 @@ export function useFolders(ready:boolean,refresh:()=>Promise<void>,warn:(s:strin
           <p>{m.syncIntro}</p>
           <p>{m.syncPrivacy}</p>
         </>}
-        <div class={'folder-status'+(error&&!busy?' error':'')} role="status">{busy?m.checking:error||status}</div>
+        <div class={'folder-status'+(error&&!busy?' error':'')} role="status">{busy?m.checking:error?.message||status}</div>
       </div>
     </Dialog>}
   </>
