@@ -5,6 +5,8 @@ import assert from 'node:assert/strict'
 
 // Chapters come from the book's own table of contents, wherever its entries point.
 const files={
+  // The entry points behind the last text, so it names what follows.
+  '0.xhtml':'<p>Alle Rechte vorbehalten.</p><a id="start"></a>',
   'a.xhtml':'<p>Vorspann ohne Eintrag.</p><h2 id="v">Vorwort</h2><p>Ein Vorwort steht vor allem anderen.</p><h2 id="t1">Erster<br/>Teil</h2><h3><a id="k1"></a>Erstes Kapitel</h3><p>Der Fuchs läuft los.</p>'+
     '<div id="k2"><h3>Zweites Kapitel</h3><p>Es regnet stark.</p></div>',
   // A file without an entry or a heading continues the chapter before it.
@@ -13,8 +15,8 @@ const files={
   'd.xhtml':'<p>Im Winter ist es still.</p><p>Die <a id="mitten"></a>Tür geht auf. Finn kommt herein.</p>',
   'e.xhtml':'<h2>Ende</h2>'
 }
-const entries=[['a.xhtml#v','Vorwort'],['a.xhtml#t1','Erster Teil'],['a.xhtml#k1','Erstes Kapitel'],['a.xhtml#k2','Zweites Kapitel'],
-  ['c.xhtml','Zweiter Teil'],['d.xhtml#fehlt','Drittes Kapitel'],['d.xhtml#mitten','Viertes Kapitel'],['e.xhtml','Ende']]
+const entries=[['0.xhtml#start','Anfang'],['a.xhtml#v','Vorwort'],['a.xhtml#t1','Erster Teil'],['a.xhtml#k1','Erstes Kapitel'],['a.xhtml#k2','Zweites Kapitel'],
+  ['c.xhtml','Zweiter Teil'],['d.xhtml#fehlt','Drittes Kapitel'],['d.xhtml#mitten','Viertes Kapitel'],['d.xhtml#weg','Ohne Ort'],['e.xhtml','Ende']]
 const nav=`<html xmlns:epub="http://www.idpf.org/2007/ops"><body><nav epub:type="page-list"><ol><li><a href="a.xhtml#k2">7</a></li></ol></nav>
   <nav epub:type="toc"><ol>${entries.map(([href,title])=>`<li><a href="${href}">${title}</a></li>`).join('')}</ol></nav></body></html>`
 const ncx=`<ncx><navMap>${entries.map(([src,title],i)=>`<navPoint id="n${i}"><navLabel><text>${title}</text></navLabel><content src="${src}"/></navPoint>`).join('')}</navMap>
@@ -63,13 +65,13 @@ try {
   }
   for(const title of ['Neu','Alt']) {
     const {titles,text}=await read(title)
-    assert.deepEqual(titles,['Vorwort','Erster Teil · Erstes Kapitel','Zweites Kapitel','Zweiter Teil · Drittes Kapitel','Viertes Kapitel','Ende'])
-    assert.deepEqual(text,['Vorspann ohne Eintrag.','Vorwort','Ein Vorwort steht vor allem anderen.','Der Fuchs läuft los.','Es regnet stark.','Der Regen hört auf.',
+    assert.deepEqual(titles,['Datei 0.xhtml','Anfang · Vorwort','Erster Teil · Erstes Kapitel','Zweites Kapitel','Zweiter Teil · Drittes Kapitel','Viertes Kapitel','Ende'])
+    assert.deepEqual(text,['Alle Rechte vorbehalten.','Vorspann ohne Eintrag.','Vorwort','Ein Vorwort steht vor allem anderen.','Der Fuchs läuft los.','Es regnet stark.','Der Regen hört auf.',
       'Im Winter ist es still.','Die Tür geht auf.','Finn kommt herein.','Ende'])
   }
   // Without a usable table of contents every file is a chapter, as before.
   const {titles,text}=await read('Defekt')
-  assert.equal(titles.length,5)
+  assert.equal(titles.length,6)
   assert.ok(text.includes('Finn kommt herein.') && text.includes('Es regnet stark.'))
   assert.deepEqual(errors,[])
   console.log('EPUB 3 and EPUB 2 contents, part titles, split chapters and fallback OK')

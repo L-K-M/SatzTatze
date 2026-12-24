@@ -164,11 +164,12 @@ function parse(bytes: Uint8Array, filename:string, id:string, requestedLang:stri
     const heading = elements(body,'h1')[0] ?? elements(body,'h2')[0]
     const ids = new Set(findAll(()=>true,body.children).flatMap(el=>[el.attribs.id,el.attribs.name]))
     const places = new Map<string,string>()
-    // An entry without a place inside the file stands for the whole file.
+    // An entry without a place inside the file stands for the whole file. After one
+    // with a place, nobody knows where it belongs, so it is left out.
     let title = ''
     for (const mark of marks) {
       if (ids.has(mark.fragment)) places.set(mark.fragment,join(places.get(mark.fragment) ?? '',mark.title))
-      else title = join(title,mark.title)
+      else if (!places.size) title = join(title,mark.title)
     }
     // The next entry. It starts with the first text or picture that follows its place.
     let next = ''
@@ -248,8 +249,11 @@ function parse(bytes: Uint8Array, filename:string, id:string, requestedLang:stri
     for (const child of body.children) walk(child)
     flush()
     flushPicture()
+    // An entry at the very end belongs to the next file. The text before it stays here.
+    const ahead = next
+    next = ''
     finish()
-    part = join(part,next)
+    part = join(part,ahead)
   }
   // A last page that holds only its title, such as "Ende".
   if(part && chapters.length) chapters.push({title:part,lines:[{text:part}]})
