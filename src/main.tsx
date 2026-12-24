@@ -220,7 +220,7 @@ function App() {
     onDrop={e=>{e.preventDefault();setDrag(false);if(e.dataTransfer)void add(Array.from(e.dataTransfer.files))}}>
     <div class="status-scrim" aria-hidden="true"/>
     {view!=='read' && <>
-    <a class="rail-brand" href="#shelf" aria-label={m.brandAria} title="SatzTatze"><img alt="" src="./fox.svg"/></a>
+    <a class="rail-brand" href="#shelf" aria-label={m.brandAria} title="SatzTatze"><img alt="" src="./fox.svg"/><span>SatzTatze</span></a>
     <nav ref={bar} class="nav" aria-label={m.mainNavAria}>
       {nav.map(({name,Icon,id:tab})=>tab==='read'&&!nextBook?null:<a key={tab} class="nav-item" aria-current={view===tab?'page':undefined}
         href={tab==='read'?start:'#'+tab}>

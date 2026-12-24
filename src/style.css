@@ -240,7 +240,7 @@ h1:focus{outline:none}
    ========================================================================== */
 .shelf{padding-bottom:calc(var(--chrome-bottom) + 112px)}
 .shelf-section{margin-top:24px}
-.book-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:28px 16px}
+.book-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(136px,100%),1fr));gap:28px 16px}
 @media(min-width:840px){.book-grid{grid-template-columns:repeat(auto-fill,minmax(168px,1fr));gap:36px 24px}.shelf-section{margin-top:32px}}
 .tile{position:relative;min-width:0;container-type:inline-size}
 .book-link{display:flex;flex-direction:column;gap:2px;border-radius:var(--shape-l)}
@@ -297,6 +297,51 @@ h1:focus{outline:none}
 .saved .save{color:var(--star)}
 .saved.mark .save{color:var(--primary)}
 .save[aria-pressed=true]{color:var(--star)}
+
+/* Wide pointer windows keep library commands next to the collection. */
+.rail-brand span{display:none}
+.shelf-tools .search,.shelf-tools .shelf-hint{flex-basis:100%;min-width:0}
+.shelf-tools .search{margin-bottom:4px}
+.shelf-tools .search label{display:grid;place-items:center;height:100%;cursor:text}
+@media(min-width:960px) and (pointer:fine){
+  :root{--rail:196px;--margin:32px}
+  .rail-brand{left:calc(var(--inset-left) + 20px);width:auto;display:flex;gap:10px;font:var(--title-m);font-weight:800}
+  .rail-brand img{width:34px}
+  .rail-brand span{display:inline}
+  .nav{border-right:1px solid var(--outline-variant);background:var(--surface-low);
+    padding:calc(var(--inset-top) + 88px) 12px var(--inset-bottom) calc(var(--inset-left) + 12px)}
+  .nav-item{position:relative;flex-direction:row;justify-content:flex-start;gap:12px;min-height:40px;border-radius:var(--shape-s);
+    font:var(--title-s);letter-spacing:normal;padding:4px 12px}
+  .nav-icon{position:static;width:24px;color:var(--primary)}
+  .nav-icon svg{width:20px;height:20px}
+  .nav-item[aria-current]{background:var(--secondary-container);color:var(--on-secondary-container)}
+  .nav-item:hover:not([aria-current]){background:var(--surface-high)}
+  .nav-item:focus-visible{outline:2px solid var(--primary)}
+  .nav-item:focus-visible .nav-icon{outline:none}
+  .nav .due-count{top:auto;right:10px}
+  .nav-icon::before,.nav-icon::after{display:none}
+  .shelf{padding-bottom:calc(var(--chrome-bottom) + 36px)}
+  .shelf .screen-head{min-height:80px;padding:16px 0 8px;gap:10px}
+  .shelf .screen-head h1{font:var(--headline-m)}
+  .shelf .screen-head .icon-btn{margin:0;width:38px;height:38px;color:var(--primary)}
+  .shelf .fab.import{position:static;height:36px;gap:6px;padding:0 14px 0 10px;border-radius:var(--shape-s);
+    background:var(--primary);color:var(--on-primary);box-shadow:none;font:var(--label-l)}
+  .shelf .fab.import svg,.shelf .search label svg{width:18px;height:18px}
+  .shelf-tools{align-items:center;gap:12px;flex-wrap:nowrap}
+  .shelf-tools .search{flex:1;max-width:400px;height:36px;margin:0;padding:0 0 0 12px;gap:8px;
+    border-radius:var(--shape-s);background:var(--surface-container)}
+  .shelf-tools .search input{font:var(--body-m)}
+  .shelf-tools .search .icon-btn{width:36px;height:36px}
+  .shelf-tools .shelf-hint{flex:auto;margin:0}
+  .shelf-tools .with-stories{display:none}
+  .shelf-tools .folder-link{max-width:50%;min-height:36px;margin-left:auto}
+  .shelf-section{margin-top:28px}
+  .app:has(.fab.import) .snackbar{bottom:calc(var(--chrome-bottom) + 24px)}
+}
+@media(min-width:960px) and (pointer:fine) and (max-height:410px){
+  .rail-brand{display:none}
+  .nav{padding-top:var(--inset-top)}
+}
 
 /* Empty and loading states */
 .empty{display:flex;flex-direction:column;align-items:center;text-align:center;gap:12px;max-width:420px;margin:0 auto;padding:12vh 16px 0}
@@ -648,7 +693,7 @@ dialog.progress{inset:50% auto auto 50%;margin:0;translate:-50% -50%;width:min(c
 @keyframes snack{from{opacity:0;transform:translate(-50%,16px)}}
 
 @media(prefers-reduced-motion:reduce){
-  *,::before,::after{animation-duration:1ms!important;animation-iteration-count:1!important;transition-duration:1ms!important;scroll-behavior:auto!important}
+  *,::before,::after{animation-duration:1ms!important;animation-iteration-count:1!important;transition:none!important;scroll-behavior:auto!important}
   .indicator i{border-radius:50%;transform:none;opacity:.6}
 }
 
