@@ -4,7 +4,7 @@ The reader should let a learner follow a story, understand one sentence and imme
 
 ## Status: implemented but not merged
 
-Last checked 2026-12-24 16:15 UTC against `origin/main` `146562b`, and at 16:33 UTC for the last 18 rows and #63. Every PR below was open and mergeable, with no reviews, comments or checks. Do not reimplement these entries while their PRs are open. “Open” is not “done”: review, device verification and merge are still required.
+Last checked 2026-12-24 16:15 UTC against `origin/main` `146562b`, and at 16:33 UTC for the last 18 rows and #63. Every PR below was open and mergeable, with no reviews, comments or checks. Do not reimplement these entries while their PRs are open. “Open” is not “done”: review, device verification and merge are still required. The rows #47 to #67 were checked at 18:25 UTC; #59 and #62 were closed as duplicates of #16 and #35.
 
 | PR | Implemented work | Verification and remaining limits |
 |---|---|---|
@@ -48,12 +48,22 @@ Last checked 2026-12-24 16:15 UTC against `origin/main` `146562b`, and at 16:33 
 | [#48](https://github.com/L-K-M/SatzTatze/pull/48) | Reading aloud across pages; speaking speed | Full tests passed; speed checked in the Mac shell. Swift and Java compile, but were not run on a device. |
 | [#52](https://github.com/L-K-M/SatzTatze/pull/52) | Card backup, restore and Anki export on the Mac and in browsers | Card tests passed; a backup was saved in the Mac shell. Not on phones, see below. |
 | [#53](https://github.com/L-K-M/SatzTatze/pull/53) | Fox and chapter gaps on the progress line | Full tests passed. |
+| [#47](https://github.com/L-K-M/SatzTatze/pull/47) | Cards badge and Cards tab count every deck that still has cards; the reader menu and the saved chip link to `#cards/<pair>`; an emptied deck leaves the pair list; a remembered deck without cards gives way | Build, `tests/decks.mjs` (Chromium and WebKit), `tests/cards.mjs` and `tests/reader.mjs` passed. Changes `reminder()` in `src/cards.ts` with the same text as #56. |
+| [#49](https://github.com/L-K-M/SatzTatze/pull/49) | Importer drops a line break between two Chinese or Japanese characters instead of making it a space; a single space, as in Japanese word spacing, stays | Build, `tests/cjk.mjs` (Chromium and WebKit) and `tests/languages.mjs` passed. Sentence boundaries do not move, so saved positions stay valid. |
+| [#51](https://github.com/L-K-M/SatzTatze/pull/51) | Reader hints and scan labels name the native language in the interface language | Build and `tests/hints.mjs` passed. |
+| [#56](https://github.com/L-K-M/SatzTatze/pull/56) | Mac: window position, size and full-screen state restored; due cards on the Dock icon (`app.dock.setBadge`, on by default, new `cardsChanged` event); Premium and Enhanced `say` voices preferred (`mac/voices.cjs`) | `tests/mac.mjs` and `tests/mac-voices.mjs` passed with a signed build. The full-screen restore was checked only with a native launch. The window part overlaps #35. |
+| [#57](https://github.com/L-K-M/SatzTatze/pull/57) | Offline models load when an imported book with an offline route opens and smart translation is off | Build, `tests/warm.mjs`, reader and language tests passed. First tap afterwards: 80–800 ms on this Mac. |
+| [#64](https://github.com/L-K-M/SatzTatze/pull/64) | Cloze switch for cards: the front shows the example sentence with a gap and no speaker, the back shows the word and marks it in the sentence | Build, `tests/cloze.mjs` (Chromium and WebKit) and `tests/cards.mjs` passed. Overlaps #43; scheduled rounds use the same memory for both directions. |
+| [#65](https://github.com/L-K-M/SatzTatze/pull/65) | Service worker caches the 38 shell files on install and fetches the 22 large files in the background; `data-offline="partial"` or `"ready"` on `<html>` | Build, `tests/offline.mjs`, reader and lesson tests passed. Overlaps #58 and changes the two tests that waited for `navigator.serviceWorker.ready`. |
+| [#66](https://github.com/L-K-M/SatzTatze/pull/66) | A tap on the speaker or the star no longer turns the page: `tapPage` and `swipeStart` read the event's `composedPath()` | Build and `tests/tap.mjs` passed; the test fails on `main`. Merge this first or together with the other reader PRs, since all of them touch `src/Reader.tsx`. |
+| [#67](https://github.com/L-K-M/SatzTatze/pull/67) | Web speech waits up to 1.5 s for `voiceschanged` when the voice list is still empty; an error while starting an utterance settles the request | Build, `tests/voices.mjs` and `tests/languages.mjs` passed. |
 
 Overlaps to resolve before merging: **#45** covers the same Android ground as **#38**, **#40** and **#44**
 (stream reuse, picker rejection, intent recreation) and adds the inbox directory, the provider MIME type
 and an inbox cap; **#50** and **#52** both add card backup. Prefer one of each pair and take the other’s
 extra parts rather than merging both.
 Also **#39** and **#31** (a failed request ends the offline engine) and **#39** and **#22** (import timeout);
+From the `glm/*` rows: **#56** and **#35** (Mac window state), **#64** and **#43** (practised word in its example), **#65** and **#58** (service worker); #47 and #56 carry the same `reminder()` change and, with #64 and #65, all append one test to the `test` script in `package.json`, which conflicts line by line.
 **#20** and **#26** (reread sync files); **#35**, **#21** and **#55** (Mac settings item and window).
 
 Notes for merging the last 18 rows of the table (from #13 to #53):
@@ -73,6 +83,7 @@ Notes for merging the last 18 rows of the table (from #13 to #53):
 - Native credential sealing, endpoint binding, redirect rejection, response bounds and no general-purpose native fetch bridge.
 - A readable reader measure, large touch targets, visible keyboard focus, reduced-motion CSS and useful empty/error states.
 - Cards survive book deletion but deliberately do not sync; removing a book keeps the original EPUB; unlinking a folder does not immediately reimport it.
+- A tap on a control inside the page never turns the page, even when the control replaces its icon while the click is still being handled (#66, `tests/tap.mjs`). Before it, tapping the speaker turned to the next page on `main`.
 - Built-in stories are specific to German → Simplified Chinese. Publisher CSS and fixed-layout reproduction are intentional non-goals unless separately designed.
 
 ## Next focused work
@@ -101,7 +112,7 @@ PR #23 adds a two-card keyboard round, but not the full matrix. Add queue order,
 
 At 390 px, especially 320 px, speaker and star targets squeeze meaning text into awkward wraps. The explanation panel and add-word chip also need to fit.
 
-- Try actions at the end of the text flow or reduce inline padding/icon footprint without shrinking the 48 px targets.
+- Try actions at the end of the text flow or reduce inline padding/icon footprint without shrinking the 48 px targets. Or let the Add word chip share the first row with a short translation (a container query on the bubble); `tests/lessons.mjs` requires at least 180 px for the meaning.
 - Test long German/Chinese sentences, explanations open, add-word, RTL targets and large fonts at 320 px; keep the bubble above the dock and retain the existing width assertions in `tests/lessons.mjs`.
 
 ### Make the first-launch hint match the sample state
@@ -158,11 +169,16 @@ An EPUB file without a heading gets the title “Chapter 3” or “第 3 章”
 
 ### Mirror page turns for right-to-left books
 
-In Arabic, Hebrew and Persian books the left arrow, a swipe to the right and the left page edge should go forward. The progress line and the arrow icons should run from the right. Vertical movement, the menu and the interface stay as they are. `target.dir` in `src/Reader.tsx` has the direction. Test keys, swipes, edge taps and the slide animation with a synthetic Arabic book.
+In Arabic, Hebrew and Persian books the left arrow, a swipe to the right and the left page edge should go forward. The progress line and the arrow icons should run from the right. Vertical movement, the menu and the interface stay as they are. `target.dir` in `src/Reader.tsx` has the direction. Test keys, swipes, edge taps and the slide animation with a synthetic Arabic book. The bubble pointer stays on the left for a right-to-left sentence (`.answer::before` in `src/style.css`); mirror it with `[dir=rtl]`.
 
 ### Ask for the languages on first launch
 
 The app starts with German → Chinese. A family with another pair first sees stories they cannot use and has to find the settings behind a language icon. Show one small sheet before the first page with “I speak” and “I am learning”, prefilled from `navigator.languages`. Offer the illustrated stories only for their pair and otherwise lead to the import button. Skip the sheet when a book was opened from another app.
+
+### Show chapter titles and use the empty states
+
+The chapter heading is visually hidden on every page but the first of a chapter (`sr-only` header in `src/Reader.tsx`), so a long chapter has no visible title. Show a quiet line with the chapter name above the text, or put the chapter in the Mac window title. The empty states of Saved and Cards are text only; the fox and a paw print would match the shelf.
+
 
 ## Reading positions and data integrity
 
@@ -192,6 +208,7 @@ Recognition is cached per picture in a `WeakMap` in `src/ocr.ts`, and `Reader` o
 - Only then retain base text separately from pronunciation. Verify read-aloud, translation context and saved links; ambiguous matches preserve the old excerpt and ask the reader to locate it.
 - Also snapshot the duplicate-title quirk when a chapter's only body line repeats its title (`lines.length > 1`) and spine raster files that become `entry.cover`.
 - The 500-character limit in `src/sentences.ts` still cuts long sentences at a word boundary. *Buddenbrooks* has more than 300 lines close to the limit. Prefer the last semicolon, colon or comma before the limit, and cut at a word only without one.
+- #49 removes a whitespace run that contains a line break between two CJK characters (`compact` in `clean`). It does not move sentence boundaries. The `rt`/`rp` handling above is still open. Also open: line-end hyphenation from PDF-derived EPUBs is kept ("Schmet- terling"); rejoin `letter, newline, lowercase` for hyphenating scripts unless the next word is a conjunction, because German writes "Schmetterlings- und Falterarten".
 
 ### Recover from partially saved settings
 
@@ -366,7 +383,7 @@ No code sets an audio session, so the ring switch probably silences reading alou
 
 ### Check opening files from Finder and the Dock
 
-#35 registers the EPUB type and `open-file`, and hands the files to the page through `SatzTatzeShell`. `tests/mac.mjs` sends that event to a signed build. **Open With** in Finder, a double-click and a drop on the Dock icon were not tried by hand. Test each once with a signed build: app closed, app open, several files, a file over 64 MB and one that is not an EPUB.
+#35 registers the EPUB type and `open-file`, and hands the files to the page through `SatzTatzeShell`. `tests/mac.mjs` sends that event to a signed build. **Open With** in Finder, a double-click and a drop on the Dock icon were not tried by hand. Test each once with a signed build: app closed, app open, several files, a file over 64 MB and one that is not an EPUB. #62 was the same feature from another review and was closed as a duplicate of #35.
 
 ### Evaluate a native Settings architecture
 
@@ -382,7 +399,10 @@ An earlier note proposed a shelf-level Auto/Light/Sepia/Dark shortcut using `src
 
 ### Show due cards on the Dock icon
 
-A small number on the Dock icon reminds without a notification. Send the count from `src/DueBadge.tsx` through the preload to `app.setBadgeCount`. Update it after a review and when the next card becomes due. Offer a switch, and default to off, because some people dislike badges.
+A small number on the Dock icon reminds without a notification. Send the count from `src/DueBadge.tsx` through the preload to `app.setBadgeCount`. Update it after a review and when the next card becomes due. Offer a switch, and default to off, because some people dislike badges. [#56](https://github.com/L-K-M/SatzTatze/pull/56) implements it with `app.dock.setBadge`, always on and without a switch; the switch and the default-off decision are still open.
+### Prefer the best installed voice and finish the app menu
+
+PR #56 makes `say` prefer a Premium voice, then an Enhanced one, then the standard voice (`mac/voices.cjs`, checked by `tests/mac-voices.mjs`). Before, `voiceFor` in `mac/main.cjs` skipped every name with parentheses, so the voices a user downloads in System Settings were never used. Still open: an About panel with the version and a localized Help item; and, if #35 does not already do it, ⌘+ / ⌘− / ⌘0 should change the reader's text size instead of zooming the whole window (`src/Reader.tsx` size level 0–3).
 
 ## Native shells, web platform and small fixes
 
@@ -410,6 +430,8 @@ A small number on the Dock icon reminds without a notification. Send the count f
 - The folder download race and the first state-file write are still hypotheses; see B10.
 
 ### Web and service worker
+#65 goes further than #58: install caches only the 38 small shell files; the 22 large files are fetched three at a time when a page asks, with a retry after 30 s or when the network returns; `data-offline` on `<html>` reports `partial` or `ready`, and `tests/reader.mjs` and `tests/lessons.mjs` wait for `ready`. Decide between the two approaches, or merge #58 first and keep its fallback-page guard in `fill()` and in the fetch handler of #65.
+
 
 PR #58 keeps the offline copy usable when one file cannot be downloaded and refuses to store a single-page
 fallback in place of an asset. `skipWaiting()` was deliberately left out: a hash-routed SPA that swaps
@@ -418,6 +440,10 @@ longer has. Revisit it with an activate rule that keeps the previous generation 
 every asset, if update latency ever matters.
 
 ### Small fixes worth one PR each
+- `src/main.tsx`: a successful import always ends on the shelf, also for ⌘O or a drop while reading. Stay on the page in view and keep the snackbar; `tests/reader.mjs` expects the shelf after an import through the file picker.
+- `index.html` and `public/manifest.webmanifest`: no description and no `apple-mobile-web-app-*` meta tags; `apple-touch-icon` points at the 192 px icon.
+- `package.json`: there is no `typecheck` script; `tsc --noEmit` runs only inside `npm run build`. Add `"typecheck": "tsc --noEmit"` so agents and CI find it.
+
 
 - `src/common.tsx`: the snackbar timer is not pausable and keeps running while the tab is hidden, and Undo
   is the only recovery path for a deleted card or an un-starred sentence (WCAG 2.2.1). Pause on hover and
@@ -467,6 +493,10 @@ every asset, if update latency ever matters.
 - **Keyboard-shortcuts help:** add a localized `?`/menu sheet, with focus returned to the opening control. Shortcuts: arrows, Space, Page Up/Down, Escape, Cmd+O and Cmd+1–4, Up and Down for sentences (#14), ⌘F or Ctrl-F (#46), and ⌘, ⌘] ⌘[ ⌘T ⌘D ⇧⌘R on the Mac (#35).
 - **Private reading statistics:** consider local-only today/week pages, listening time, reviews and books finished. Track meaningful events, honor reduced motion, and avoid public scores or punitive streaks.
 - **Folder reassurance:** show subtle sync status or last-check time on the linked-folder chip, keeping details in the existing dialog and avoiding noisy notifications.
+- **Auto-pronounce cards:** speak the word of a card when it appears, as a switch beside the sound switch; with cloze cards only after the reveal.
+- **Due nudge:** a Mac notification (Electron `Notification`) and an iOS badge count when cards become due, with quiet hours. The Dock badge in #56 is the first half.
+- **Vocabulary coverage per book:** exact counts only, for example "12 of the 214 different words in this book are in your cards" (`Intl.Segmenter`, case-insensitive, no claims about lemmas), in the reader menu and as one line on a shelf tile. It helps a parent pick a book that is not too hard; do not show a percentage of tokens, which would be wrong without lemmatisation.
+
 
 ### Explain one word at a tap
 
@@ -488,7 +518,7 @@ Every sentence is a button, so its text cannot be selected. There is no copy, no
 
 ### Recognize other forms of a word
 
-#43 marks only the exact form, so “Hund” does not mark “Hunde”. Start with German and English and a small list of endings, and accept a match only if the stem has at least four letters. Compare against a list of false matches before shipping. Card keys must not change.
+#43 marks only the exact form, so “Hund” does not mark “Hunde”. Start with German and English and a small list of endings, and accept a match only if the stem has at least four letters. Compare against a list of false matches before shipping. Card keys must not change. The `gap()` in `src/cards.ts` from #64 also matches the exact form only.
 
 ### Practise in both directions
 
@@ -499,6 +529,8 @@ Cards always ask for the meaning. Add these modes to free practice first, so tha
 - Listening: only the voice, then the word.
 
 Give each direction its own `memory` before it counts for reviews. Otherwise an easy direction would hide a weak one.
+
+[#64](https://github.com/L-K-M/SatzTatze/pull/64) adds the gap direction as a switch (`card-cloze`) for scheduled rounds and free practice and keeps one memory per card. If a separate memory per direction is wanted, extend #64 instead of building a second mode.
 
 ### Translate a whole page for reading together
 
@@ -543,6 +575,11 @@ On a card or a sentence, record the learner with `MediaRecorder`, then play the 
 - **Side panel on wide windows.** Contents, bookmarks, saved sentences and the word list beside the page, toggleable. #28 fills a wide window with several pages, so let the panel take the place of one column.
 
 ## Language and documentation
+### Offer a German interface
+
+`src/i18n.ts` and `src/cardText.ts` hold every string in Simplified Chinese and English tables. A German-speaking parent has no native interface. It is data work plus a third option in the interface-language select in `src/AISettings.tsx`; keep the native names of the languages in `src/languages.ts`.
+
+
 
 ### Document bundled OCR coverage clearly
 
@@ -568,6 +605,9 @@ Only German → English, English → Chinese and German → Chinese work offline
 - Test gaps (#35 adds the Mac menu commands and `open-file` to `tests/mac.mjs`): OCR cancel, a very large book (import time and page-turn cost), an accessibility audit
   (axe-core), the Mac menu commands and `open-file`, and the service-worker update path.
 - `artifacts/` holds a full macOS `.app` and an iOS `.app` (hundreds of MB). They are gitignored, but
+- The source is dense (several statements per line, 150-column lines) and consistent with itself. A repository-wide reformat would conflict with every open PR; if it is wanted, do it once when the tree is quiet.
+- `src/sentences.ts`, `src/books.ts` (`paginate`), `src/scan.ts` (`sentenceAt`), `src/sync.ts` (`decode`) and `src/languages.ts` are covered only through the interface tests. Small Node tests with fixtures would make the importer and sync rewrites in this backlog safer.
+
   working copies should prune them.
 
 ## Verified notes and corrections
@@ -587,6 +627,13 @@ Only German → English, English → Chinese and German → Chinese work offline
 - iOS `ReaderAssets.swift` refuses file types it does not know. Add new ones there, in `mac/main.cjs` and in `MainActivity.java`.
 - The Mac command for importing clicks the first `input[type=file]` in the page. Create other file inputs only when they are used.
 - A swipe sets a guard against a following click, but the guard is lost when the page turns. Browsers send no click after a touch swipe, so this has no effect today.
+- **Confirmed on `main` (glm review, 2026-12-24):** tapping the speaker beside a translation turned the page. The click handler swapped the icon, the clicked `<svg>` was detached before `tapPage` ran, `closest()` found nothing and the tap counted as blank paper in the right quarter. Fixed in #66.
+- **Confirmed:** with reading sync on and three peer files of about 4.2 MB, every page turn read 13 MB in 52 bridge chunks (ten turns: 131 MB), and each foreground repeated it. This is the cost that #20 and #26 remove.
+- **Measured on desktop Chromium:** first offline translation of an imported book 426 ms at 1× CPU and 602 ms at 6×, later taps about 80 ms; the model files are about 38 MB (German → English) and 87 MB (German → Chinese). #57 moves that load to the moment the book opens.
+- **Measured:** a 15 000-sentence EPUB with 60 illustrations imports in 183 ms, opens in 107 ms and turns a page in 19 ms to the second frame without a long task (10 MB heap). Text-heavy books are not where the reader is slow.
+- **Measured:** `fox.png` and `stories.png` were 2.7 MB and 2.8 MB; as WebP at quality 90 they are 357 KB and 366 KB (35 and 37 dB PSNR), which #16 ships.
+- **Confirmed:** the packaged Mac app follows dark mode when it is launched by hand. Under the Playwright Electron launcher the page stays light because the launcher emulates `prefers-color-scheme: light`; do not read that as a theme bug.
+
 
 ## Audit evidence and limits
 
