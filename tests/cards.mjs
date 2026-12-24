@@ -157,6 +157,8 @@ try{
   await click('.word-row')
   await click('.delete-card')
   await p.locator('.word-row').waitFor({state:'detached'})
+  assert.equal(await p.locator('.anki').count(),0)
+  assert.ok(await p.locator('.backup').isVisible(),'an empty deck must not hide the backup of the others')
   await restore('{"app":"SatzTatze","version":1,"cards":[{"word":"x"}]}','不是 SatzTatze')
   await restore('[]','不是 SatzTatze')
   assert.equal((await read()).length,0)
