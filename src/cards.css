@@ -4,8 +4,9 @@
 .answer dialog .icon-btn,.answer dialog .btn.text{color:var(--primary)}
 .word-form,.card-help{display:grid;gap:16px;font:var(--body-l);color:var(--on-surface)}
 .word-form label{display:grid;gap:6px;font:var(--title-s);color:var(--on-surface-variant)}
-.word-form input,.deck-summary select{width:100%;border:1px solid var(--outline);background:var(--surface-lowest);
+.word-form input,.word-form textarea,.deck-summary select{width:100%;border:1px solid var(--outline);background:var(--surface-lowest);
   border-radius:var(--shape-m);font:var(--body-l);color:var(--on-surface);min-width:0;min-height:48px;padding:8px 12px}
+.word-form textarea{display:block;min-height:96px;resize:vertical;line-height:1.5;overflow-wrap:anywhere}
 .word-form>b{font:var(--headline-s);overflow-wrap:anywhere}
 .word-form p[role=alert]{color:var(--error)}
 .word-picker{display:flex;flex-wrap:wrap;gap:6px;max-height:30vh;overflow:auto;padding:6px;margin:-6px;scroll-padding:6px}
@@ -103,7 +104,7 @@
 .paper.turned{animation:flip-card .3s var(--effects)}
 @keyframes deal{from{transform:translateX(14px) rotate(1.5deg);opacity:0}}
 @keyframes flip-card{from{transform:perspective(740px) rotateX(-25deg)}}
-.solution{font:var(--headline-s);color:var(--primary);max-width:100%;animation:solution-in .22s var(--effects)}
+.solution{white-space:pre-line;font:var(--headline-s);color:var(--primary);max-width:100%;animation:solution-in .22s var(--effects)}
 @keyframes solution-in{from{transform:translateY(6px);opacity:0}}
 .recall,.review-actions p{color:var(--on-surface-variant);font:var(--body-m)}
 .example{max-width:100%;color:var(--on-surface-variant);overflow-wrap:anywhere;font:450 1.0625rem/1.55 var(--story)}

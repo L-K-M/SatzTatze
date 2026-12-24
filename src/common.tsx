@@ -138,6 +138,14 @@ export function Dialog({title,close,closeLabel,variant='sheet',actions,locked,de
   </dialog>
 }
 
+// Long text wraps in a text area, but Enter still saves, as in a one-line field.
+// Shift+Enter starts a new line.
+export function enterSubmits(e:KeyboardEvent & {currentTarget:HTMLTextAreaElement}) {
+  if (e.key!=='Enter' || e.shiftKey || e.isComposing) return
+  e.preventDefault()
+  if (!e.repeat) e.currentTarget.form?.requestSubmit()
+}
+
 export type Note = {id:number; text:string; passing?:boolean; action?:{label:string; run:()=>void}}
 
 export function Snackbar({note,dismiss}:{note:Note;dismiss:()=>void}) {

@@ -2,7 +2,7 @@ import {useEffect,useLayoutEffect,useMemo,useRef,useState} from 'preact/hooks'
 import {ArrowRight,BookOpen,Check,ChevronRight,CircleHelp,Download,FileText,Upload,Music2,VolumeX,PawPrint,RotateCcw,Square,Volume2,X} from 'lucide-preact'
 import {type Grade} from 'ts-fsrs'
 import {say,stop} from './audio'
-import {Dialog,Loading,type Note} from './common'
+import {Dialog,Loading,enterSubmits,type Note} from './common'
 import {makePair,validPairKey,uiLocale,languageName,type LanguageSettings,type Pair} from './languages'
 import {read,write} from './storage'
 import {Example} from './Words'
@@ -359,7 +359,7 @@ function EditCard({card,pair,close,reload,notify}:{card:WordCard;pair:Pair;close
   </>}>
     <form class="word-form" id="edit-card" onSubmit={e=>{e.preventDefault();void update(false)}}>
       <b lang={pair.target.code} dir={pair.target.dir??'ltr'}>{card.word}</b>
-      <label>{t.meaning}<input value={value} lang={pair.native.code} dir={pair.native.dir??'ltr'} maxLength={500} required onInput={e=>change(e.currentTarget.value)}/></label>
+      <label>{t.meaning}<textarea id="edit-card-meaning" value={value} lang={pair.native.code} dir={pair.native.dir??'ltr'} maxLength={500} rows={3} required enterkeyhint="done" onKeyDown={enterSubmits} onInput={e=>change(e.currentTarget.value)}></textarea></label>
       <div class="example" lang={pair.target.code} dir={pair.target.dir??'ltr'}><Example word={card.word} text={card.sentence} pair={pair}/><cite>{card.title}</cite></div>
       <p>{t.history(card.memory.reps)}</p>
       {error && <p role="alert">{error}</p>}
