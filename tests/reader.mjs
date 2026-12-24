@@ -226,6 +226,24 @@ await click('#line-0')
 await check('.meaning','译文：Der kleine Hund')
 await click('#line-1')
 await check('.meaning','重试')
+// A file that arrives while the shelf reloads must not hide an earlier failure.
+await p.evaluate(()=>{
+  location.hash='shelf'
+  const getAll=IDBObjectStore.prototype.getAll
+  IDBObjectStore.prototype.getAll=function(...args){
+    if(this.name==='shelf') {
+      IDBObjectStore.prototype.getAll=getAll
+      const files=new DataTransfer(),field=document.querySelector('input[type=file]')
+      files.items.add(new File(['x'],'Zweites.epub'))
+      field.files=files.files
+      field.dispatchEvent(new Event('change',{bubbles:true}))
+    }
+    return getAll.apply(this,args)
+  }
+})
+await input([{name:'Erstes.epub',mimeType:'application/epub+zip',buffer:Buffer.from('x')}])
+await p.locator('.problems').filter({hasText:'Zweites'}).waitFor()
+assert.match(await p.locator('.problems').innerText(),/Erstes/)
 await other.close()
 // Reading aloud goes on to the end of the book, at the chosen speed.
 const loud=await browser.newContext({viewport:{width:390,height:800},hasTouch:true,isMobile:true})
