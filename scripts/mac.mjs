@@ -22,7 +22,11 @@ try {
   if(!identity) throw Error('Set SIGN_IDENTITY to the Apple Development identity')
   const paths=await packager({dir:src, out:resolve('artifacts'),tmpdir:scratch,
     name:'SatzTatze',platform:'darwin',arch:'arm64',icon:icon+'.icns',
-    appBundleId:'ch.lkmc.satztatze',overwrite:true,prune:false,asar:true,electronVersion,
+    appBundleId:'ch.lkmc.satztatze',appCategoryType:'public.app-category.education',
+    // Offer SatzTatze in Finder's Open With menu without taking EPUBs over from Books.
+    extendInfo:{CFBundleDocumentTypes:[{CFBundleTypeName:'EPUB',CFBundleTypeRole:'Viewer',LSHandlerRank:'Alternate',
+      LSItemContentTypes:['org.idpf.epub-container'],CFBundleTypeExtensions:['epub']}]},
+    overwrite:true,prune:false,asar:true,electronVersion,
     osxSign:{identity,preAutoEntitlements:false,preEmbedProvisioningProfile:false}})
   const app=join(paths[0],'SatzTatze.app')
   execFileSync('codesign',['--verify','--deep','--strict',app])

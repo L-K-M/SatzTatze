@@ -2,6 +2,7 @@ import {chromium,webkit} from 'playwright'
 import {preview} from 'vite'
 import assert from 'node:assert/strict'
 import {epub} from './epub.mjs'
+import {readFileSync} from 'node:fs'
 
 const server=await preview({preview:{host:'127.0.0.1'}})
 const url=server.resolvedUrls.local[0]
@@ -49,6 +50,11 @@ try{
   await p.fill('#card-meaning','蝴蝶')
   await click('.save-word')
   await shown('.to-cards')
+  // The page marks the new word at once, and keeps the marks on other pages.
+  const marks=()=>p.locator('.passage mark').allInnerTexts()
+  await shown('.passage mark')
+  assert.ok((await marks()).every(word=>word==='Schmetterling'))
+  assert.ok(await p.locator('.sentence').evaluateAll(all=>all.every(el=>!el.innerText.includes('Schmetterling ')||el.querySelector('mark'))))
   await click('.add-word')
   await p.fill('#card-word','  SCHMETTERLING ')
   await shown('.word-form p[role=status]')
@@ -76,6 +82,7 @@ try{
       await click('.reveal')
     }else await p.keyboard.press('Space')
     await shown('.solution')
+    assert.equal(await p.locator('.example mark').innerText(),'Schmetterling')
     assert.equal(await p.locator('.solution').innerText(),'蝴蝶')
     assert.equal(await p.locator('.grades button').count(),4)
     if(play)assert.deepEqual(await p.locator('.grades small').allTextContents(),['2 分钟','6 分钟','10 分钟','8 天'])
@@ -109,6 +116,12 @@ try{
   due=await rate(3)
   assert.equal(due-time,11*86400000)
   assert.match(await p.locator('.word-status').innerText(),/已掌握/)
+  await p.goto(url+'#read/fox/0')
+  await shown('.sentence')
+  await p.waitForTimeout(300)
+  assert.deepEqual(await marks(),[],'known words are not marked')
+  await p.goto(url+'#cards')
+  await shown('.word-status')
   await travel(due)
   await p.reload()
   due=await rate(1)
@@ -125,6 +138,33 @@ try{
   await click('.snackbar .text')
   await shown('.word-row')
   const [card]=await read()
+  // A backup restores deleted cards with their reviews, and never takes back later ones.
+  const saved=async button=>{
+    const [file]=await Promise.all([p.waitForEvent('download'),click(button)])
+    return {name:file.suggestedFilename(),text:readFileSync(await file.path(),'utf8')}
+  }
+  const restore=async(text,notice)=>{
+    const [chooser]=await Promise.all([p.waitForEvent('filechooser'),click('.restore')])
+    await chooser.setFiles({name:'backup.json',mimeType:'application/json',buffer:Buffer.from(text)})
+    await p.locator('.snackbar').filter({hasText:notice}).waitFor()
+  }
+  const backup=await saved('.backup')
+  assert.equal(backup.name,'SatzTatze 2026-03-25.json')
+  const notes=(await saved('.anki')).text.split('\n')
+  assert.deepEqual(notes.slice(0,3),['#separator:tab','#html:false','#columns:Word\tMeaning\tSentence\tBook'])
+  assert.match(notes[3],/^Schmetterling\t一只蝴蝶\t.*Schmetterling.*\t.+$/)
+  await restore(backup.text,'都已经在这里')
+  await click('.word-row')
+  await click('.delete-card')
+  await p.locator('.word-row').waitFor({state:'detached'})
+  assert.equal(await p.locator('.anki').count(),0)
+  assert.ok(await p.locator('.backup').isVisible(),'an empty deck must not hide the backup of the others')
+  await restore('{"app":"SatzTatze","version":1,"cards":[{"word":"x"}]}','不是 SatzTatze')
+  await restore('[]','不是 SatzTatze')
+  assert.equal((await read()).length,0)
+  await restore(backup.text,'已恢复 1 张')
+  await shown('.word-row')
+  assert.deepEqual(await read(),[card])
   assert.equal(card.meaning,'一只蝴蝶')
   assert.equal(card.reps,4)
   assert.equal(card.due,due)

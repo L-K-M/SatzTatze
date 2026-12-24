@@ -127,3 +127,6 @@
   font:var(--label-m);border-radius:var(--shape-full);min-width:21px;min-height:21px;padding:0 5px}
 .nav .due-count{position:absolute;top:-3px;right:-3px}
 .card-link{color:var(--primary);text-decoration:underline}
+
+/* Backup and export, quiet below the list. The text lines up with the page. */
+.deck-files{display:flex;flex-wrap:wrap;gap:4px;margin:20px 0 0 -12px}

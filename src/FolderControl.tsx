@@ -123,7 +123,7 @@ export function useFolders(ready:boolean,refresh:()=>Promise<void>,warn:(s:strin
       const {count,ids,errors}=await scan(files,action==='now')
       let issues=0
       try {
-        if(syncing())issues=await syncReading(files,ids)
+        if(syncing())issues=await syncReading(files,ids,action==='now')
       } finally {
         if(count||syncing())await refresh()
         if(count)warn(m.folderImported(count))

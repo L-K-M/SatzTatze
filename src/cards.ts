@@ -31,12 +31,37 @@ const scheduler=fsrs({request_retention:.90,enable_fuzz:false,
   learning_steps:['2m','10m'],relearning_steps:['10m']})
 export const keyFor=(pair:string,word:string)=>pair+':'+word.trim().normalize().replace(/\s+/gu,' ').toLocaleLowerCase(pair.split('>')[0])
 
-export function splitWords(sentence:string,lang:string) {
+// All parts of a sentence in order, each with whether it is a word.
+function segments(sentence:string,lang:string):[string,boolean][] {
   if(typeof Intl.Segmenter==='function'){
     const parts=new Intl.Segmenter(lang,{granularity:'word'}).segment(sentence)
-    return Array.from(parts).filter(p=>p.isWordLike).map(p=>p.segment)
+    return Array.from(parts,p=>[p.segment,!!p.isWordLike])
   }
-  return sentence.match(/[\p{L}\p{M}\p{N}]+(?:['’\-][\p{L}\p{M}\p{N}]+)*/gu)??[]
+  // The capture group keeps the words in the result, at every second place.
+  return sentence.split(/([\p{L}\p{M}\p{N}]+(?:['’\-][\p{L}\p{M}\p{N}]+)*)/u).map((part,i)=>[part,i%2===1])
+}
+export const splitWords=(sentence:string,lang:string)=>segments(sentence,lang).filter(p=>p[1]).map(p=>p[0])
+
+// Split a sentence at the words with one of these keys. They end up at every
+// second place. With `phrase`, the only key can also span several words.
+export function wordParts(sentence:string,pair:string,keys:Set<string>,phrase=false) {
+  if(!keys.size)return [sentence]
+  const lang=pair.split('>')[0],parts=[''],all=segments(sentence,lang)
+  for(const [part,word] of all){
+    if(word && keys.has(keyFor(pair,part)))parts.push(part,'')
+    else parts[parts.length-1]+=part
+  }
+  if(phrase && parts.length===1){
+    const [key]=keys,wanted=key.slice(pair.length+1),lower=sentence.toLocaleLowerCase(lang)
+    // Not inside a longer word: “an” is not a part of “kann”.
+    const edges=new Set([0])
+    all.reduce((end,[part])=>{edges.add(end+part.length);return end+part.length},0)
+    for(let at=lower.indexOf(wanted);at>=0;at=lower.indexOf(wanted,at+1)){
+      const end=at+wanted.length,found=sentence.slice(at,end)
+      if(edges.has(at) && edges.has(end) && keyFor(pair,found)===key)return [sentence.slice(0,at),found,sentence.slice(end)]
+    }
+  }
+  return parts
 }
 
 export function known(c:WordCard,now:number) {
@@ -51,6 +76,14 @@ export function dueCards(cards:WordCard[],now:number) {
 }
 
 export const preview=(c:WordCard,now:number)=>scheduler.repeat(c.memory,new Date(now))
+
+const changed=()=>window.dispatchEvent(new Event('cardsChanged'))
+
+export async function learningKeys(pair:string) {
+  const cards=await (await decks()).getAllFromIndex('cards','pair',pair)
+  const now=Date.now()
+  return new Set(cards.filter(c=>!known(c,now)).map(c=>c.key))
+}
 
 export async function wordKeys(pair:string) {
   return (await decks()).getAllKeysFromIndex('cards','pair',pair)
@@ -89,6 +122,7 @@ export async function saveCard(data:Pick<WordCard,'word'|'meaning'|'pair'|'sente
   await cards.put(card)
   if(await paws.getKey(pair)===undefined)await paws.add(0,pair)
   await tx.done
+  changed()
   return card
 }
 
@@ -97,9 +131,11 @@ export async function removeCard(c:WordCard) {
   if((await tx.store.get(c.key))?.revision!==c.revision)throw new CardChanged()
   await tx.store.delete(c.key)
   await tx.done
+  changed()
 }
 export async function restoreCard(c:WordCard) {
   await (await decks()).add('cards',{...c,revision:revision()})
+  changed()
 }
 
 export async function reviewCard(c:WordCard,grade:Grade) {
@@ -116,5 +152,62 @@ export async function reviewCard(c:WordCard,grade:Grade) {
   await cards.put(card)
   await paws.put(total,c.pair)
   await tx.done
+  changed()
   return {card,total}
+}
+
+// A backup holds every deck with its reviews. Dates become text in JSON.
+export async function exportCards() {
+  const tx=(await decks()).transaction(['cards','paws'])
+  const paws=tx.objectStore('paws')
+  const [cards,pairs,counts]=await Promise.all([tx.objectStore('cards').getAll(),paws.getAllKeys(),paws.getAll()])
+  return JSON.stringify({app:'SatzTatze',version:1,
+    cards:cards.map(({key,revision,...card})=>card),
+    paws:Object.fromEntries(pairs.map((pair,i)=>[pair,counts[i]]))},null,1)
+}
+
+const text=(value:unknown,max:number)=>typeof value==='string'&&value.length<=max?value:undefined
+const count=(value:unknown)=>typeof value==='number'&&Number.isFinite(value)&&value>=0&&value<1e9?value:undefined
+function restored(value:any):WordCard|undefined {
+  const word=text(value?.word,120)?.trim(),meaning=text(value?.meaning,500)?.trim(),pair=text(value?.pair,40)
+  const memory=value?.memory
+  if(!word||!meaning||!pair||!validPairKey(pair)||!memory)return
+  const numbers=['stability','difficulty','scheduled_days','learning_steps','reps','lapses'].map(name=>[name,count(memory[name])])
+  const due=new Date(memory.due),last=memory.last_review?new Date(memory.last_review):undefined
+  if(numbers.some(([,n])=>n===undefined)||![0,1,2,3].includes(memory.state)||isNaN(+due)||last&&isNaN(+last))return
+  return {key:keyFor(pair,word),pair,word,meaning,sentence:text(value.sentence,2000)??'',title:text(value.title,1000)??'',
+    spaced:value.spaced===true,revision:revision(),
+    memory:{...Object.fromEntries(numbers),state:memory.state,due,...(last&&{last_review:last})} as Card}
+}
+
+// Adds the cards of a backup. Where a card exists already, the one reviewed
+// last stays, so an old backup never takes back later reviews.
+export async function importCards(json:string) {
+  const data=JSON.parse(json)
+  if(data?.app!=='SatzTatze'||data.version!==1||!Array.isArray(data.cards))throw Error()
+  const found=(data.cards as unknown[]).map(restored).filter(card=>card!==undefined)
+  if(data.cards.length && !found.length)throw Error()
+  const tx=(await decks()).transaction(['cards','paws'],'readwrite')
+  const cards=tx.objectStore('cards'),paws=tx.objectStore('paws')
+  let added=0
+  for(const card of found){
+    const old=await cards.get(card.key)
+    if(old && +(old.memory.last_review??0)>=+(card.memory.last_review??0))continue
+    await cards.put(card)
+    if(await paws.getKey(card.pair)===undefined)await paws.add(0,card.pair)
+    added++
+  }
+  for(const [pair,value] of Object.entries(data.paws??{})){
+    const total=count(value)
+    if(validPairKey(pair)&&total!==undefined)await paws.put(Math.max(Math.floor(total),await paws.get(pair)??0),pair)
+  }
+  await tx.done
+  return added
+}
+
+// Tab-separated notes with the header lines that Anki reads.
+export function ankiNotes(cards:WordCard[]) {
+  const field=(value:string)=>value.replace(/\s+/g,' ').trim()
+  return ['#separator:tab','#html:false','#columns:Word\tMeaning\tSentence\tBook',
+    ...cards.map(c=>[c.word,c.meaning,c.sentence,c.title].map(field).join('\t'))].join('\n')+'\n'
 }

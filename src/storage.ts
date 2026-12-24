@@ -111,10 +111,13 @@ export const library = openDB<Library>('satztatze',4,{
 })
 export async function addBook(entry: Entry, book: Book) {
   const db = await library
-  const tx = db.transaction(['shelf','books'],'readwrite')
+  const tx = db.transaction(['shelf','books','removed'],'readwrite')
   const exists = await tx.objectStore('shelf').getKey(entry.id)
   if (!exists) {
-    await Promise.all([tx.objectStore('shelf').add(entry),tx.objectStore('books').add(book),tx.done])
+    await Promise.all([tx.objectStore('shelf').add(entry),tx.objectStore('books').add(book),
+      // Removing the book here deleted its stars on this device only. Forget those
+      // deletions, or the next sync would delete the stars on every other device.
+      tx.objectStore('removed').delete(IDBKeyRange.bound(entry.id+'/',entry.id+'/\uffff')),tx.done])
   }
   return !exists
 }
@@ -142,8 +145,16 @@ export function changed() {
 export function progress(id:string,page:number) {
   const key='page-'+id
   const old=read(key)
-  if(old===String(page))return true
-  if(!write(key,String(page)))return false
+  // The page last shown on this device. It differs from the stored one after sync
+  // brought a newer position. Showing the same page again, after a reload or with
+  // Back, is not reading and must not replace that position.
+  const here=read('here-'+id)
+  if(old===String(page)) {
+    if(here!==old)write('here-'+id,old)
+    return true
+  }
+  if(old!==null && here===String(page))return true
+  if(!write(key,String(page))||!write('here-'+id,String(page)))return false
   // An automatic first launch must not reset a paired device's later page.
   write('read-at-'+id,old===null && page===0?'1':String(Date.now()))
   changed()

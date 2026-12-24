@@ -40,6 +40,18 @@ const status=dialog.locator('[role=status]:visible').first()
 const enabled=dialog.locator('#ai-enabled:visible').first()
 if(!await enabled.isChecked())await enabled.check()
 assert.equal(await L('#ai-key').getAttribute('type'),'password')
+// An error belongs to its field, which gets the focus.
+await p.evaluate(()=>{
+  window.focused=[]
+  document.querySelector('#ai-key').addEventListener('focus',e=>window.focused.push(e.target.getAttribute('aria-invalid')))
+})
+await L('.ai-test').click()
+await status.filter({hasText:'请输入 API 密钥'}).waitFor()
+await p.locator('#ai-key[aria-invalid=true][aria-describedby=ai-status]:focus').waitFor()
+assert.deepEqual(await p.evaluate(()=>window.focused),['true'],'the field must be marked before it gets the focus')
+await L('#ai-key').fill('x')
+await p.locator('#ai-key:not([aria-invalid])').waitFor()
+await L('#ai-key').fill('')
 for(const [name,target] of presets){
   await L('#ai-provider').selectOption(name)
   assert.equal(await L('#ai-key').inputValue(),'',`${name} must reset the key`)

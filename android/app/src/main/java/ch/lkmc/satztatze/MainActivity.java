@@ -163,6 +163,7 @@ public final class MainActivity extends ComponentActivity {
         if (path.endsWith(".css")) return "text/css";
         if (path.endsWith(".svg")) return "image/svg+xml";
         if (path.endsWith(".png")) return "image/png";
+        if (path.endsWith(".webp")) return "image/webp";
         if (path.endsWith(".woff2")) return "font/woff2";
         if (path.endsWith(".html")) return "text/html";
         if (path.endsWith(".webmanifest")) return "application/manifest+json";
@@ -226,6 +227,10 @@ public final class MainActivity extends ComponentActivity {
                         || speech.speak(text,TextToSpeech.QUEUE_FLUSH,null,Integer.toString(id))==TextToSpeech.ERROR)
                     finished(id,false);
             });
+        }
+        @JavascriptInterface public void rate(double value) {
+            if (Double.isNaN(value)) return;
+            runOnUiThread(() -> { if (speech!=null) speech.setSpeechRate((float)Math.min(1.5,Math.max(.5,value))); });
         }
         @JavascriptInterface public void stop() {
             runOnUiThread(() -> { if (speech!=null) speech.stop(); });

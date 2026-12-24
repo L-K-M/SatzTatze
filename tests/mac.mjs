@@ -25,7 +25,7 @@ const local=createServer(async(req,res)=>{
 await new Promise(resolve=>local.listen(0,'127.0.0.1',resolve))
 try{
   const launch=()=>electron.launch({
-    executablePath:'/Applications/SatzTatze.app/Contents/MacOS/SatzTatze',
+    executablePath:(process.env.SATZTATZE_APP||'/Applications/SatzTatze.app')+'/Contents/MacOS/SatzTatze',
     args:['--user-data-dir='+profile], timeout:20000
   })
   app=await launch()
@@ -134,6 +134,41 @@ try{
   assert.equal(await menu('shelf'),'Library')
   await p.locator('.shelf').waitFor()
   console.log('Native menu navigation and interface language passed')
+  // Page commands only apply in the reader. A book opened from Finder is
+  // imported and shown, and the original file stays where it is.
+  const enabled=async(id,wanted)=>{
+    for(let i=0;i<40;i++) {
+      if(await app.evaluate(({Menu},id)=>Menu.getApplicationMenu().getMenuItemById(id).enabled,id)===wanted)return
+      await p.waitForTimeout(50)
+    }
+    assert.fail(id+' should be '+(wanted?'enabled':'disabled'))
+  }
+  await enabled('next',false)
+  const opened=join(profile,'Finder.epub')
+  writeFileSync(opened,epub('Aus dem Finder','Der Hund schläft.').buffer)
+  await app.evaluate(({app},path)=>app.emit('open-file',{preventDefault(){}},path),opened)
+  await p.locator('.reader[aria-label="Aus dem Finder"]').waitFor()
+  assert.ok(readFileSync(opened).length)
+  await enabled('next',true)
+  await menu('next')
+  // The first screen can hold two pages.
+  await p.locator('.pageNumber b').filter({hasText:/^[23]$/}).waitFor()
+  await menu('contents')
+  await p.locator('dialog[open] .toc').first().waitFor()
+  await enabled('settings',false)
+  await p.keyboard.press('Escape')
+  await p.locator('dialog').waitFor({state:'detached'})
+  assert.equal(await p.evaluate(()=>getComputedStyle(document.documentElement).getPropertyValue('--sat')),'28px')
+  await app.evaluate(({BrowserWindow})=>BrowserWindow.getAllWindows()[0].setBounds({x:180,y:110,width:900,height:700}))
+  await p.waitForTimeout(700)
+  await app.close()
+  app=await launch()
+  p=await app.firstWindow({timeout:12000})
+  await p.locator('.reader').waitFor()
+  assert.deepEqual(await app.evaluate(({BrowserWindow})=>BrowserWindow.getAllWindows()[0].getBounds()),{x:180,y:110,width:900,height:700})
+  // The next start shows the menu in this language before the page has loaded.
+  assert.equal(JSON.parse(readFileSync(join(profile,'window.json'),'utf8')).locale,'en')
+  console.log('Opening from Finder, menu states and window position passed')
 }finally {
   local.close()
   await app?.close()

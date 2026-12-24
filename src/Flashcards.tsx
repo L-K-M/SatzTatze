@@ -1,13 +1,15 @@
 import {useEffect,useLayoutEffect,useRef,useState} from 'preact/hooks'
-import {ArrowRight,BookOpen,Check,ChevronRight,CircleHelp,Music2,VolumeX,PawPrint,RotateCcw,Square,Volume2,X} from 'lucide-preact'
+import {ArrowRight,BookOpen,Check,ChevronRight,CircleHelp,Download,FileText,Upload,Music2,VolumeX,PawPrint,RotateCcw,Square,Volume2,X} from 'lucide-preact'
 import {type Grade} from 'ts-fsrs'
 import {say,stop} from './audio'
 import {Dialog,Loading,type Note} from './common'
 import {makePair,validPairKey,uiLocale,languageName,type LanguageSettings,type Pair} from './languages'
 import {read,write} from './storage'
+import {Example} from './Words'
+import {exchangesFiles} from './folders'
 import {messages} from './i18n'
 import {cardText} from './cardText'
-import {CardChanged,getDeck,saveCard,removeCard,restoreCard,reviewCard,known,preview,dueCards,grades,roundSize,type WordCard} from './cards'
+import {CardChanged,ankiNotes,exportCards,importCards,getDeck,saveCard,removeCard,restoreCard,reviewCard,known,preview,dueCards,grades,roundSize,type WordCard} from './cards'
 import {Trail} from './Trail'
 import {chime,prepareSound,hush,soundOn} from './chimes'
 import './cards.css'
@@ -175,9 +177,48 @@ function DeckView({deckKey,choose,start,notify}:{deckKey:string;choose:(value:st
           </button></li>
         })}</ul>
       </>}
+      {exchangesFiles && <DeckFiles cards={cards} any={pairs.length>0} pair={deckKey} reload={reload} notify={notify}/>}
       {editing && <EditCard card={editing} pair={pair} close={()=>edit(undefined)} reload={reload} notify={notify}/>}
     </>}
   </>
+}
+
+function DeckFiles({cards,any,pair,reload,notify}:{cards:WordCard[];any:boolean;pair:string;reload:()=>void;notify:Notify}){
+  const input=useRef<HTMLInputElement|null>(null)
+  const t=cardText(),m=messages()
+  function download(name:string,text:string,type:string){
+    const link=document.createElement('a')
+    link.href=URL.createObjectURL(new Blob([text],{type}))
+    link.download=name
+    link.click()
+    setTimeout(()=>URL.revokeObjectURL(link.href),60000)
+  }
+  async function backup(){
+    try{download('SatzTatze '+new Date().toLocaleDateString('sv')+'.json',await exportCards(),'application/json')}
+    catch{notify(t.loadError)}
+  }
+  async function restore(file?:File){
+    if(!file)return
+    try{
+      const n=await importCards(await file.text())
+      notify(n?t.restored(n):t.upToDate)
+      reload()
+    }catch(e){notify(e instanceof DOMException?m.saveError:t.badBackup)}
+  }
+  function pick(){
+    // Not in the page, where importing a book looks for its own file input.
+    const file=input.current=document.createElement('input')
+    file.type='file'
+    file.accept='.json,application/json'
+    file.onchange=()=>restore(file.files?.[0])
+    file.click()
+  }
+  return <div class="deck-files">
+    {/* The backup holds every deck, so it is offered beside an empty one too. */}
+    {any && <button class="btn text backup" onClick={backup}><Download size={18}/>{t.backup}</button>}
+    {cards.length>0 && <button class="btn text anki" onClick={()=>download('SatzTatze '+pair.replace('>','-')+'.txt',ankiNotes(cards),'text/plain')}><FileText size={18}/>{t.anki}</button>}
+    <button class="btn text restore" onClick={pick}><Upload size={18}/>{t.restore}</button>
+  </div>
 }
 
 type ReviewProps={current:WordCard;pair:Pair;round:Round;notify:Notify;advance:(grade?:Grade)=>Promise<void>;leave:()=>void}
@@ -252,7 +293,7 @@ function Review({current:c,round,pair,advance,leave,notify}:ReviewProps){
       <h2 ref={prompt} tabIndex={-1} dir={pair.target.dir??'ltr'} lang={pair.target.code}>{c.word}</h2>
       {shown?<p class="solution" tabIndex={-1} ref={answer} lang={pair.native.code} dir={pair.native.dir??'ltr'}>{c.meaning}</p>:
         <p class="recall">{t.prompt}</p>}
-      <div class="example" dir={pair.target.dir??'ltr'} lang={pair.target.code}>{c.sentence}<cite>{c.title}</cite></div>
+      <div class="example" dir={pair.target.dir??'ltr'} lang={pair.target.code}><Example word={c.word} text={c.sentence} pair={pair}/><cite>{c.title}</cite></div>
     </div>
     <div class="review-actions">
       {!shown?<button class="btn filled reveal" onClick={flip}>{t.reveal}</button>:
@@ -297,7 +338,7 @@ function EditCard({card,pair,close,reload,notify}:{card:WordCard;pair:Pair;close
     <form class="word-form" id="edit-card" onSubmit={e=>{e.preventDefault();void update(false)}}>
       <b lang={pair.target.code} dir={pair.target.dir??'ltr'}>{card.word}</b>
       <label>{t.meaning}<input value={value} lang={pair.native.code} dir={pair.native.dir??'ltr'} maxLength={500} required onInput={e=>change(e.currentTarget.value)}/></label>
-      <div class="example" lang={pair.target.code} dir={pair.target.dir??'ltr'}>{card.sentence}<cite>{card.title}</cite></div>
+      <div class="example" lang={pair.target.code} dir={pair.target.dir??'ltr'}><Example word={card.word} text={card.sentence} pair={pair}/><cite>{card.title}</cite></div>
       <p>{t.history(card.memory.reps)}</p>
       {error && <p role="alert">{error}</p>}
     </form>

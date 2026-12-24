@@ -23,6 +23,22 @@ export function epub(title,body,language) {
   }))}
 }
 
+// An older book: ISO-8859-1 text, a three-letter language code, a table and footnote links.
+export function oldEpub(title='Alt') {
+  const files={
+    'META-INF/container.xml':'<container><rootfiles><rootfile full-path="book.opf"/></rootfiles></container>',
+    'book.opf':`<package xmlns:dc="http://purl.org/dc/elements/1.1/"><metadata><dc:title>${title}</dc:title><dc:language>ger</dc:language></metadata>
+      <manifest><item id="a" href="a.html" media-type="application/xhtml+xml"/><item id="b" href="b.html" media-type="application/xhtml+xml"/></manifest>
+      <spine><itemref idref="a"/><itemref idref="b"/></spine></package>`,
+    'a.html':'<?xml version="1.0" encoding="ISO-8859-1"?><html><body><h1>Über die Straße</h1><p>Er grüßte schön.<a href="#n1"><sup>1</sup></a> Dann ging er<sup><a href="#n2">[2]</a></sup> heim. '+
+      'Siehe <a href="b.html#x">Seite 4</a>.</p><table><tr><th>Jahr</th><th>Ort</th></tr><tr><td>1900</td><td>Köln</td></tr></table></body></html>',
+    // Declares ISO-8859-1 but is saved as UTF-8, which is a common mistake.
+    'b.html':'<html><head><meta charset="iso-8859-1"></head><body><h1>Größe</h1><p>Zwölf<sup><a href="#n3">¹</a></sup> Bäume.<a class="fnanchor" href="#n4">4.</a></p></body></html>'
+  }
+  return {name:title+'.epub',mimeType:'application/epub+zip',buffer:Buffer.from(zipSync(Object.fromEntries(
+    Object.entries(files).map(([k,v])=>[k,k==='a.html'?new Uint8Array(Buffer.from(v,'latin1')):strToU8(v)]))))}
+}
+
 export function imageEpub(title='Bildbuch') {
   const files={
     mimetype:'application/epub+zip',

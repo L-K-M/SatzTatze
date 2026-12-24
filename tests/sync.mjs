@@ -5,7 +5,11 @@ import assert from 'node:assert/strict'
 
 const server=await preview({preview:{host:'127.0.0.1'}})
 const browser=await chromium.launch({executablePath:process.env.CHROME})
-const folder=new Map(),inbox=new Map(),errors=[]
+const folder=new Map(),inbox=new Map(),errors=[],reads=[]
+// A write in the past, so that unchanged files count as settled.
+const stamps=new WeakMap()
+let clock=Date.now()-3600000
+const stamp=data=>{if(!stamps.has(data))stamps.set(data,String(clock+=1000));return stamps.get(data)}
 const book=epub('Im Park','Wir liefen zur Bank. Dort setzten wir uns hin.')
 folder.set('Park.epub',book.buffer)
 const answer='我们跑向长椅。'
@@ -24,7 +28,8 @@ async function device(platform,width) {
     if(op==='unlink')chosen=false
     if(['choose','status','unlink'].includes(op))return {name:chosen?'Familie':''}
     assert.ok(chosen||incoming)
-    if(op==='list')return {files:[...store].map(([name,data])=>({name,size:data.length,stamp:String(data.length)}))}
+    if(op==='list')return {files:[...store].map(([name,data])=>({name,size:data.length,stamp:stamp(data)}))}
+    if(op==='read')reads.push(name)
     if(op==='read')return {data:store.get(name).subarray(offset,offset+262144).toString('base64')}
     if(op==='write'){
       assert.ok(!incoming)
@@ -120,6 +125,16 @@ try{
   await rerun(a)
   await check(a,'.resume-sync','第 1 页')
   await check(a,'.pageNumber','2 / 3')
+  // Opening the same page again is not reading. The newer position must survive it.
+  const position=()=>a.evaluate(()=>{
+    const id=location.hash.split('/')[1]
+    return [localStorage.getItem('page-'+id),localStorage.getItem('read-at-'+id)]
+  })
+  const newer=await position()
+  await a.reload()
+  await check(a,'.pageNumber','2 / 3')
+  await check(a,'.resume-sync','第 1 页')
+  assert.deepEqual(await position(),newer)
   await click(a,'.resume-sync')
   await check(a,'.pageNumber','1 / 3')
   await click(a,'.reader-menu')
@@ -152,8 +167,58 @@ try{
   await a.locator('.reader[aria-label="Per Mail"]').waitFor()
   assert.equal(inbox.size,0)
   assert.equal(folder.size,4)
+  // A page turn publishes the new position without reading unchanged files, and
+  // a folder check keeps the covers that are already on screen.
+  const own='satztatze-'+await a.evaluate(()=>localStorage.getItem('sync-device'))+'.json'
+  const written=async(count)=>{
+    for(let i=0;i<60 && JSON.parse(folder.get(own)).pages[await a.evaluate(()=>localStorage.getItem('last'))]?.[0]!==count;i++)await a.waitForTimeout(100)
+    assert.equal(JSON.parse(folder.get(own)).pages[await a.evaluate(()=>localStorage.getItem('last'))]?.[0],count)
+  }
+  folder.set('Mail.epub',shared.buffer)
+  await rerun(a)
+  await written(0)
+  reads.length=0
+  await click(a,'.next')
+  await written(1)
+  assert.deepEqual(reads,[])
+  await click(a,'.reader-menu')
+  await click(a,'nav a[href="#shelf"]')
+  await a.locator('.tile.imported img').first().waitFor()
+  const covers=()=>a.locator('.tile.imported img').evaluateAll(all=>all.map(img=>img.src))
+  const before=await covers()
+  await sync(a)
+  assert.ok(reads.length>1,'Check now reads every file again')
+  assert.ok(before.length && (await covers()).every((src,i)=>src===before[i]))
   await a.close()
   await b.close()
+
+  // Removing a book deletes its stars on this device only. Importing it again
+  // must not delete them on the others, and brings them back here.
+  folder.clear()
+  folder.set('Park.epub',book.buffer)
+  const [c,d]=[await device('mac',390),await device('mac',390)]
+  await enable(c)
+  await click(c,'.tile a')
+  await click(c,'.reader-menu')
+  await click(c,'.bookmark')
+  await click(c,'nav a[href="#shelf"]')
+  await sync(c)
+  await enable(d)
+  await click(d,'nav a[href="#saved"]')
+  await d.locator('.saved').waitFor()
+  await click(d,'nav a[href="#shelf"]')
+  await click(c,'[aria-label="移除 Im Park"]')
+  await click(c,'dialog .danger')
+  await c.locator('.tile.imported').waitFor({state:'detached'})
+  await c.locator('input[type=file]').setInputFiles(book)
+  await check(c,'.tile.imported','Im Park')
+  await sync(c)
+  await sync(d)
+  for(const page of [c,d]){
+    await click(page,'nav a[href="#saved"]')
+    await page.locator('.saved').waitFor()
+    await page.close()
+  }
 
   // Version 3 saved German-to-Chinese sentences without a pair suffix. Its
   // deletions must still win against stale copies, both on disk and in IDB.

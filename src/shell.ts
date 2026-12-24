@@ -1,4 +1,4 @@
-// Small bridge to the native Android shell. On the web, iOS and the Mac app
+// Small bridge to the native Android and Mac shells. On the web and iOS
 // SatzTatzeShell is undefined and these functions do nothing.
 declare global {
   interface Window {
@@ -33,6 +33,8 @@ function applyInsets(json: string) {
 }
 
 window.shellInsets = applyInsets
+// The Mac title bar disappears in full screen.
+window.addEventListener('titleBar', event => applyInsets((event as CustomEvent<string>).detail))
 
 // Android predictive back: while the back gesture is held, the open sheet or dialog
 // shrinks toward its anchor. Releasing closes it; cancelling springs it back.

@@ -1,5 +1,5 @@
 import {render} from 'preact'
-import {useState,useEffect,useRef} from 'preact/hooks'
+import {useState,useEffect,useMemo,useRef} from 'preact/hooks'
 import {BookOpen, LibraryBig, Star, FileUp, Layers} from 'lucide-preact'
 import {samples,shelf, type Book as Story, type Entry, type Saved} from './books'
 import {library,addBook,read,removeBook,write,saveMark,changed,normalizeBook,normalizeSaved} from './storage'
@@ -46,10 +46,21 @@ function App() {
   const [added,setAdded]=useState(0)
   const [drag,setDrag]=useState(false)
   const [query,setQuery]=useState('')
+  // On the shelf, the imported book read last comes first. A book that was never
+  // opened sorts by its import, so a new one is not lost behind old ones. A book
+  // left on its first page has no reading time yet, so `last` decides for it.
+  // `saved` changes after every sync, which can bring newer positions.
+  const recent=useMemo(()=>{
+    const last=read('last')
+    const time=(e:Entry)=>e.id===last?Infinity:Math.max(Number(read('read-at-'+e.id))||0,e.imported??0)
+    const books=imported.map(e=>({e,time:time(e)})).sort((a,b)=>b.time-a.time).map(({e})=>e)
+    return [...books,...entries.filter(e=>!e.imported)]
+  },[imported,languages,route,saved])
   const input=useRef<HTMLInputElement>(null)
   const bar=useRef<HTMLElement>(null)
   const firstLine=useRef(first)
   const importing=useRef(false)
+  const waiting=useRef<File[]>([])
   const entry=entries.find(e=>e.id===id)
   const notify=(text:string,action?:Note['action'])=>setNote({id:++notes,text,action})
   const warn=(text:string)=>text?notify(text):setNote(null)
@@ -60,7 +71,16 @@ function App() {
   async function refresh(){
     const db=await library
     const imported=(await db.getAll('shelf')).sort((a,b)=>b.imported!-a.imported!)
-    setImported(imported)
+    // Folder checks run every 45 seconds. Keep the entry objects of unchanged
+    // books, because a new cover Blob would load every cover again.
+    setImported(old=>{
+      const known=new Map(old.map(e=>[e.id,e]))
+      const next=imported.map(e=>{
+        const same=known.get(e.id)
+        return same?.imported===e.imported?same??e:e
+      })
+      return next.length===old.length && next.every((e,i)=>e===old[i])?old:next
+    })
     await reloadSaved()
   }
   const folder=useFolders(ready,refresh,warn)
@@ -77,6 +97,8 @@ function App() {
       setQuery('')
       setAsk(undefined)
       setErrors([])
+      // The number of imported books would only cover the page someone opens next.
+      setNote(note=>note?.passing?null:note)
       window.scrollTo(0,0)
       syncBack()
     }
@@ -93,11 +115,14 @@ function App() {
       if((e.ctrlKey||e.metaKey)&&e.key==='o'){e.preventDefault();input.current?.click()}
     }
     window.addEventListener('keydown',importShortcut)
+    const menuCommand=(e:Event)=>{if((e as CustomEvent).detail==='settings')showSettings(true)}
+    window.addEventListener('menuCommand',menuCommand)
     syncBack()
     return ()=>{
       window.removeEventListener('storage',storage)
       window.removeEventListener('hashchange',onRoute)
       window.removeEventListener('keydown',importShortcut)
+      window.removeEventListener('menuCommand',menuCommand)
     }
   },[])
   useEffect(()=>{
@@ -131,20 +156,27 @@ function App() {
     if(heading && !firstLine.current) heading.focus({preventScroll:true})
   },[book,route,ready])
   async function add(list:File[]) {
-    if(importing.current||!list.length)return
+    // Files chosen or dropped during an import wait for their turn.
+    waiting.current.push(...list)
+    if(importing.current||!waiting.current.length)return
     importing.current=true
     const m=messages()
     const problems:Problem[]=[]
-    let added=0
-    for(const [index,file] of list.entries()) {
-      setBusy(m.importing(index+1,list.length))
-      try {
-        const {entry,book} = await importFile(file,getLanguageSettings())
-        if(await addBook(entry,book).catch(()=>{throw Error(m.saveError)})) added++
-        else problems.push({name:file.name,reason:m.duplicateBook})
-      } catch(e){problems.push({name:file.name,reason:e instanceof Error?e.message:m.saveError})}
-    }
-    try {await refresh()} catch {problems.push({name:'',reason:m.saveError})}
+    let added=0,done=0
+    do {
+      while(waiting.current.length) {
+        const file=waiting.current.shift()!
+        done++
+        setBusy(m.importing(done,done+waiting.current.length))
+        try {
+          const {entry,book} = await importFile(file,getLanguageSettings())
+          if(await addBook(entry,book).catch(()=>{throw Error(m.saveError)})) added++
+          else problems.push({name:file.name,reason:m.duplicateBook})
+        } catch(e){problems.push({name:file.name,reason:e instanceof Error?e.message:m.saveError})}
+      }
+      try {await refresh()} catch {problems.push({name:'',reason:m.saveError})}
+      // Files can still arrive while the shelf loads. Report them together.
+    } while(waiting.current.length)
     setBusy('')
     importing.current=false
     setQuery('')
@@ -155,7 +187,7 @@ function App() {
       window.scrollTo(0,0)
       syncBack()
       // When some files failed, the dialog reports both results instead of a snackbar behind it.
-      if(!problems.length) notify(m.importedCount(added))
+      if(!problems.length) setNote({id:++notes,text:m.importedCount(added),passing:true})
     }
     setAdded(added)
     setErrors(problems)
@@ -169,6 +201,7 @@ function App() {
       write('book-lang-'+item.id,'')
       write('pages-'+item.id,'')
       write('page-'+item.id,'0')
+      write('here-'+item.id,'')
       write('read-at-'+item.id,'0')
       changed()
       if(read('last')===item.id)write('last','fox')
@@ -216,8 +249,12 @@ function App() {
     {id:'saved',name:m.navSaved,Icon:Star},
     {id:'cards',name:m.navCards,Icon:Layers}
   ]
-  return <div class={view==='read'?'app reading':'app'} onDragOver={e=>{e.preventDefault();setDrag(true)}} onDragLeave={e=>{if(!e.relatedTarget)setDrag(false)}}
-    onDrop={e=>{e.preventDefault();setDrag(false);if(e.dataTransfer)void add(Array.from(e.dataTransfer.files))}}>
+  return <div class={view==='read'?'app reading':'app'} onDragOver={e=>{
+      // Covers and links can be dragged too. Only files can be imported.
+      if(!e.dataTransfer?.types.includes('Files'))return
+      e.preventDefault();setDrag(true)
+    }} onDragLeave={e=>{if(!e.relatedTarget)setDrag(false)}}
+    onDrop={e=>{if(!drag)return;e.preventDefault();setDrag(false);if(e.dataTransfer)void add(Array.from(e.dataTransfer.files))}}>
     <div class="status-scrim" aria-hidden="true"/>
     {view!=='read' && <>
     <a class="rail-brand" href="#shelf" aria-label={m.brandAria} title="SatzTatze"><img alt="" src="./fox.svg"/></a>
@@ -235,7 +272,7 @@ function App() {
           configure={()=>showSettings(true)}
           jump={value=>{history.replaceState(null,'','#read/'+id+'/'+value);firstLine.current=false;setRoute(location.hash);window.scrollTo(0,0)}}/>
         : <Loading label={m.loadingBook}/> :
-      view==='shelf' ? <Library {...{entries,query,setQuery,pick,busy,folder}} ask={setAsk} href={resume} configure={()=>showSettings(true)}/>
+      view==='shelf' ? <Library {...{entries:recent,query,setQuery,pick,busy,folder}} ask={setAsk} href={resume} configure={()=>showSettings(true)}/>
       : view==='cards' ? <Flashcards key={languages.target+languages.native} {...{start,languages,notify}}/>
       : <Favorites {...{saved,entries,unsave,start,languages}}/>}
     </div>
