@@ -138,20 +138,23 @@ function App() {
     importing.current=true
     const m=messages()
     const problems:Problem[]=[]
-    let added=0
-    for(let done=1;waiting.current.length;done++) {
-      const file=waiting.current.shift()!
-      setBusy(m.importing(done,done+waiting.current.length))
-      try {
-        const {entry,book} = await importFile(file,getLanguageSettings())
-        if(await addBook(entry,book).catch(()=>{throw Error(m.saveError)})) added++
-        else problems.push({name:file.name,reason:m.duplicateBook})
-      } catch(e){problems.push({name:file.name,reason:e instanceof Error?e.message:m.saveError})}
-    }
-    try {await refresh()} catch {problems.push({name:'',reason:m.saveError})}
+    let added=0,done=0
+    do {
+      while(waiting.current.length) {
+        const file=waiting.current.shift()!
+        done++
+        setBusy(m.importing(done,done+waiting.current.length))
+        try {
+          const {entry,book} = await importFile(file,getLanguageSettings())
+          if(await addBook(entry,book).catch(()=>{throw Error(m.saveError)})) added++
+          else problems.push({name:file.name,reason:m.duplicateBook})
+        } catch(e){problems.push({name:file.name,reason:e instanceof Error?e.message:m.saveError})}
+      }
+      try {await refresh()} catch {problems.push({name:'',reason:m.saveError})}
+      // Files can still arrive while the shelf loads. Report them together.
+    } while(waiting.current.length)
     setBusy('')
     importing.current=false
-    if(waiting.current.length)void add([])
     setQuery('')
     if(added) {
       history.pushState(null,'','#shelf')
