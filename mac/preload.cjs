@@ -26,7 +26,8 @@ new MutationObserver(records=>{
 contextBridge.exposeInMainWorld('SatzTatzeShell',{
   insets:()=>JSON.stringify({top:ipcRenderer.sendSync('titleBarHeight')}),
   sync:modal=>ipcRenderer.send('readerState',{modal}),
-  reading:reading=>ipcRenderer.send('readerState',{reading})
+  reading:reading=>ipcRenderer.send('readerState',{reading}),
+  theme:(choice,dark,color)=>ipcRenderer.send('theme',choice,color)
 })
 ipcRenderer.on('titleBar',(_,top)=>window.dispatchEvent(new CustomEvent('titleBar',{detail:JSON.stringify({top})})))
 ipcRenderer.on('booksAvailable',()=>window.dispatchEvent(new Event('booksAvailable')))

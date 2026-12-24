@@ -2,6 +2,7 @@
 // SatzTatzeShell is undefined and these functions do nothing.
 declare global {
   interface Window {
+    // The shells also take theme(), which public/theme-init.js calls.
     SatzTatzeShell?: { insets(): string; sync(modal: boolean): void; reading?(active: boolean): void }
     shellInsets?: (json: string) => void; shellBack?: (progress: number) => void
   }

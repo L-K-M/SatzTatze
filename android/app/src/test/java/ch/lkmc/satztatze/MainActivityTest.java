@@ -268,4 +268,18 @@ public final class MainActivityTest {
         assertEquals(name, files()[0].getName());
         assertFalse(old.exists());
     }
+
+    @Test public void systemBarsFollowTheReadersAppearance() {
+        controller = Robolectric.buildActivity(MainActivity.class, new Intent(Intent.ACTION_MAIN)).create().start().resume().visible();
+        MainActivity activity = controller.get();
+        MainActivity.Shell shell = activity.new Shell();
+        var bars = androidx.core.view.WindowCompat.getInsetsController(activity.getWindow(), activity.getWindow().getDecorView());
+        for (boolean dark : new boolean[]{true, false}) {
+            shell.theme(dark ? "dark" : "sepia", dark, dark ? "#0e1513" : "#f4ecdb");
+            shell.theme("light", !dark, "red; }");
+            org.robolectric.shadows.ShadowLooper.idleMainLooper();
+            assertEquals(!dark, bars.isAppearanceLightStatusBars());
+            assertEquals(!dark, bars.isAppearanceLightNavigationBars());
+        }
+    }
 }

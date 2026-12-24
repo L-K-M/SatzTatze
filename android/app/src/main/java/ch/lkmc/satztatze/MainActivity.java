@@ -2,11 +2,13 @@ package ch.lkmc.satztatze;
 
 import android.annotation.SuppressLint;
 import android.content.Intent;
+import android.graphics.Color;
 import android.net.Uri;
 import android.os.Bundle;
 import android.speech.tts.TextToSpeech;
 import android.speech.tts.UtteranceProgressListener;
 import android.speech.tts.Voice;
+import android.view.View;
 import android.view.ViewGroup;
 import android.webkit.*;
 import android.widget.FrameLayout;
@@ -196,6 +198,20 @@ public final class MainActivity extends ComponentActivity {
                     bars.setSystemBarsBehavior(WindowInsetsControllerCompat.BEHAVIOR_DEFAULT);
                     bars.show(WindowInsetsCompat.Type.systemBars());
                 }
+            });
+        }
+        // The reader can choose its own appearance. The system bars and the area behind
+        // the page follow it.
+        @JavascriptInterface public void theme(String choice, boolean dark, String color) {
+            if (color == null || !color.matches("#[0-9a-f]{6}")) return;
+            int paper = Color.parseColor(color);
+            runOnUiThread(() -> {
+                if (web == null) return;
+                ((View) web.getParent()).setBackgroundColor(paper);
+                web.setBackgroundColor(paper);
+                WindowInsetsControllerCompat bars = WindowCompat.getInsetsController(getWindow(), web);
+                bars.setAppearanceLightStatusBars(!dark);
+                bars.setAppearanceLightNavigationBars(!dark);
             });
         }
         @JavascriptInterface public void sync(boolean open) {

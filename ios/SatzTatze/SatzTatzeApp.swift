@@ -5,6 +5,7 @@ import WebKit
 @main
 struct SatzTatzeApp: App {
     @State private var importFailed = false
+    @AppStorage(AppearanceBridge.key) private var appearance = "auto"
     var body: some Scene {
         WindowGroup {
             ReaderView()
@@ -23,12 +24,26 @@ struct SatzTatzeApp: App {
                     Text(NSLocalizedString("receive_failed_message", comment: "Why receiving failed"))
                 }
                 .background(Color(uiColor: .systemBackground).ignoresSafeArea())
+                .preferredColorScheme(appearance == "auto" ? nil : appearance == "dark" ? .dark : .light)
         }
     }
 }
 
 private extension Notification.Name {
     static let inboxChanged = Notification.Name("SatzTatzeInboxChanged")
+}
+
+// The reader can choose its own appearance. The status bar and the system's sheets
+// follow it, also at the next launch.
+private final class AppearanceBridge: NSObject, WKScriptMessageHandler {
+    static let key = "appearance"
+
+    func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
+        guard message.frameInfo.isMainFrame, message.frameInfo.securityOrigin.protocol == ReaderAssets.home.scheme,
+              message.frameInfo.securityOrigin.host == ReaderAssets.home.host,
+              let choice = message.body as? String, ["auto", "light", "sepia", "dark"].contains(choice) else { return }
+        UserDefaults.standard.set(choice, forKey: Self.key)
+    }
 }
 
 private struct ReaderView: UIViewControllerRepresentable {
@@ -47,6 +62,7 @@ final class ReaderController: UIViewController, WKUIDelegate, WKNavigationDelega
         SpeechBridge.attach(to: reader)
         AIBridge.attach(to: reader)
         FolderBridge.attach(to: reader, owner: self)
+        config.userContentController.add(AppearanceBridge(), name: AppearanceBridge.key)
         for name in [Notification.Name.inboxChanged, UIApplication.didBecomeActiveNotification] {
             NotificationCenter.default.addObserver(self, selector: #selector(refreshLibrary), name: name, object: nil)
         }

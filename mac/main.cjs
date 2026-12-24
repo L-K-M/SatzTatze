@@ -203,6 +203,13 @@ app.whenReady().then(()=>{
     pageState={...pageState,...(typeof state?.reading==='boolean'?{reading:state.reading}:{}),...(typeof state?.modal==='boolean'?{modal:state.modal}:{})}
     updateMenu()
   })
+  // The window, its menus and dialogs follow the appearance chosen in the reader.
+  ipcMain.on('theme',(event,choice,color)=>{
+    if(event.sender!==win?.webContents || event.senderFrame!==win.webContents.mainFrame ||
+       !['auto','light','sepia','dark'].includes(choice) || !/^#[0-9a-f]{6}$/.test(color))return
+    nativeTheme.themeSource=choice==='auto'?'system':choice==='dark'?'dark':'light'
+    win.setBackgroundColor(color)
+  })
   // The page counts the cards that are due and sends 0 while the badge is switched off.
   ipcMain.on('dueCards',(event,count)=>{
     if(event.sender!==win?.webContents || event.senderFrame!==win.webContents.mainFrame ||
