@@ -35,7 +35,7 @@ const androidCall:Port=async request=>{
 }
 
 export const iosFolders=!!ios
-export const inboxAvailable=!!(ios||android)
+export const inboxAvailable=!!(ios||android||window.SatzTatzeFiles)
 export const folderAvailable=!!(ios||android||window.SatzTatzeFiles||window.showDirectoryPicker)
 export const stateName=/^satztatze-[a-f0-9]{32}\.json$/
 const chunk=262144

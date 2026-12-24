@@ -176,6 +176,8 @@ h1:focus{outline:none}
    ========================================================================== */
 .app{min-height:100vh;min-height:100dvh}
 .status-scrim{position:fixed;z-index:20;top:0;left:0;right:0;height:var(--inset-top);background:var(--bg)}
+/* Move the Mac window by the strip beside its buttons. Browsers ignore this. */
+.status-scrim{-webkit-app-region:drag}
 .content{padding:var(--inset-top) var(--inset-right) 0 calc(var(--rail) + var(--inset-left))}
 .rail-brand{display:none}
 
