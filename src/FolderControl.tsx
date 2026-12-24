@@ -52,7 +52,10 @@ async function scan(files:Item[],force:boolean) {
     const old=seen.get(file.name)
     try {
       let id:string
-      if(old && old[1]===stamp && !force && file.stamp && file.stamp!=='0') {
+      // Without a timestamp the size shows a change; Check now always reads the
+      // file. With neither there is no sign of a change, so read it.
+      const known=file.size>0 || (file.stamp && file.stamp!=='0')
+      if(old && old[1]===stamp && known && !force) {
         id=old[2]
       }else{
         const {entry,book}=await importFile(await readFile(file),getLanguageSettings())
