@@ -50,7 +50,7 @@ try {
   const launch=async()=>{
     await page.goto(url)
     await page.locator('h1').waitFor()
-    await page.evaluate(()=>navigator.serviceWorker.ready.then(()=>true))
+    await page.waitForFunction(()=>document.documentElement.dataset.offline==='ready',null,{timeout:90000})
   }
   // Create a library in the previous release's schema before loading the new app.
   await page.goto(url+'fox.svg')

@@ -264,4 +264,17 @@ render(<App/>, document.getElementById('app')!)
 if(import.meta.env.PROD && 'serviceWorker' in navigator && ['http:','https:'].includes(location.protocol)
   && location.host!=='appassets.androidplatform.net') {
   navigator.serviceWorker.register('./sw.js').catch(()=>console.warn('Offline cache unavailable'))
+  // The worker caches the shell at once and the models on request; data-offline tells when all of it is here.
+  const fill=async()=>{
+    const worker=(await navigator.serviceWorker.ready).active
+    if(worker&&document.documentElement.dataset.offline!=='ready')worker.postMessage('satztatze-cache')
+  }
+  navigator.serviceWorker.addEventListener('message',event=>{
+    const complete=event.data?.type==='satztatze-cached'&&event.data.complete
+    document.documentElement.dataset.offline=complete?'ready':'partial'
+    if(!complete)setTimeout(()=>void fill().catch(()=>{}),30000)
+  })
+  void fill().catch(()=>{})
+  window.addEventListener('online',()=>void fill().catch(()=>{}))
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden)void fill().catch(()=>{})})
 }
