@@ -2,6 +2,7 @@ import {chromium,webkit} from 'playwright'
 import {preview} from 'vite'
 import assert from 'node:assert/strict'
 import {epub} from './epub.mjs'
+import {readFileSync} from 'node:fs'
 
 const server=await preview({preview:{host:'127.0.0.1'}})
 const url=server.resolvedUrls.local[0]
@@ -125,6 +126,31 @@ try{
   await click('.snackbar .text')
   await shown('.word-row')
   const [card]=await read()
+  // A backup restores deleted cards with their reviews, and never takes back later ones.
+  const saved=async button=>{
+    const [file]=await Promise.all([p.waitForEvent('download'),click(button)])
+    return {name:file.suggestedFilename(),text:readFileSync(await file.path(),'utf8')}
+  }
+  const restore=async(text,notice)=>{
+    const [chooser]=await Promise.all([p.waitForEvent('filechooser'),click('.restore')])
+    await chooser.setFiles({name:'backup.json',mimeType:'application/json',buffer:Buffer.from(text)})
+    await p.locator('.snackbar').filter({hasText:notice}).waitFor()
+  }
+  const backup=await saved('.backup')
+  assert.equal(backup.name,'SatzTatze 2026-03-25.json')
+  const notes=(await saved('.anki')).text.split('\n')
+  assert.deepEqual(notes.slice(0,3),['#separator:tab','#html:false','#columns:Word\tMeaning\tSentence\tBook'])
+  assert.match(notes[3],/^Schmetterling\t一只蝴蝶\t.*Schmetterling.*\t.+$/)
+  await restore(backup.text,'都已经在这里')
+  await click('.word-row')
+  await click('.delete-card')
+  await p.locator('.word-row').waitFor({state:'detached'})
+  await restore('{"app":"SatzTatze","version":1,"cards":[{"word":"x"}]}','不是 SatzTatze')
+  await restore('[]','不是 SatzTatze')
+  assert.equal((await read()).length,0)
+  await restore(backup.text,'已恢复 1 张')
+  await shown('.word-row')
+  assert.deepEqual(await read(),[card])
   assert.equal(card.meaning,'一只蝴蝶')
   assert.equal(card.reps,4)
   assert.equal(card.due,due)
