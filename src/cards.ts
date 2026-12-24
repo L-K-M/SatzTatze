@@ -233,6 +233,7 @@ export async function importCards(json:string) {
     if(validPairKey(pair)&&total!==undefined)await paws.put(Math.max(Math.floor(total),await paws.get(pair)??0),pair)
   }
   await tx.done
+  changed()
   return added
 }
 

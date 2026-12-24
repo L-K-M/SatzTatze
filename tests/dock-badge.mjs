@@ -45,6 +45,11 @@ try{
   await p.reload()
   await shows(1)
   assert.equal(await p.locator('.dock-badge input').isChecked(),true)
+  // Cards from a backup count at once.
+  const card={word:'Hund',meaning:'狗',pair:'de>zh-Hans',memory:{due:'2026-01-01T00:00:00Z',stability:0,difficulty:0,scheduled_days:0,learning_steps:0,reps:0,lapses:0,state:0}}
+  const [chooser]=await Promise.all([p.waitForEvent('filechooser'),click('.restore')])
+  await chooser.setFiles({name:'backup.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify({app:'SatzTatze',version:1,cards:[card]}))})
+  await shows(2)
   await p.locator('.dock-badge input').uncheck()
   await shows(0)
   assert.deepEqual(errors,[])
