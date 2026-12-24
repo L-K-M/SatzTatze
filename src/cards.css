@@ -104,6 +104,9 @@
 .paper.turned{animation:flip-card .3s var(--effects)}
 @keyframes deal{from{transform:translateX(14px) rotate(1.5deg);opacity:0}}
 @keyframes flip-card{from{transform:perspective(740px) rotateX(-25deg)}}
+.paper h2.cloze{font-size:clamp(1.25rem,4.8vw,1.875rem);font-weight:600;line-height:1.45}
+.blank{color:var(--primary);white-space:nowrap}
+.flashcards .cloze-toggle[aria-pressed=true]{color:var(--primary)}
 .solution{white-space:pre-line;font:var(--headline-s);color:var(--primary);max-width:100%;animation:solution-in .22s var(--effects)}
 @keyframes solution-in{from{transform:translateY(6px);opacity:0}}
 .recall,.review-actions p{color:var(--on-surface-variant);font:var(--body-m)}

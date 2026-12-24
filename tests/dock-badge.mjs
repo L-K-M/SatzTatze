@@ -14,7 +14,7 @@ try{
   const click=s=>p.locator(s).first().click()
   const add=async(word,meaning)=>{
     await p.goto(url+'#read/fox/0')
-    await p.locator('.add-word').waitFor()
+    await click('#line-0')
     await click('.add-word')
     await p.fill('#card-word',word)
     await p.fill('#card-meaning',meaning)

@@ -12,12 +12,14 @@ const zh={
   prompt:'还记得它的意思吗？',reveal:'查看答案',grades:['忘了','较难','记得','很容易'],how:'回想起来有多难？',
   minutes:(n:number)=>`${n} 分钟`,days:(n:number)=>`${n} 天`,finish:'完成',nextCard:'下一个',done:'本轮完成！',
   earned:(n:number)=>`获得 ${n} 个爪印`,levelUp:'升级啦！',leave:'结束练习',progress:(n:number,total:number)=>`第 ${n} / ${total} 张`,
+  cloze:'填空模式',clozePrompt:'空格里是哪个词？',
   remove:'删除学习卡',removed:'学习卡已删除',history:(n:number)=>`已练习 ${n} 次`,changed:'这张卡已更改，请重新打开。',loadError:'无法读取学习卡，请重试。',
   instructions:[
     '先回想词义再看答案。忘了就选“忘了”。想起来了，就根据难度选择其余三项。按钮下方是下次复习前的间隔。',
     '每练习一张到期卡就能获得一个爪印。集满五个就升级，答错也有奖励。',
     '隔天仍能想起、预计至少能记住一周的词会标为“已掌握”。忘记了就会更早复习。',
-    '学习卡和进度只保存在本机，移除书籍后仍会保留。'
+    '学习卡和进度只保存在本机，移除书籍后仍会保留。',
+    '开启填空模式后，例句里的单词会被挖空。先回想这个词，再查看答案。例句里没有这个词的卡片保持原样。'
   ],
   backup:'备份学习卡',restore:'恢复备份',anki:'导出到 Anki',
   restored:(n:number)=>`已恢复 ${n} 张学习卡`,upToDate:'备份里的学习卡都已经在这里了。',badBackup:'这不是 SatzTatze 学习卡备份。'
@@ -34,12 +36,14 @@ const en:typeof zh={
   prompt:'What does it mean?',reveal:'Show answer',grades:['Forgot','Hard','Good','Easy'],how:'How hard was it to recall?',
   minutes:n=>`${n} min`,days:n=>`${n} ${n===1?'day':'days'}`,finish:'Finish',nextCard:'Next card',done:'Round complete!',
   earned:n=>`+${n} paw ${n===1?'print':'prints'}`,levelUp:'Level up!',leave:'End round',progress:(n,total)=>`Card ${n} of ${total}`,
+  cloze:'Cloze cards',clozePrompt:'Which word fills the gap?',
   remove:'Delete card',removed:'Card deleted',history:n=>`Reviewed ${n} ${n===1?'time':'times'}`,changed:'This card changed. Open it again.',loadError:'Could not load your cards. Try again.',
   instructions:[
     'Recall the meaning before you flip. Choose Forgot if you missed it. Otherwise rate how hard it was. Each button shows the wait until the next review.',
     'Earn a paw print for every scheduled card you practise, even if you forget. Five prints earn a level.',
     'Known words have been recalled after a day and are expected to stick for at least a week. Forgotten words come back sooner.',
-    'Cards and progress stay on this device, even when you remove a book.'
+    'Cards and progress stay on this device, even when you remove a book.',
+    'With cloze cards on, the example sentence appears without its word. Recall the word itself, then reveal. A card whose sentence does not contain the word keeps its normal form.'
   ],
   backup:'Save backup',restore:'Restore backup',anki:'Export for Anki',
   restored:n=>`${n} ${n===1?'card':'cards'} restored`,upToDate:'All cards in this backup are already here.',badBackup:'This is not a SatzTatze card backup.'
