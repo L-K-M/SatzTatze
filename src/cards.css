@@ -26,7 +26,7 @@
 .flashcards .effects[aria-pressed=true]{color:var(--primary)}
 .flashcards .btn{white-space:normal;min-height:48px;padding-block:9px}
 .flashcards h2{font:var(--headline-s)}
-.flashcards h2:focus,.solution:focus{outline:none}
+.flashcards h2:focus:not(:focus-visible),.solution:focus:not(:focus-visible){outline:none}
 .trail{--sky:#bce9f5;--cloud:#f1fcff;--sun:#ffe693;--peak:#83c3c7;--hill:#61a891;--trees:#17675b;
   --field:#94d394;--path:#f6d692;position:relative;border-radius:var(--shape-li);overflow:hidden;background:var(--sky);isolation:isolate}
 .trail[data-season="1"]{--sky:#ffdfb6;--peak:#e19375;--hill:#ba6355;--field:#e9af67;--trees:#753a43}
