@@ -115,7 +115,7 @@ Each file can be up to 64 MiB compressed and 128 MiB expanded. Individual entrie
 
 ## Development
 
-Use Node 24 and npm. The first build needs curl and network access for pinned model files. Dependencies are locked in package-lock.json. The model fetch script checks the SHA-256 digests in scripts/models.json. Downloaded binaries stay in ignored public/models and public/engine folders; OCR language data is copied from the pinned `@tesseract.js-data` packages into ignored public/ocr. Licenses and notices are in public/notices.
+The story illustrations are stored as WebP (`public/fox.webp`, `public/stories.webp`); convert replacements the same way, for example with sharp at quality 90, to keep the bundle small. Use Node 24 and npm. The first build needs curl and network access for pinned model files. Dependencies are locked in package-lock.json. The model fetch script checks the SHA-256 digests in scripts/models.json. Downloaded binaries stay in ignored public/models and public/engine folders; OCR language data is copied from the pinned `@tesseract.js-data` packages into ignored public/ocr. Licenses and notices are in public/notices.
 
 ```sh
 npm ci

@@ -251,8 +251,8 @@ h1:focus{outline:none}
 .cover::after{content:'';position:absolute;inset:0;border-radius:inherit;box-shadow:inset 0 0 0 1px rgb(0 0 0 / .06)}
 @media(hover:hover){.book-link:hover .cover{transform:translateY(-3px);box-shadow:var(--elev-2)}}
 .book-link:active .cover{transform:scale(.97)}
-.art{position:absolute;inset:0;background:no-repeat url(/fox.png) 88% 50%/auto 100%}
-.cover:not(.fox) .art,.banner:not(.fox) .art{background-image:url(/stories.png)}
+.art{position:absolute;inset:0;background:no-repeat url(/fox.webp) 88% 50%/auto 100%}
+.cover:not(.fox) .art,.banner:not(.fox) .art{background-image:url(/stories.webp)}
 .cover:not(.fox) .art{background-size:auto 300%;background-position:87% 0}
 .cover.sea .art{background-position-y:50%}.cover.train .art{background-position-y:100%}
 .cover.local img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
