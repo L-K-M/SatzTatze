@@ -112,11 +112,14 @@ function App() {
       if((e.ctrlKey||e.metaKey)&&e.key==='o'){e.preventDefault();input.current?.click()}
     }
     window.addEventListener('keydown',importShortcut)
+    const menuCommand=(e:Event)=>{if((e as CustomEvent).detail==='settings')showSettings(true)}
+    window.addEventListener('menuCommand',menuCommand)
     syncBack()
     return ()=>{
       window.removeEventListener('storage',storage)
       window.removeEventListener('hashchange',onRoute)
       window.removeEventListener('keydown',importShortcut)
+      window.removeEventListener('menuCommand',menuCommand)
     }
   },[])
   useEffect(()=>{

@@ -215,6 +215,20 @@ export function Reader({entry,ai,book,requested,selected,saved,toggle,jump,warn,
     window.addEventListener('keydown',find)
     return ()=>window.removeEventListener('keydown',find)
   },[busy])
+  // Commands from the Mac menu bar.
+  useLayoutEffect(()=>{
+    function command(e:Event) {
+      if(menu || document.querySelector('dialog[open]')) return
+      const action=(e as CustomEvent<string>).detail
+      if(action==='next') go(number+1)
+      if(action==='previous') go(number-1)
+      if(action==='contents') {if(busy)setMode('image'); setMenu('toc')}
+      if(action==='bookmark') {toggleBookmark(); warn(bookmark?m.removedBookmark:m.addedBookmark)}
+      if(action==='listen' && !scan) void listen(0,true)
+    }
+    window.addEventListener('menuCommand',command)
+    return ()=>window.removeEventListener('menuCommand',command)
+  })
   async function listen(index:number,all=false,turned=false) {
     const wasPlaying=all?reading:playing===index
     silence()
