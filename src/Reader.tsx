@@ -12,6 +12,7 @@ import {ScanAnswer} from './ScanAnswer'
 import {ScanProgress} from './ScanProgress'
 import {bookPair,languageName,uiLocale,type LanguageSettings} from './languages'
 import {messages} from './i18n'
+import {saveTheme,storedTheme,type Theme} from './theme'
 
 type Props = {
   entry:Entry; ai:Config|null; book:Book; requested:number; selected:number; saved:Saved[]
@@ -32,6 +33,7 @@ export function Reader({entry,ai,book,requested,selected,saved,toggle,jump,warn,
   const nativeWord=native.code==='zh-Hans'||native.code==='zh-Hant'?'中文':nativeName
   const voiceError=m.voiceError(targetName)
   const levels=[m.sizeSmall,m.sizeMedium,m.sizeLarge,m.sizeXLarge]
+  const themes:[Theme,string][]=[['auto',m.themeAuto],['light',m.themeLight],['sepia',m.themeSepia],['dark',m.themeDark]]
   const pages=useMemo(()=>paginate(book),[book])
   const number = Math.max(0,Math.min(requested,pages.length-1))
   const original=pages[number]
@@ -50,6 +52,7 @@ export function Reader({entry,ai,book,requested,selected,saved,toggle,jump,warn,
   const [menu,setMenu]=useState<'tools'|'toc'|'size'|null>(null)
   const [size,setSize]=useState(()=>Math.min(3,Math.max(0,Number(read('size')??1)||0)))
   const [serif,setSerif]=useState(()=>read('font')!=='sans')
+  const [theme,setTheme]=useState<Theme>(storedTheme)
   const [active,setActive]=useState(selected)
   const [playing,setPlaying]=useState(-1)
   const [reading,setReading]=useState(false)
@@ -326,6 +329,16 @@ export function Reader({entry,ai,book,requested,selected,saved,toggle,jump,warn,
           {[true,false].map(value=><label key={String(value)} class="seg">
             <input type="radio" name="font" checked={serif===value} onChange={()=>{setSerif(value);write('font',value?'serif':'sans')}}/>
             <span><i class={value?'face serif':'face'} aria-hidden="true">Aa</i>{value?m.serif:m.sansSerif}</span>
+          </label>)}
+        </div>
+      </div>
+      <div class="setting">
+        <span class="setting-label" id="theme-label">{m.appearance}</span>
+        <div class="segmented theme-seg" role="radiogroup" aria-labelledby="theme-label">
+          {themes.map(([value,label])=><label key={value} class="seg">
+            <input type="radio" name="theme" value={value} checked={theme===value}
+              onChange={()=>{const next=saveTheme(value);if(next)setTheme(next);else warn(m.saveError)}}/>
+            <span><i class={'swatch '+value} aria-hidden="true"/>{label}</span>
           </label>)}
         </div>
       </div>

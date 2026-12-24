@@ -130,6 +130,7 @@ const zh={
   readingSettings:'阅读设置',tocTitle:'目录',
   jumpToPage:'跳到第',pageUnit:'页',ofPages:(total:number)=>`共 ${total} 页`,jump:'跳转',
   fontSize:'字号',font:'字体',serif:'衬线',sansSerif:'无衬线',
+  appearance:'外观',themeAuto:'自动',themeLight:'浅色',themeSepia:'暖纸',themeDark:'深色',
 
   ocrEmpty:(lang:string)=>`这页没认出${lang}文字。试试有文字的下一页。`,
   ocrFailed:'文字识别失败，请再试一次。',
@@ -289,6 +290,7 @@ const en:Messages={
   readingSettings:'Reading settings',tocTitle:'Contents',
   jumpToPage:'Go to page',pageUnit:'',ofPages:total=>`${total} pages`,jump:'Go',
   fontSize:'Text size',font:'Font',serif:'Serif',sansSerif:'Sans serif',
+  appearance:'Appearance',themeAuto:'Auto',themeLight:'Light',themeSepia:'Sepia',themeDark:'Dark',
 
   ocrEmpty:lang=>`No ${lang} text was recognized on this page. Try a page with text.`,
   ocrFailed:'Text recognition failed. Try again.',

@@ -43,15 +43,13 @@
 .star-burst{position:absolute;inset:0;pointer-events:none}
 .star-burst svg{position:absolute;top:50%;opacity:0;color:#ffcd3d;stroke:#a24e0b;animation:float-star 1.15s ease-out both}
 @keyframes float-star{10%{opacity:1}to{transform:translateY(-110px) rotate(120deg);opacity:0}}
-@media(prefers-color-scheme:dark){
-  .trail{--sky:#17334e;--cloud:#8ea7c7;--sun:#ffefbe;--peak:#3b6280;--hill:#285f69;--trees:#0b3a44;
+:root[data-theme=dark] .trail{--sky:#17334e;--cloud:#8ea7c7;--sun:#ffefbe;--peak:#3b6280;--hill:#285f69;--trees:#0b3a44;
     --field:#398375;--path:#c79862}
-  .trail[data-season="1"]{--sky:#432a45;--peak:#805469;--hill:#924b46;--field:#b07540;--trees:#522940}
-  .trail[data-season="2"]{--sky:#1c2746;--peak:#39497a;--hill:#416287;--field:#99bed3;--trees:#172f4e}
-  .trail[data-season="3"]{--sky:#38273d;--peak:#664766;--hill:#705c7e;--field:#668a66;--trees:#1c3f42}
-  .trail-stats b{background:#acecda;color:#073931}
-  .trail-stats span{background:#112d3b;color:#f2fcff}
-}
+:root[data-theme=dark] .trail[data-season="1"]{--sky:#432a45;--peak:#805469;--hill:#924b46;--field:#b07540;--trees:#522940}
+:root[data-theme=dark] .trail[data-season="2"]{--sky:#1c2746;--peak:#39497a;--hill:#416287;--field:#99bed3;--trees:#172f4e}
+:root[data-theme=dark] .trail[data-season="3"]{--sky:#38273d;--peak:#664766;--hill:#705c7e;--field:#668a66;--trees:#1c3f42}
+:root[data-theme=dark] .trail-stats b{background:#acecda;color:#073931}
+:root[data-theme=dark] .trail-stats span{background:#112d3b;color:#f2fcff}
 @media(max-width:480px){
   .trail-stats{inset:8px 8px auto;font:var(--label-m)}
   .trail-stats b,.trail-stats span{padding:3px 8px}

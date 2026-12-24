@@ -13,6 +13,7 @@ import {Favorites} from './Favorites'
 import {Dialog,Loading,Snackbar,type Note} from './common'
 import {AISettings} from './AISettings'
 import {loadConfig,notesKey,settingsKey,invalidate,type Config} from './ai'
+import {applyTheme,storedTheme,themeKey} from './theme'
 import {syncBack} from './shell'
 import {
   getLanguageSettings,builtInStoriesAvailable,languageSettingsKey,uiLocale,builtInPair
@@ -69,6 +70,13 @@ function App() {
     document.documentElement.dir='ltr'
   },[languages.ui,languages.native])
   useEffect(()=>{
+    applyTheme()
+    const system=matchMedia('(prefers-color-scheme: dark)')
+    const follow=()=>{if(storedTheme()==='auto')applyTheme('auto')}
+    system.addEventListener('change',follow)
+    return ()=>system.removeEventListener('change',follow)
+  },[])
+  useEffect(()=>{
     refresh().catch(()=>warn(messages().shelfLoadError)).finally(()=>setReady(true))
     const onRoute=()=>{
       firstLine.current=false
@@ -81,6 +89,7 @@ function App() {
       syncBack()
     }
     const storage=(e:StorageEvent)=>{
+      if(!e.key || e.key===themeKey)applyTheme()
       if(!e.key || e.key===settingsKey){invalidate();setAI(loadConfig());showSettings(false)}
       if(!e.key || e.key===languageSettingsKey || e.key.startsWith('book-lang-')){
         setLanguages(getLanguageSettings())
