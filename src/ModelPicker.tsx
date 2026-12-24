@@ -14,8 +14,8 @@ function message(error:unknown,m:Messages) {
   return packaged?m.modelLoadFailedPackaged:m.modelLoadFailedWeb
 }
 
-type Props={m:Messages; draft:Config; invalid:string; model:string; choose:(id:string)=>void}
-export function ModelPicker({m,draft,invalid,model,choose}:Props) {
+type Props={m:Messages; draft:Config; invalid:string; model:string; choose:(id:string)=>void; field:object}
+export function ModelPicker({m,draft,invalid,model,choose,field}:Props) {
   const [ids,setIDs]=useState<string[]>([])
   const [open,show]=useState(false)
   const [search,filter]=useState('')
@@ -76,7 +76,7 @@ export function ModelPicker({m,draft,invalid,model,choose}:Props) {
         </button>
       </div>
     </div>
-    <input id="ai-model" maxLength={160} autoCapitalize="off" autoComplete="off" spellcheck={false}
+    <input id="ai-model" {...field} maxLength={160} autoCapitalize="off" autoComplete="off" spellcheck={false}
       placeholder={m.modelPlaceholder} value={model} onInput={e=>{
         choose(e.currentTarget.value);show(false);filter('');report('')
       }}/>

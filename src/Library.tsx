@@ -99,7 +99,7 @@ function BookTile({book,href,ask}:{book:Entry;href:string;ask:(entry:Entry)=>voi
           : <div class="art"/>}
       </div>
       <span class="book-title" lang={lang.code} dir={lang.dir??'ltr'}>{book.title}</span>
-      <span class="book-sub">{book.author}</span>
+      <span class="book-sub" lang={book.imported?undefined:'zh-Hans'}>{book.author}</span>
       {page>0 && <span class="book-progress">
         {total ? <>
           <span class="meter" aria-hidden="true"><i style={{width:Math.min(100,page/total*100)+'%'}}/></span>

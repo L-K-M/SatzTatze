@@ -82,6 +82,8 @@ const second=epub('Das Dorf','Heute regnet es.')
 const bad={...good,name:'kaputt.epub',buffer:Buffer.from('broken')}
 await input([good,bad,second])
 await check('dialog','kaputt.epub')
+// Screen readers read the reason with the title, not only the focused button.
+assert.match(await p.locator('dialog[role=alertdialog]').evaluate(el=>document.getElementById(el.getAttribute('aria-describedby')).innerText),/kaputt\.epub/)
 await click('dialog .btn')
 await check('.tile','Ein Tag')
 await check('.tile','Das Dorf')

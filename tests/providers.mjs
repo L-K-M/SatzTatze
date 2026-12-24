@@ -40,6 +40,13 @@ const status=dialog.locator('[role=status]:visible').first()
 const enabled=dialog.locator('#ai-enabled:visible').first()
 if(!await enabled.isChecked())await enabled.check()
 assert.equal(await L('#ai-key').getAttribute('type'),'password')
+// An error belongs to its field, which gets the focus.
+await L('.ai-test').click()
+await status.filter({hasText:'请输入 API 密钥'}).waitFor()
+await p.locator('#ai-key[aria-invalid=true][aria-describedby=ai-status]:focus').waitFor()
+await L('#ai-key').fill('x')
+await p.locator('#ai-key:not([aria-invalid])').waitFor()
+await L('#ai-key').fill('')
 for(const [name,target] of presets){
   await L('#ai-provider').selectOption(name)
   assert.equal(await L('#ai-key').inputValue(),'',`${name} must reset the key`)
