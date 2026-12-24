@@ -11,8 +11,14 @@ import {language} from './languages'
 const MB = 1024 * 1024
 const tag = (el: Element) => el.name.toLowerCase().split(':').pop()!
 const elements = (root: AnyNode, name: string) => findAll(el => tag(el) === name, [root])
-const clean = (str: string) => str.replace(/[\u00ad\u200b]/g,'').replace(/\s+/g,' ').trim()
-const text = (node?: AnyNode) => node ? clean(textContent(node)) : ''
+const unspaced = '[\\p{Script=Han}\\p{Script=Hiragana}\\p{Script=Katakana}\\p{Script=Hangul}\\u3000-\\u303f\\uff01-\\uff5e\\uff61-\\uff9f]'
+// A line break between two Chinese or Japanese characters is formatting, not a space.
+const lineBreak = new RegExp(String.raw`(?<=${unspaced})\s*\n\s*(?=${unspaced})`, 'gu')
+const clean = (str: string, compact = false) => {
+  const kept = compact ? str.replace(lineBreak, '') : str
+  return kept.replace(/[\u00ad\u200b]/g,'').replace(/\s+/g,' ').trim()
+}
+const text = (node?: AnyNode, compact = false) => node ? clean(textContent(node), compact) : ''
 const blocks = new Set('p div address aside blockquote li section article table caption tr th td dt dd h1 h2 h3 h4 h5 h6 br hr figcaption pre'.split(' '))
 const ignore = new Set('script style head iframe object audio video nav template noscript'.split(' '))
 
@@ -96,12 +102,13 @@ function parse(bytes: Uint8Array, filename:string, id:string, requestedLang:stri
       data[0]===82 && data[8]===87 ? 'webp' : ''
     if (type) return images[path] = new Blob([data.slice()],{type:'image/'+type})
   }
-  const title = text(elements(pkg,'title')[0])
   const metadataLang=language(text(elements(pkg,'language')[0]))?.code
   const bookLang=metadataLang??language(requestedLang)?.code??'de'
+  const compact=language(bookLang)?.spaces===false
+  const title = text(elements(pkg,'title')[0], compact)
   const entry: Entry = {
     id, filenameTitle: !title, title: title || filename.replace(/\.epub$/i,''),
-    author: text(elements(pkg,'creator')[0]), imported:Date.now(), lang:bookLang,
+    author: text(elements(pkg,'creator')[0], compact), imported:Date.now(), lang:bookLang,
     cover: cover && image(resolve(opf,cover.href))
   }
   // The book's own table of contents, by file. EPUB 3 has a nav document, EPUB 2
@@ -120,14 +127,14 @@ function parse(bytes: Uint8Array, filename:string, id:string, requestedLang:stri
     try {
       const path = nav ? resolve(opf,nav.href) : ''
       const toc = path && elements(markup(path),'nav').find(el=>/(^|\s)toc(\s|$)/.test(el.attribs['epub:type'] ?? '') || el.attribs.role==='doc-toc')
-      if (toc) for (const a of elements(toc,'a')) add(path,a.attribs.href,text(a))
+      if (toc) for (const a of elements(toc,'a')) add(path,a.attribs.href,text(a,compact))
     } catch { /* Fall back to the NCX file, then to the headings. */ }
     if (contents.size || !ncx) return
     try {
       const path = resolve(opf,ncx.href)
       for (const map of elements(markup(path),'navmap').slice(0,1)) for (const point of elements(map,'navpoint')) {
         const own = (name:string) => point.children.find((el):el is Element=>isTag(el) && tag(el)===name)
-        add(path,own('content')?.attribs.src,text(own('navlabel')))
+        add(path,own('content')?.attribs.src,text(own('navlabel'),compact))
       }
     } catch { contents.clear() }
   }
@@ -194,10 +201,10 @@ function parse(bytes: Uint8Array, filename:string, id:string, requestedLang:stri
       // Text without an entry or a heading of its own continues the chapter
       // before it: long chapters are often split over several files. Before the
       // first entry of a book it leads into the chapter that follows.
-      const headed = [heading,elements(body,'h3')[0]].some(el=>el && own.some((_,i)=>headingLines(own.slice(i,i+8),text(el))))
+      const headed = [heading,elements(body,'h3')[0]].some(el=>el && own.some((_,i)=>headingLines(own.slice(i,i+8),text(el,compact))))
       if (!title && !headed && listed) { chapters.at(-1)!.lines.push(...own); return }
       if (!title && !headed && next && own.some(line=>line.text)) { lines = own; return }
-      const name = title || text(heading) || text(elements(doc,'title')[0]) || numbered()
+      const name = title || text(heading,compact) || text(elements(doc,'title')[0],compact) || numbered()
       const skip = title ? repeated : heading ? headingLines(own,name) : 0
       chapters.push({title:join(part,name),lines:skip<own.length ? own.slice(skip) : own})
       part = ''
@@ -219,7 +226,7 @@ function parse(bytes: Uint8Array, filename:string, id:string, requestedLang:stri
       picture = undefined
     }
     const flush = () => {
-      const p = clean(paragraph)
+      const p = clean(paragraph, compact)
       paragraph = ''
       if (!p) return
       if ((length += p.length)>10000000) throw Error('large')
