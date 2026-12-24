@@ -75,7 +75,10 @@ function App() {
     // books, because a new cover Blob would load every cover again.
     setImported(old=>{
       const known=new Map(old.map(e=>[e.id,e]))
-      const next=imported.map(e=>known.get(e.id)?.imported===e.imported?known.get(e.id)!:e)
+      const next=imported.map(e=>{
+        const same=known.get(e.id)
+        return same?.imported===e.imported?same??e:e
+      })
       return next.length===old.length && next.every((e,i)=>e===old[i])?old:next
     })
     await reloadSaved()
