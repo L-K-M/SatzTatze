@@ -157,6 +157,9 @@ export function Reader({entry,ai,book,requested,selected,saved,toggle,jump,warn,
       silence={silence} playing={playing===i} listen={()=>listen(i)} inline={!scan}
       save={(translation,origin)=>toggle(star??{key:makeSavedKey(book.id,number,i,false,pair.key),book:book.id,page:number,index:i,text:item.text,translation,origin,pair:pair.key,date:Date.now()})}/>
   }
+  // A control can replace the element that was clicked before the page's own
+  // handler runs, so the event's original path decides where a tap happened.
+  const within=(e:Event,selector:string)=>(e.composedPath() as Element[]).some(el=>el instanceof Element&&el.matches(selector))
   // A horizontal swipe on the page turns it. Vertical movement keeps scrolling,
   // and swipes from the screen edges are left to the system back gesture.
   function swipeStart(e:PointerEvent) {
@@ -167,7 +170,7 @@ export function Reader({entry,ai,book,requested,selected,saved,toggle,jump,warn,
       return
     }
     if(e.pointerType!=='touch' || e.clientX<28 || e.clientX>innerWidth-28
-      || menu || (e.target as Element).closest('dialog,.dock,.scan-answer')) return
+      || menu || within(e,'dialog,.dock,.scan-answer')) return
     swipe.current={x:e.clientX,y:e.clientY,t:e.timeStamp,id:e.pointerId,moving:false}
   }
   function swipeMove(e:PointerEvent) {
@@ -200,7 +203,7 @@ export function Reader({entry,ai,book,requested,selected,saved,toggle,jump,warn,
   // Reserve taps on text for translation. Blank paper uses Leaflit's edge
   // turns and centre menu, with the same actions always reachable by button.
   function tapPage(e:MouseEvent) {
-    if(e.defaultPrevented || e.detail===0 || menu || (e.target as Element).closest('button,a,dialog,.answer,.dock,.scan-answer'))return
+    if(e.defaultPrevented || e.detail===0 || menu || within(e,'button,a,dialog,.answer,.dock,.scan-answer'))return
     if(scan && e.target instanceof HTMLImageElement) {
       const point=scanTap(e.target,e)
       if(point) {setMode(point);return}
