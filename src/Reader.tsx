@@ -13,7 +13,7 @@ import {scanTap,sentenceAt,type Scan,type ScanTap} from './scan'
 import {ScanAnswer} from './ScanAnswer'
 import {ScanProgress} from './ScanProgress'
 import {bookPair,languageName,uiLocale,type LanguageSettings} from './languages'
-import {Find,highlight} from './Find'
+import {Find,clearHighlight,highlight} from './Find'
 import {messages} from './i18n'
 
 type Props = {
@@ -197,8 +197,9 @@ export function Reader({entry,ai,book,requested,selected,saved,toggle,jump,warn,
     if(!line)return
     const {top,bottom}=line.getBoundingClientRect()
     if(top<0 || bottom>innerHeight-120)line.scrollIntoView({block:'center'})
-    return highlight(line,found.query)
+    highlight(line,found.query)
   },[])
+  useLayoutEffect(()=>clearHighlight,[])
   useLayoutEffect(()=>{
     if (!progress(book.id,wanted)) warn(m.progressSaveError)
     write('pages-'+book.id,String(pages.length))

@@ -8,7 +8,7 @@ import {messages} from './i18n'
 // Compare without case and accents, so that "uber" finds "über" and "strasse"
 // finds "Straße". Marks stay where they make another letter, as in Japanese.
 const marks=/([\p{sc=Latin}\p{sc=Greek}\p{sc=Cyrillic}\p{sc=Arabic}\p{sc=Hebrew}])\p{M}+/gu
-export const fold=(text:string)=>text.normalize('NFD').replace(marks,'$1').normalize('NFC').toLowerCase().replaceAll('ß','ss').replaceAll('’',"'")
+export const fold=(text:string)=>text.normalize('NFD').replace(marks,'$1').normalize('NFC').toLowerCase().replaceAll('ß','ss').replaceAll('ς','σ').replaceAll('’',"'")
 
 // Where the folded query is in the original text, as [start,end] pairs.
 export function matches(text:string,query:string) {
@@ -121,12 +121,12 @@ export function highlight(root:HTMLElement,query:string) {
     const [node,start]=nodes.filter(([,start])=>end?start<at:start<=at).at(-1)!
     return [node,at-start] as const
   }
-  if(typeof Highlight==='undefined'||!CSS.highlights)return ()=>{}
+  if(typeof Highlight==='undefined'||!CSS.highlights)return
   CSS.highlights.set('found',new Highlight(...matches(text,query).map(([start,end])=>{
     const range=new Range()
     range.setStart(...place(start,false))
     range.setEnd(...place(end,true))
     return range
   })))
-  return ()=>{CSS.highlights.delete('found')}
 }
+export const clearHighlight=()=>{CSS.highlights?.delete('found')}
