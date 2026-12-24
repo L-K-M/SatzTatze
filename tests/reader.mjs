@@ -26,6 +26,8 @@ const input=files=>p.locator('input[type=file]').setInputFiles(files)
 await p.goto(url)
 await check('.answer','蝴蝶')
 assert.equal(await p.locator('.nav,.rail-brand').count(),0)
+// The story art is a CSS background, which fails without an error.
+await p.evaluate(async()=>{for(const name of ['fox','stories']){const art=new Image();art.src='./'+name+'.webp';await art.decode()}})
 assert.match(await p.title(),/SatzTatze$/)
 assert.equal(JSON.parse(readFileSync('dist/manifest.webmanifest')).short_name,'SatzTatze')
 await click('#line-1')

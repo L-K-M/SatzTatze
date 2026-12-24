@@ -7,7 +7,7 @@ final class ReaderAssets: NSObject, WKURLSchemeHandler {
     private let root: URL
     private let types = [
         "html": "text/html", "js": "text/javascript", "css": "text/css",
-        "png": "image/png", "svg": "image/svg+xml", "woff2": "font/woff2",
+        "png": "image/png", "webp": "image/webp", "svg": "image/svg+xml", "woff2": "font/woff2",
         "wasm": "application/wasm", "webmanifest": "application/manifest+json",
         "spm": "application/octet-stream", "bin": "application/octet-stream",
         "traineddata": "application/octet-stream"
