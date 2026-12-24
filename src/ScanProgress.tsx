@@ -1,4 +1,4 @@
-import {useEffect,useState} from 'preact/hooks'
+import {useEffect,useId,useState} from 'preact/hooks'
 import {Dialog} from './common'
 import type {Scan} from './scan'
 import {language,languageName,uiLocale,getLanguageSettings} from './languages'
@@ -14,6 +14,7 @@ export function ScanProgress({picture,lang,detail,done,close,warn}:Props) {
   const [visible,show]=useState(false)
   const [progress,report]=useState<number>()
   const [request]=useState(()=>new AbortController())
+  const descriptionId=useId()
   function cancel() {
     request.abort()
     close()
@@ -46,9 +47,9 @@ export function ScanProgress({picture,lang,detail,done,close,warn}:Props) {
   },[])
 
   if(!visible)return null
-  return <Dialog variant="progress" title={m.ocrTitle} close={cancel}
+  return <Dialog variant="progress" title={m.ocrTitle} close={cancel} descriptionId={descriptionId}
     actions={<button class="btn tonal" onClick={cancel}>{m.cancel}</button>}>
-    <p id="progressDescription">{detail}</p>
+    <p id={descriptionId}>{detail}</p>
     <progress aria-label={m.ocrProgressAria} max={1} value={progress}/>
   </Dialog>
 }

@@ -1,4 +1,4 @@
-import {useEffect,useRef,useState} from 'preact/hooks'
+import {useEffect,useId,useRef,useState} from 'preact/hooks'
 import type {ComponentChildren} from 'preact'
 import {X} from 'lucide-preact'
 import {trackModal} from './shell'
@@ -28,10 +28,13 @@ type DialogProps = {
   actions?: ComponentChildren
   // While locked (for example during a save) the dialog stays open.
   locked?: boolean
+  descriptionId?: string
   children: ComponentChildren
 }
 
-export function Dialog({title,close,closeLabel,variant='sheet',actions,locked,children}:DialogProps) {
+export function Dialog({title,close,closeLabel,variant='sheet',actions,locked,descriptionId,children}:DialogProps) {
+  // Dialogs can be stacked, so each needs its own names.
+  const id=useId()
   const ref = useRef<HTMLDialogElement>(null)
   const [closing,setClosing] = useState<''|'animated'|'dragged'>('')
   const closeRef = useRef(close)
@@ -118,18 +121,18 @@ export function Dialog({title,close,closeLabel,variant='sheet',actions,locked,ch
 
   const m=messages()
   const grab = variant==='sheet' ? {onPointerDown:down,onPointerMove:move,onPointerUp:up,onPointerCancel:up} : {}
-  return <dialog ref={ref} role={variant==='alert'?'alertdialog':undefined} aria-labelledby="dialogTitle" aria-busy={locked||undefined}
-    aria-describedby={variant==='progress'?'progressDescription':variant==='alert'?'alertDescription':undefined}
+  return <dialog ref={ref} role={variant==='alert'?'alertdialog':undefined} aria-labelledby={id+'-title'} aria-busy={locked||undefined}
+    aria-describedby={variant==='progress'?descriptionId:variant==='alert'?id+'-text':undefined}
     class={(variant==='progress'?'alert progress':variant)+(closing?' closing '+closing:'')}
     onCancel={e=>{e.preventDefault();dismiss()}} onClose={finish}
     onClick={e=>{if(variant!=='progress' && e.target===e.currentTarget) dismiss()}}>
     <div class="panel wh-controls">
       <header class="panel-head" {...grab}>
         {variant==='sheet' && <span class="handle" aria-hidden="true"/>}
-        <h2 id="dialogTitle">{title}</h2>
+        <h2 id={id+'-title'}>{title}</h2>
         {variant==='sheet' && <button class="icon-btn" aria-label={closeLabel??m.close} disabled={locked} onClick={()=>dismiss()}><X/></button>}
       </header>
-      <div class="panel-body" id={variant==='alert'?'alertDescription':undefined}>{children}</div>
+      <div class="panel-body" id={variant==='alert'?id+'-text':undefined}>{children}</div>
       {actions && <div class="panel-actions">{actions}</div>}
     </div>
   </dialog>
