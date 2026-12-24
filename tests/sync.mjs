@@ -120,6 +120,16 @@ try{
   await rerun(a)
   await check(a,'.resume-sync','第 1 页')
   await check(a,'.pageNumber','2 / 3')
+  // Opening the same page again is not reading. The newer position must survive it.
+  const position=()=>a.evaluate(()=>{
+    const id=location.hash.split('/')[1]
+    return [localStorage.getItem('page-'+id),localStorage.getItem('read-at-'+id)]
+  })
+  const newer=await position()
+  await a.reload()
+  await check(a,'.pageNumber','2 / 3')
+  await check(a,'.resume-sync','第 1 页')
+  assert.deepEqual(await position(),newer)
   await click(a,'.resume-sync')
   await check(a,'.pageNumber','1 / 3')
   await click(a,'.reader-menu')
@@ -154,6 +164,34 @@ try{
   assert.equal(folder.size,4)
   await a.close()
   await b.close()
+
+  // Removing a book deletes its stars on this device only. Importing it again
+  // must not delete them on the others, and brings them back here.
+  folder.clear()
+  folder.set('Park.epub',book.buffer)
+  const [c,d]=[await device('mac',390),await device('mac',390)]
+  await enable(c)
+  await click(c,'.tile a')
+  await click(c,'.reader-menu')
+  await click(c,'.bookmark')
+  await click(c,'nav a[href="#shelf"]')
+  await sync(c)
+  await enable(d)
+  await click(d,'nav a[href="#saved"]')
+  await d.locator('.saved').waitFor()
+  await click(d,'nav a[href="#shelf"]')
+  await click(c,'[aria-label="移除 Im Park"]')
+  await click(c,'dialog .danger')
+  await c.locator('.tile.imported').waitFor({state:'detached'})
+  await c.locator('input[type=file]').setInputFiles(book)
+  await check(c,'.tile.imported','Im Park')
+  await sync(c)
+  await sync(d)
+  for(const page of [c,d]){
+    await click(page,'nav a[href="#saved"]')
+    await page.locator('.saved').waitFor()
+    await page.close()
+  }
 
   // Version 3 saved German-to-Chinese sentences without a pair suffix. Its
   // deletions must still win against stale copies, both on disk and in IDB.

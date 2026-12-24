@@ -169,6 +169,7 @@ function App() {
       write('book-lang-'+item.id,'')
       write('pages-'+item.id,'')
       write('page-'+item.id,'0')
+      write('here-'+item.id,'')
       write('read-at-'+item.id,'0')
       changed()
       if(read('last')===item.id)write('last','fox')

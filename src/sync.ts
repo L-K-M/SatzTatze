@@ -66,7 +66,7 @@ function decode(text:string,allowed:Set<string>):Snapshot {
     if(!Array.isArray(a))continue
     const [book,id,v]=a
     if(!allowed.has(book)||typeof id!=='string'||!digest.test(id)||!validTime(v?.time)||
-       typeof v.text!=='string'||v.text.length>1600||!v.text||/[<>]|https?:|www\./i.test(v.text))continue
+       typeof v.text!=='string'||v.text.length>1600||!v.text||/<[^>]*>|https?:|www\./i.test(v.text))continue
     const lookup=typeof v.lookup==='string'&&digest.test(v.lookup)?v.lookup:undefined
     result.answers.push([book,id,{text:v.text,time:v.time,lookup}])
   }
