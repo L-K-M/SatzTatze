@@ -228,9 +228,8 @@ function Review({current:c,round,pair,advance,leave,notify}:ReviewProps){
       if(e.key==='Escape'&&!busy)leave()
       else if(shown && !round.free && /^[1-4]$/.test(e.key))void rate(grades[Number(e.key)-1])
       else if(e.key===' ' && !(e.target as Element).closest('button,a,input,select')){
-        e.preventDefault()
-        if(!shown)flip()
-        else if(round.free)void rate()
+        if(!shown){e.preventDefault();flip()}
+        else if(round.free){e.preventDefault();void rate()}
       }
     }
     window.addEventListener('keydown',keys)
