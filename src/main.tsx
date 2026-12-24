@@ -233,7 +233,7 @@ function App() {
       {!ready ? <Loading label={m.loadingShelf}/> : view==='read' ?
         book?.id===id && entry ? <Reader key={route} {...{book,entry,saved,toggle,warn,selected,ai,languages}} requested={page}
           configure={()=>showSettings(true)}
-          jump={value=>{history.replaceState(null,'','#read/'+id+'/'+value);firstLine.current=false;setRoute(location.hash);window.scrollTo(0,0)}}/>
+          jump={(value,index)=>{const next='#read/'+id+'/'+value+(index===undefined?'':'/'+index);history.replaceState(null,'',next);firstLine.current=false;setRoute(location.hash);window.scrollTo(0,0)}}/>
         : <Loading label={m.loadingBook}/> :
       view==='shelf' ? <Library {...{entries,query,setQuery,pick,busy,folder}} ask={setAsk} href={resume} configure={()=>showSettings(true)}/>
       : view==='cards' ? <Flashcards key={languages.target+languages.native} {...{start,languages,notify}}/>

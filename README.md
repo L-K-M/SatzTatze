@@ -10,7 +10,7 @@
 - 点译文旁的喇叭听学习语言的发音，使用设备已安装的对应语音。点星星收藏句子，点 **菜单 → 添加书签** 记下这一页。两者都可以在 **收藏** 里找到。
 - 点句子下方的 **添加单词**，选词或输入短语，确认词义后点 **保存学习卡**。点 **菜单 → 学习卡** 练习。先回想词义，再看答案，按实际情况选择难度。每练习一张到期卡获得一个爪印，五个升一级。
 - 学习卡、例句和练习记录只保存在本机，不会随阅读数据同步。删除书籍后仍可复习。点学习卡列表中的词可以修改词义或删除卡片。
-- 左右滑动或点底部的箭头翻页。点页码选章节，或跳到某一页。点小狐狸旁的 **菜单 → 阅读设置** 改字号或字体。点 **朗读** 听这一页。
+- 左右滑动或点底部的箭头翻页。点页码选章节，或跳到某一页。点小狐狸旁的 **菜单 → 搜索本书** 可以在整本书里找词或句子并跳到那一句。点 **菜单 → 阅读设置** 改字号或字体。点 **朗读** 听这一页。
 - 默认只在本机保存阅读数据。在多台设备上选择同一个文件夹，开启 **同步阅读数据**，即可同步进度、书签、收藏和缓存的译文与讲解。能打开文件夹的人也能看到这些内容。
 - 在 **菜单 → 翻译设置 → 语言** 里选择 **母语**、**默认学习语言** 和 **界面语言**。译文和讲解使用母语；导入的 EPUB 会尝试从书籍信息识别语言，打开的书可以在同一处更正 **本书语言**。界面提供简体中文和 English。
 - 默认使用离线翻译，目前内置德语→英语、英语→简体中文和德语→简体中文。家长可开启 **智能翻译与讲解**，选择服务商并填写 API 密钥，即可用于其他语言组合。点 **加载模型**，从列表中选择模型，也可以手动输入模型名称。点 **测试连接** 后再 **保存**。
@@ -21,7 +21,7 @@
 
 ## Reading and privacy
 
-Select one or more DRM-free EPUB files with **导入 EPUB**. You can turn scanned pages and pinch to zoom. The Mac app also supports drag and drop and Command-O. Swipe left or right, tap the arrows at the bottom of the page, or use the left and right arrow keys to turn pages. Tap the page number to jump to a page or chapter. Tap the fox or the blank middle of the page for the bookshelf, favorites, bookmarks and settings. Tapping empty space at either edge turns the page. On Android, swipe in from a screen edge to reveal the system bars. The back gesture closes an open sheet before it leaves the reader. Tap a sentence for its translation in your native language. Four original illustrated stories include sentence-aligned Simplified Chinese translations of German text so a child can try the reader before importing a book; they are shown only for German → Simplified Chinese.
+Select one or more DRM-free EPUB files with **导入 EPUB**. You can turn scanned pages and pinch to zoom. The Mac app also supports drag and drop and Command-O. Swipe left or right, tap the arrows at the bottom of the page, or use the left and right arrow keys to turn pages. Open **Menu → Search book** to find words or sentences across the book and jump to a match. Tap the page number to jump to a page or chapter. Tap the fox or the blank middle of the page for the bookshelf, favorites, bookmarks and settings. Tapping empty space at either edge turns the page. On Android, swipe in from a screen edge to reveal the system bars. The back gesture closes an open sheet before it leaves the reader. Tap a sentence for its translation in your native language. Four original illustrated stories include sentence-aligned Simplified Chinese translations of German text so a child can try the reader before importing a book; they are shown only for German → Simplified Chinese.
 
 By default, translation runs locally with [Bergamot](https://github.com/browsermt/bergamot-translator) and [Mozilla translation models](https://github.com/mozilla/translations). The bundled offline routes are German → English, English → Simplified Chinese and German → Simplified Chinese (via English). Names, idioms and pronouns can change in either step. A machine translation is marked 机器翻译. Other language pairs use the optional online service and say clearly when offline translation is unavailable. The voice controls use an installed voice for the book's language; audio is independent of translation.
 

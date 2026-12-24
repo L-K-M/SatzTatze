@@ -1,5 +1,5 @@
 import {useState,useEffect,useLayoutEffect,useRef,useMemo} from 'preact/hooks'
-import {Layers, List, Star, Type, Play, Square, ChevronRight, ChevronLeft, Pointer, LibraryBig, Languages, Bookmark, MonitorSmartphone, ScanText, Image as ImageIcon} from 'lucide-preact'
+import {Layers, List, Star, Type, Play, Square, ChevronRight, ChevronLeft, Pointer, LibraryBig, Languages, Bookmark, MonitorSmartphone, ScanText, Image as ImageIcon, Search} from 'lucide-preact'
 import {paginate, savedKey as makeSavedKey, bookmarkKey as makeBookmarkKey, type Book, type Entry, type Sentence, type Saved} from './books'
 import {DueBadge} from './DueBadge'
 import {Answer} from './Answer'
@@ -10,13 +10,14 @@ import {Dialog,Picture,reveal} from './common'
 import {scanTap,sentenceAt,type Scan,type ScanTap} from './scan'
 import {ScanAnswer} from './ScanAnswer'
 import {ScanProgress} from './ScanProgress'
+import {SearchSheet} from './Search'
 import {bookPair,languageName,uiLocale,type LanguageSettings} from './languages'
 import {messages} from './i18n'
 
 type Props = {
   entry:Entry; ai:Config|null; book:Book; requested:number; selected:number; saved:Saved[]
   languages:LanguageSettings
-  toggle:(value:Saved)=>void; jump:(page:number)=>void; warn:(message:string)=>void; configure:()=>void
+  toggle:(value:Saved)=>void; jump:(page:number,index?:number)=>void; warn:(message:string)=>void; configure:()=>void
 }
 
 // Direction of the last page turn. The next page reads it once to slide in from that side.
@@ -47,7 +48,7 @@ export function Reader({entry,ai,book,requested,selected,saved,toggle,jump,warn,
   const opening = number===0 || pages[number-1].chapter!==page.chapter
   const last = number===pages.length-1
   const [enter]=useState(()=>{const from=turned; turned=0; return from})
-  const [menu,setMenu]=useState<'tools'|'toc'|'size'|null>(null)
+  const [menu,setMenu]=useState<'tools'|'toc'|'size'|'search'|null>(null)
   const [size,setSize]=useState(()=>Math.min(3,Math.max(0,Number(read('size')??1)||0)))
   const [serif,setSerif]=useState(()=>read('font')!=='sans')
   const [active,setActive]=useState(selected)
@@ -104,10 +105,17 @@ export function Reader({entry,ai,book,requested,selected,saved,toggle,jump,warn,
   useLayoutEffect(()=>{
     setRemote(Number(read('page-'+book.id)??number))
   },[saved,number,book.id])
-  function go(pageNumber:number) {
-    if(pageNumber<0 || pageNumber>=pages.length || pageNumber===number) return
-    turned=pageNumber>number?1:-1
-    jump(pageNumber)
+  function go(pageNumber:number,index?:number) {
+    if(pageNumber<0 || pageNumber>=pages.length || (pageNumber===number && index===undefined)) return
+    turned=pageNumber>number?1:pageNumber<number?-1:0
+    jump(pageNumber,index)
+  }
+  function openSearchResult(p:number,line:number) {
+    silence()
+    tapped.current=true
+    setMenu(null)
+    if(p===number) setActive(line)
+    else go(p,line)
   }
   useEffect(()=>{
     function keydown(e:KeyboardEvent) {
@@ -283,6 +291,7 @@ export function Reader({entry,ai,book,requested,selected,saved,toggle,jump,warn,
       <p class="current-chapter">{m.chapterNo(page.chapter+1)} · <span lang={target.code} dir={target.dir??'ltr'}>{chapter.title}</span></p>
       <nav class="reader-tools" aria-label={m.readingMenu}>
         <button class="contents" aria-haspopup="dialog" onClick={()=>setMenu('toc')}><List/>{m.contents}</button>
+        <button class="search-book" aria-haspopup="dialog" onClick={()=>setMenu('search')}><Search/>{m.searchBook}</button>
         <button class="bookmark" aria-pressed={!!bookmark} aria-label={m.bookmark} onClick={toggleBookmark}>
           <Bookmark fill={bookmark?'currentColor':'none'}/>{bookmark?m.removeBookmarkMenu:m.addBookmark}
         </button>
@@ -310,6 +319,9 @@ export function Reader({entry,ai,book,requested,selected,saved,toggle,jump,warn,
           </button>
         </li>)}
       </ol>
+    </Dialog>}
+    {menu==='search' && <Dialog title={m.searchBookTitle} close={()=>setMenu(null)}>
+      <SearchSheet pages={pages} chapters={book.chapters} target={target.code} open={openSearchResult}/>
     </Dialog>}
     {menu==='size' && <Dialog title={m.readingSettings} close={()=>setMenu(null)}>
       <div class="setting">
