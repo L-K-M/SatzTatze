@@ -1,5 +1,5 @@
 import {useEffect,useLayoutEffect,useRef,useState} from 'preact/hooks'
-import {ArrowRight,BookOpen,Check,ChevronRight,CircleHelp,Music2,VolumeX,PawPrint,RotateCcw,Square,Volume2,X} from 'lucide-preact'
+import {ArrowRight,BookOpen,Check,ChevronRight,CircleHelp,Music2,VolumeX,PawPrint,RotateCcw,Square,Volume2,WholeWord,X} from 'lucide-preact'
 import {type Grade} from 'ts-fsrs'
 import {say,stop} from './audio'
 import {Dialog,Loading,type Note} from './common'
@@ -7,7 +7,7 @@ import {makePair,validPairKey,uiLocale,languageName,type LanguageSettings,type P
 import {read,write} from './storage'
 import {messages} from './i18n'
 import {cardText} from './cardText'
-import {CardChanged,getDeck,saveCard,removeCard,restoreCard,reviewCard,known,preview,dueCards,grades,roundSize,type WordCard} from './cards'
+import {CardChanged,gap,getDeck,saveCard,removeCard,restoreCard,reviewCard,known,preview,dueCards,grades,roundSize,type WordCard} from './cards'
 import {Trail} from './Trail'
 import {chime,prepareSound,hush,soundOn} from './chimes'
 import './cards.css'
@@ -33,7 +33,12 @@ export function Flashcards({languages,start,notify}:Props){
   const fallback=makePair(languages.target,languages.native).key
   const [key,select]=useState(validPairKey(last)?last:fallback)
   const [sound,setSound]=useState(soundOn)
+  const [cloze,setCloze]=useState(()=>read('card-cloze')==='on')
   const [help,showHelp]=useState(false)
+  function clozeCards(){
+    if(!write('card-cloze',cloze?'off':'on'))return notify(messages().saveError)
+    setCloze(!cloze)
+  }
   function toggle(){
     if(!write('card-sound',sound?'off':'on'))return notify(messages().saveError)
     setSound(!sound)
@@ -44,19 +49,20 @@ export function Flashcards({languages,start,notify}:Props){
   return <main class="screen flashcards">
     <header class="screen-head">
       <h1 tabIndex={-1}>{m.navCards}</h1>
+      <button class="icon-btn cloze-toggle" aria-label={t.cloze} title={t.cloze} aria-pressed={cloze} onClick={clozeCards}><WholeWord/></button>
       <button class="icon-btn effects" aria-label={t.sound} title={t.sound} aria-pressed={sound} onClick={toggle}>
         {sound?<Music2/>:<VolumeX/>}
       </button>
       <button class="icon-btn" aria-label={t.help} title={t.help} onClick={()=>showHelp(true)}><CircleHelp/></button>
     </header>
-    <DeckView key={key} deckKey={key} choose={value=>{write('deck',value);select(value)}} start={start} notify={notify}/>
+    <DeckView key={key} deckKey={key} cloze={cloze} choose={value=>{write('deck',value);select(value)}} start={start} notify={notify}/>
     {help && <Dialog title={t.help} close={()=>showHelp(false)}>
       <div class="card-help">{t.instructions.map(s=><p key={s}>{s}</p>)}</div>
     </Dialog>}
   </main>
 }
 
-function DeckView({deckKey,choose,start,notify}:{deckKey:string;choose:(value:string)=>void;start:string;notify:Notify}){
+function DeckView({deckKey,cloze,choose,start,notify}:{deckKey:string;cloze:boolean;choose:(value:string)=>void;start:string;notify:Notify}){
   const [source,native]=deckKey.split('>')
   const pair=makePair(source,native)
   const [deck,setDeck]=useState<Deck>()
@@ -145,7 +151,7 @@ function DeckView({deckKey,choose,start,notify}:{deckKey:string;choose:(value:st
     <button class="btn tonal free" onClick={()=>begin(true)}><RotateCcw size={18}/>{t.extra}</button>
   return <>
     <Trail paws={paws} celebrate={finished&&!round.free}/>
-    {current && round?<Review key={current.revision} {...{current,round,pair,advance,leave,notify}}/>:
+    {current && round?<Review key={current.revision} {...{current,round,pair,cloze,advance,leave,notify}}/>:
     finished?<div class="round-result">
       <h2 tabIndex={-1}>{levelUp?t.levelUp:t.done}</h2>
       {!round.free && <strong><PawPrint size={24}/>{t.earned(round.index)}</strong>}
@@ -180,8 +186,8 @@ function DeckView({deckKey,choose,start,notify}:{deckKey:string;choose:(value:st
   </>
 }
 
-type ReviewProps={current:WordCard;pair:Pair;round:Round;notify:Notify;advance:(grade?:Grade)=>Promise<void>;leave:()=>void}
-function Review({current:c,round,pair,advance,leave,notify}:ReviewProps){
+type ReviewProps={current:WordCard;pair:Pair;round:Round;cloze:boolean;notify:Notify;advance:(grade?:Grade)=>Promise<void>;leave:()=>void}
+function Review({current:c,round,pair,cloze,advance,leave,notify}:ReviewProps){
   const t=cardText(),m=messages()
   const [shown,show]=useState(false)
   const [playing,play]=useState(false)
@@ -238,6 +244,10 @@ function Review({current:c,round,pair,advance,leave,notify}:ReviewProps){
   })
   const choices=shown&&!round.free?preview(c,time):null
   const listen=playing?m.stopPlayback:m.listenIn(languageName(pair.target.code,uiLocale()))
+  const parts=cloze?gap(c,pair.target.spaces!==false):undefined
+  const line=(word:string)=>pair.target.spaces===false?'＿＿':"_".repeat(Math.min(10,Math.max(3,Math.round(word.length*.8))))
+  const sentence=(found:boolean)=>parts?.map((part,i)=>i%2?(found?<mark key={i}>{part}</mark>:<span key={i} class="blank">{line(part)}</span>):part)
+  const hidden=parts&&!shown
   return <section class="review">
     <div class="review-head">
       <span>{t.progress(round.index+1,round.queue.length)}</span>
@@ -248,11 +258,11 @@ function Review({current:c,round,pair,advance,leave,notify}:ReviewProps){
       if(!shown && !window.getSelection()?.toString())flip()
     }}>
       <span class="card-language">{languageName(pair.target.code,uiLocale())}</span>
-      <button class="icon-btn pronounce" aria-label={listen} title={listen} onClick={e=>{e.stopPropagation();void speak()}}>{playing?<Square size={18}/>:<Volume2/>}</button>
-      <h2 ref={prompt} tabIndex={-1} dir={pair.target.dir??'ltr'} lang={pair.target.code}>{c.word}</h2>
+      {hidden?null:<button class="icon-btn pronounce" aria-label={listen} title={listen} onClick={e=>{e.stopPropagation();void speak()}}>{playing?<Square size={18}/>:<Volume2/>}</button>}
+      <h2 ref={prompt} tabIndex={-1} class={hidden?'cloze':undefined} dir={pair.target.dir??'ltr'} lang={pair.target.code}>{hidden?sentence(false):c.word}</h2>
       {shown?<p class="solution" tabIndex={-1} ref={answer} lang={pair.native.code} dir={pair.native.dir??'ltr'}>{c.meaning}</p>:
-        <p class="recall">{t.prompt}</p>}
-      <div class="example" dir={pair.target.dir??'ltr'} lang={pair.target.code}>{c.sentence}<cite>{c.title}</cite></div>
+        <p class="recall">{hidden?t.clozePrompt:t.prompt}</p>}
+      <div class="example" dir={pair.target.dir??'ltr'} lang={pair.target.code}>{hidden?null:parts?sentence(true):c.sentence}<cite>{c.title}</cite></div>
     </div>
     <div class="review-actions">
       {!shown?<button class="btn filled reveal" onClick={flip}>{t.reveal}</button>:

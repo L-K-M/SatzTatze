@@ -45,6 +45,16 @@ export function known(c:WordCard,now:number) {
     scheduler.retrievability(c.memory,new Date(now))>=.8
 }
 
+// The example sentence in pieces: text, every form of the word, text, …
+export function gap(card:Pick<WordCard,'word'|'sentence'>,spaces=true) {
+  const word=card.word.trim()
+  if(!word)return
+  const pattern=spaces?new RegExp('(?<=^|[^\\p{L}\\p{N}])('+word.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+')(?=$|[^\\p{L}\\p{N}])','iu'):undefined
+  if(pattern?!pattern.test(card.sentence):!card.sentence.includes(word))return
+  const parts=card.sentence.split(pattern?new RegExp(pattern.source,'giu'):word)
+  return parts.length>1?parts:undefined
+}
+
 export function dueCards(cards:WordCard[],now:number) {
   return cards.filter(c=>+c.memory.due<=now).sort((a,b)=>
     Number(!a.memory.reps)-Number(!b.memory.reps) || +a.memory.due- +b.memory.due)
