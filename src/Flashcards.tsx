@@ -296,7 +296,7 @@ function EditCard({card,pair,close,reload,notify}:{card:WordCard;pair:Pair;close
   </>}>
     <form class="word-form" id="edit-card" onSubmit={e=>{e.preventDefault();void update(false)}}>
       <b lang={pair.target.code} dir={pair.target.dir??'ltr'}>{card.word}</b>
-      <label>{t.meaning}<input value={value} lang={pair.native.code} dir={pair.native.dir??'ltr'} maxLength={500} required onInput={e=>change(e.currentTarget.value)}/></label>
+      <label>{t.meaning}<textarea id="edit-card-meaning" value={value} lang={pair.native.code} dir={pair.native.dir??'ltr'} maxLength={500} rows={3} required onInput={e=>change(e.currentTarget.value)}></textarea></label>
       <div class="example" lang={pair.target.code} dir={pair.target.dir??'ltr'}>{card.sentence}<cite>{card.title}</cite></div>
       <p>{t.history(card.memory.reps)}</p>
       {error && <p role="alert">{error}</p>}

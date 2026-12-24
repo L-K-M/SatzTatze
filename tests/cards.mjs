@@ -115,7 +115,7 @@ try{
   assert.equal(due-time,600000)
   assert.match(await p.locator('.word-status').innerText(),/学习中/)
   await click('.word-row')
-  await p.fill('#edit-card input','一只蝴蝶')
+  await p.fill('#edit-card-meaning','一只蝴蝶')
   await click('dialog .filled')
   await p.locator('dialog').waitFor({state:'detached'})
   await click('.word-row')

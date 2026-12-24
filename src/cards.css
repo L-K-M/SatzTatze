@@ -4,8 +4,9 @@
 .answer dialog .icon-btn,.answer dialog .btn.text{color:var(--primary)}
 .word-form,.card-help{display:grid;gap:16px;font:var(--body-l);color:var(--on-surface)}
 .word-form label{display:grid;gap:6px;font:var(--title-s);color:var(--on-surface-variant)}
-.word-form input,.deck-summary select{width:100%;border:1px solid var(--outline);background:var(--surface-lowest);
+.word-form input,.word-form textarea,.deck-summary select{width:100%;border:1px solid var(--outline);background:var(--surface-lowest);
   border-radius:var(--shape-m);font:var(--body-l);color:var(--on-surface);min-width:0;min-height:48px;padding:8px 12px}
+.word-form textarea{display:block;min-height:96px;resize:vertical;line-height:1.5;overflow-wrap:anywhere}
 .word-form>b{font:var(--headline-s);overflow-wrap:anywhere}
 .word-form p[role=alert]{color:var(--error)}
 .word-picker{display:flex;flex-wrap:wrap;gap:6px;max-height:30vh;overflow:auto;padding:6px;margin:-6px;scroll-padding:6px}

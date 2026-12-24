@@ -95,8 +95,8 @@ function WordPicker({pair,item,entry,ai,close,saved}:Props & {close:()=>void;sav
       </label>
       {duplicate?<p role="status">{t.duplicate} <a class="card-link" href="#cards" onClick={()=>write('deck',pair.key)}>{m.navCards}</a></p>:<>
         <label>{t.meaning} · {languageName(native.code,uiLocale())}
-          <input id="card-meaning" required maxLength={500} lang={native.code} dir={native.dir??'ltr'} value={meaning}
-            onInput={e=>{serial.current++;setMeaning(e.currentTarget.value);setHint('')}}/>
+          <textarea id="card-meaning" required maxLength={500} rows={3} lang={native.code} dir={native.dir??'ltr'} value={meaning}
+            onInput={e=>{serial.current++;setMeaning(e.currentTarget.value);setHint('')}}></textarea>
         </label>
         {word.trim() && <div class="suggest">
           {offline && !meaning && <button type="button" class="btn text" onClick={()=>suggest(word)}>{t.offline}</button>}
