@@ -34,6 +34,7 @@ export function Library({entries,query,setQuery,pick,busy,ask,href,configure,fol
   const filtered = entries.filter(b=>(b.title+' '+b.author).toLowerCase().includes(term))
   const imported = entries.some(b=>b.imported)
   const hasStories = entries.some(b=>!b.imported)
+  const empty = !entries.length
   return <main class="screen shelf">
     <header class="screen-head">
       <img class="mascot" src="./fox.svg" alt=""/>
@@ -48,9 +49,17 @@ export function Library({entries,query,setQuery,pick,busy,ask,href,configure,fol
         onInput={e=>setQuery(e.currentTarget.value)}/>
       {query && <button class="icon-btn" aria-label={m.clearSearch} onClick={clear}><X size={20}/></button>}
     </label>}
-    {!imported && !query && <p class="shelf-hint">{hasStories?m.shelfHint:m.shelfHintImportOnly}</p>}
+    {!imported && !query && !empty && <p class="shelf-hint">{hasStories?m.shelfHint:m.shelfHintImportOnly}</p>}
     {folder && <div class="shelf-tools">{folder}</div>}
     <p class="sr-only" role="status">{term ? filtered.length ? m.foundBooks(filtered.length) : m.notFound : ''}</p>
+    {empty && <div class="empty shelf-empty">
+      <img class="empty-art" src="./fox.svg" alt=""/>
+      <h2>{m.emptyShelfTitle}</h2>
+      <p>{m.emptyShelfText}</p>
+      <button class="btn filled" onClick={pick} disabled={!!busy}>
+        {busy ? <Spinner/> : <Plus size={20}/>}{busy||m.importEpub}
+      </button>
+    </div>}
     {term && !filtered.length && <div class="no-results">
       <p>{m.noResults(query.trim())}</p>
       <button class="btn tonal" onClick={clear}>{m.showAll}</button>
@@ -62,9 +71,9 @@ export function Library({entries,query,setQuery,pick,busy,ask,href,configure,fol
         <ul class="book-grid">{items.map(b=><BookTile key={b.id} book={b} href={href(b.id)} ask={ask}/>)}</ul>
       </section> : null
     })}
-    <button class={'fab import'+(scrolled?' collapsed':'')} onClick={pick} disabled={!!busy} aria-label={busy||m.importEpub}>
+    {!empty && <button class={'fab import'+(scrolled?' collapsed':'')} onClick={pick} disabled={!!busy} aria-label={busy||m.importEpub}>
       {busy ? <Spinner/> : <Plus size={24}/>}<span class="fab-label">{busy||m.importEpub}</span>
-    </button>
+    </button>}
   </main>
 }
 
