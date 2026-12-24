@@ -8,6 +8,7 @@ import {importFile} from './import'
 import {Reader} from './Reader'
 import {Library} from './Library'
 import {DueBadge} from './DueBadge'
+import {DockBadge} from './DockBadge'
 import {Flashcards} from './Flashcards'
 import {Favorites} from './Favorites'
 import {Dialog,Loading,Snackbar,type Note} from './common'
@@ -218,6 +219,7 @@ function App() {
   ]
   return <div class={view==='read'?'app reading':'app'} onDragOver={e=>{e.preventDefault();setDrag(true)}} onDragLeave={e=>{if(!e.relatedTarget)setDrag(false)}}
     onDrop={e=>{e.preventDefault();setDrag(false);if(e.dataTransfer)void add(Array.from(e.dataTransfer.files))}}>
+    <DockBadge/>
     <div class="status-scrim" aria-hidden="true"/>
     {view!=='read' && <>
     <a class="rail-brand" href="#shelf" aria-label={m.brandAria} title="SatzTatze"><img alt="" src="./fox.svg"/></a>

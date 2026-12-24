@@ -21,3 +21,4 @@ window.addEventListener('DOMContentLoaded',()=>{
 })
 contextBridge.exposeInMainWorld('SatzTatzeAI',{call:message=>ipcRenderer.invoke('lesson',message)})
 contextBridge.exposeInMainWorld('SatzTatzeFiles',{call:message=>ipcRenderer.invoke('folder',message)})
+contextBridge.exposeInMainWorld('SatzTatzeBadge',{set:count=>ipcRenderer.send('dueCards',count)})

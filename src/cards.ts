@@ -1,4 +1,4 @@
-import {openDB,type DBSchema} from 'idb'
+import {openDB,type DBSchema,type IDBPIndex,type IDBPTransaction} from 'idb'
 import {createEmptyCard,fsrs,Rating,State,type Grade,type Card} from 'ts-fsrs'
 import {validPairKey} from './languages'
 
@@ -56,10 +56,40 @@ export async function wordKeys(pair:string) {
   return (await decks()).getAllKeysFromIndex('cards','pair',pair)
 }
 
+async function listDecks(tx:IDBPTransaction<Decks,['cards'],'readonly'>) {
+  const pairs=tx.store.index('pair'),due=tx.store.index('due'),now=new Date()
+  const list=new Map<string,number>()
+  for(let after='';;) {
+    const cursor=await pairs.openKeyCursor(IDBKeyRange.lowerBound(after,true))
+    const pair=cursor?.key
+    if(typeof pair!=='string')return list
+    list.set(pair,await due.count(IDBKeyRange.bound([pair],[pair,now])))
+    after=pair
+  }
+}
+export async function deckDue() {return listDecks((await decks()).transaction('cards','readonly'))}
+
+async function later(index:IDBPIndex<Decks,['cards'],'cards','due','readonly'>,now:Date,pairs:Iterable<string>) {
+  let best:Date|undefined
+  for(const pair of pairs) {
+    const next=(await index.openKeyCursor(IDBKeyRange.lowerBound([pair,now],true)))?.key[1]
+    if(next&&(!best||+next<+best))best=next
+  }
+  return best
+}
+
 // Navigation only needs a count and the next wake-up, not every example.
-export async function reminder(pair:string){
-  const index=(await decks()).transaction('cards').store.index('due')
+// Without a pair this covers every deck that still has a card.
+export async function reminder(pair?:string) {
+  const tx=(await decks()).transaction('cards','readonly')
+  const index=tx.store.index('due')
   const now=new Date()
+  if(!pair) {
+    const decks=await listDecks(tx)
+    let count=0
+    for(const due of decks.values())count+=due
+    return {count,next:await later(index,now,decks.keys())}
+  }
   const [count,next]=await Promise.all([
     index.count(IDBKeyRange.bound([pair],[pair,now])),
     index.openKeyCursor(IDBKeyRange.bound([pair,now],[pair,[]],true))
@@ -73,6 +103,8 @@ export async function getDeck(pair:string) {
     tx.objectStore('paws').get(pair),tx.objectStore('paws').getAllKeys()])
   return {cards,paws:paws??0,pairs}
 }
+
+const changed=()=>window.dispatchEvent(new Event('cardsChanged'))
 
 export class CardChanged extends Error {}
 // Check the version in the same write transaction as the update. A stale
@@ -89,6 +121,7 @@ export async function saveCard(data:Pick<WordCard,'word'|'meaning'|'pair'|'sente
   await cards.put(card)
   if(await paws.getKey(pair)===undefined)await paws.add(0,pair)
   await tx.done
+  changed()
   return card
 }
 
@@ -97,9 +130,11 @@ export async function removeCard(c:WordCard) {
   if((await tx.store.get(c.key))?.revision!==c.revision)throw new CardChanged()
   await tx.store.delete(c.key)
   await tx.done
+  changed()
 }
 export async function restoreCard(c:WordCard) {
   await (await decks()).add('cards',{...c,revision:revision()})
+  changed()
 }
 
 export async function reviewCard(c:WordCard,grade:Grade) {
@@ -116,5 +151,6 @@ export async function reviewCard(c:WordCard,grade:Grade) {
   await cards.put(card)
   await paws.put(total,c.pair)
   await tx.done
+  changed()
   return {card,total}
 }

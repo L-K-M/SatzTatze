@@ -25,7 +25,7 @@ const local=createServer(async(req,res)=>{
 await new Promise(resolve=>local.listen(0,'127.0.0.1',resolve))
 try{
   const launch=()=>electron.launch({
-    executablePath:'/Applications/SatzTatze.app/Contents/MacOS/SatzTatze',
+    executablePath:process.env.SATZTATZE_APP||'/Applications/SatzTatze.app/Contents/MacOS/SatzTatze',
     args:['--user-data-dir='+profile], timeout:20000
   })
   app=await launch()
@@ -134,6 +134,33 @@ try{
   assert.equal(await menu('shelf'),'Library')
   await p.locator('.shelf').waitFor()
   console.log('Native menu navigation and interface language passed')
+  // The window returns where it was left, and the Dock icon counts the cards that are due.
+  await app.evaluate(({BrowserWindow})=>{const w=BrowserWindow.getAllWindows()[0];w.setPosition(140,90);w.setSize(980,720)})
+  await p.waitForTimeout(1200)
+  assert.equal(await app.evaluate(({app})=>app.dock.getBadge()),'')
+  await app.close()
+  app=await launch()
+  p=await app.firstWindow({timeout:12000})
+  p.setDefaultTimeout(12000)
+  await p.locator('.reader[aria-label="Die Maus"] #line-0').waitFor()
+  assert.deepEqual(await app.evaluate(({BrowserWindow})=>{const b=BrowserWindow.getAllWindows()[0].getBounds();return [b.x,b.y,b.width,b.height]}),[140,90,980,720])
+  await p.locator('#line-0').click()
+  await p.locator('.add-word').click()
+  await p.fill('#card-word','Maus')
+  await p.fill('#card-meaning','老鼠')
+  await p.locator('.save-word').click()
+  await p.locator('.to-cards').waitFor()
+  assert.equal(await app.evaluate(({app})=>app.dock.getBadge()),'1')
+  await p.keyboard.press('Escape')
+  await p.locator('dialog').waitFor({state:'detached'})
+  await p.locator('.reader-menu').click()
+  await p.locator('dialog a[href^="#cards"]').click()
+  await p.locator('.practise').click()
+  await p.locator('.paper h2').click()
+  await p.locator('.grades button:nth-child(3)').click()
+  await p.locator('.round-result').waitFor()
+  assert.equal(await app.evaluate(({app})=>app.dock.getBadge()),'')
+  console.log('Window state and the Dock badge passed')
 }finally {
   local.close()
   await app?.close()

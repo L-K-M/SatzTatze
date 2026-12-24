@@ -1,7 +1,9 @@
-const {app, BrowserWindow, protocol, ipcMain, Menu, session, nativeTheme} = require('electron')
+const {app, BrowserWindow, protocol, ipcMain, Menu, session, nativeTheme, screen} = require('electron')
 const {join,extname} = require('node:path')
 const {readFile} = require('node:fs/promises')
+const {readFileSync,writeFileSync} = require('node:fs')
 const {spawn,execFile} = require('node:child_process')
+const {parseVoices,voiceFor} = require('./voices.cjs')
 
 const base='satztatze://reader/'
 protocol.registerSchemesAsPrivileged([{scheme:'satztatze',privileges:{
@@ -9,7 +11,7 @@ protocol.registerSchemesAsPrivileged([{scheme:'satztatze',privileges:{
 }}])
 const types={'.html':'text/html','.css':'text/css','.js':'text/javascript','.wasm':'application/wasm',
   '.woff2':'font/woff2','.svg':'image/svg+xml','.png':'image/png','.webmanifest':'application/manifest+json'}
-let win,utterance,voicePromise,speechSerial=0
+let win,utterance,voicePromise,speechSerial=0,saveTimer
 function stopSpeech() {
   if (utterance) {utterance.kill();utterance=undefined}
 }
@@ -17,39 +19,46 @@ function loadVoices() {
   if(voicePromise)return voicePromise
   voicePromise=new Promise(resolve=>{
     execFile('/usr/bin/say',['-v','?'],{encoding:'utf8',timeout:5000},(error,output)=>{
-      const voices=new Map()
+      const voices=parseVoices(output)
       if(error)voicePromise=undefined
-      if(!error && typeof output==='string') {
-        for(const line of output.split('\n')) {
-          const match=line.match(/^(.+?)\s+([a-z]{2,3}_[A-Za-z]{2,4})\s+#/)
-          if(!match)continue
-          const key=match[2].toLowerCase().replace('_','-')
-          const list=voices.get(key)||[]
-          list.push(match[1].trim())
-          voices.set(key,list)
-        }
-      }
       resolve(voices)
     })
   })
   return voicePromise
 }
-function voiceFor(voices,lang) {
-  if(!/^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8})*$/.test(lang))return undefined
-  const wanted=lang.toLowerCase().replace('_','-')
-  const base=wanted.split('-')[0]
-  const exact=voices.get(wanted)
-  if(exact)return exact.find(name=>!name.includes('('))||exact[0]
-  for(const [key,names] of voices) {
-    if(key.split('-')[0]===base)return names.find(name=>!name.includes('('))||names[0]
-  }
-  return undefined
+const stateFile=()=>join(app.getPath('userData'),'window-state.json')
+function savedState() {
+  try {
+    const state=JSON.parse(readFileSync(stateFile(),'utf8'))
+    const {x,y,width,height}=state
+    if(![x,y,width,height].every(Number.isFinite)||width<380||height<550)return
+    const visible=screen.getAllDisplays().some(({workArea:a})=>x<a.x+a.width&&x+width>a.x&&y<a.y+a.height&&y+height>a.y)
+    return visible?{x,y,width,height,full:state.full===true}:undefined
+  } catch {return undefined}
+}
+function writeState() {
+  if(!win)return
+  try {
+    const {x,y,width,height}=win.getNormalBounds()
+    writeFileSync(stateFile(),JSON.stringify({x,y,width,height,full:win.isFullScreen()}))
+  } catch {}
+}
+function saveState() {
+  clearTimeout(saveTimer)
+  saveTimer=setTimeout(writeState,400)
 }
 function createWindow(){
-  win=new BrowserWindow({width:1160,height:960,minWidth:380,minHeight:550,backgroundColor:nativeTheme.shouldUseDarkColors?'#0e1513':'#f4f8f6',
+  const saved=savedState()
+  win=new BrowserWindow({width:saved?.width??1160,height:saved?.height??960,...(saved?{x:saved.x,y:saved.y}:{}),
+    fullscreen:saved?.full===true,minWidth:380,minHeight:550,backgroundColor:nativeTheme.shouldUseDarkColors?'#0e1513':'#f4f8f6',
     webPreferences:{nodeIntegration:false,contextIsolation:true,sandbox:true,preload:join(__dirname,'preload.cjs')}})
   win.webContents.on('will-navigate',(e,url)=>{if(!url.startsWith(base))e.preventDefault()})
   win.webContents.setWindowOpenHandler(()=>({action:'deny'}))
+  win.on('resize',saveState)
+  win.on('move',saveState)
+  win.on('enter-full-screen',saveState)
+  win.on('leave-full-screen',saveState)
+  win.on('close',()=>{clearTimeout(saveTimer);writeState()})
   win.on('closed',()=>{stopSpeech();win=undefined})
   win.loadURL(base+'index.html')
 }
@@ -129,6 +138,11 @@ app.whenReady().then(()=>{
       child.on('error',()=>end(false))
       child.on('close',code=>end(code===0))
     })
+  })
+  ipcMain.on('dueCards',(event,count)=>{
+    if(event.sender!==win?.webContents||event.senderFrame!==win.webContents.mainFrame||
+        !Number.isInteger(count)||count<0||count>9999)return
+    app.dock?.setBadge(count?String(count):'')
   })
   ipcMain.on('readerLocale',(event,locale)=>{
     if(event.sender===win?.webContents && event.senderFrame===win.webContents.mainFrame &&
