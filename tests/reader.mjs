@@ -46,6 +46,12 @@ await p.locator('.seg span').nth(2).click()
 await p.keyboard.press('Escape')
 await click('.next')
 await check('.pageNumber','2 / 6')
+// The fox stands at the end of the read part of the line.
+await p.waitForFunction(()=>{
+  const middle=el=>{const r=el.getBoundingClientRect();return r.left+r.width/2}
+  const line=document.querySelector('.reader-progress i').getBoundingClientRect()
+  return Math.abs(middle(document.querySelector('.reader-progress img'))-line.right)<1 && Math.abs(line.width-innerWidth/3)<1
+})
 await p.reload()
 await check('.pageNumber','2 / 6')
 console.log('Reader, hide/reveal, saves, settings and progress OK')
