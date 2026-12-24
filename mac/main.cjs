@@ -46,6 +46,11 @@ function voiceFor(voices,lang) {
   }
   return undefined
 }
+// The page reports its language once it has loaded. Until then the menu keeps the
+// language of the last run. A new installation starts in Chinese, like the page.
+function lastLocale() {
+  try {return JSON.parse(readFileSync(windowFile(),'utf8')).locale==='en'?'en':'zh-Hans'} catch {return 'zh-Hans'}
+}
 // Remember the window. A saved position only counts while a display still shows it.
 const windowFile=()=>join(app.getPath('userData'),'window.json')
 function savedWindow() {
@@ -59,7 +64,7 @@ function savedWindow() {
 }
 function saveWindow() {
   if(!win || win.isFullScreen())return
-  try {writeFileSync(windowFile(),JSON.stringify({...win.getNormalBounds(),maximized:win.isMaximized()}))} catch {}
+  try {writeFileSync(windowFile(),JSON.stringify({...win.getNormalBounds(),maximized:win.isMaximized(),locale:menuLocale}))} catch {}
 }
 
 // The page draws up to the top edge, behind the window buttons. It keeps this
@@ -217,7 +222,7 @@ app.whenReady().then(()=>{
     if(event.sender===win?.webContents && event.senderFrame===win.webContents.mainFrame &&
        (locale==='en'||locale==='zh-Hans'))setMenu(locale)
   })
-  setMenu('zh-Hans')
+  setMenu(lastLocale())
   void loadVoices()
   createWindow()
   app.on('activate',()=>{if(!win)createWindow()})

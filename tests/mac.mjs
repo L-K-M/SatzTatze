@@ -165,6 +165,8 @@ try{
   p=await app.firstWindow({timeout:12000})
   await p.locator('.reader').waitFor()
   assert.deepEqual(await app.evaluate(({BrowserWindow})=>BrowserWindow.getAllWindows()[0].getBounds()),{x:180,y:110,width:900,height:700})
+  // The next start shows the menu in this language before the page has loaded.
+  assert.equal(JSON.parse(readFileSync(join(profile,'window.json'),'utf8')).locale,'en')
   console.log('Opening from Finder, menu states and window position passed')
 }finally {
   local.close()
