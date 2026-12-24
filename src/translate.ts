@@ -29,6 +29,8 @@ class Engine {
   call(name: string, args: unknown[], transfers: ArrayBuffer[] = []) {
     return new Promise<any>((resolve, reject) => {
       const id = ++this.serial
+      // A worker that does not answer in a minute cannot serve anything else,
+      // so end it and let the next request build a fresh one.
       const timer = setTimeout(() => this.stop(new Error('Translation timeout')), 60000)
       this.pending.set(id, {
         resolve: value => { clearTimeout(timer); resolve(value) },
@@ -51,7 +53,14 @@ class Engine {
       else call?.resolve(result)
     }
     this.worker.onerror = event => this.stop(Error(event.message))
-    await this.call('initialize', [{cacheSize: 256}])
+    try {
+      await this.call('initialize', [{cacheSize: 256}])
+    } catch (e) {
+      // An engine that never started must not stay installed: the next
+      // request has to get a new worker.
+      this.stop(e instanceof Error ? e : Error('Translation unavailable'))
+      throw e
+    }
   }
   load(pair:ModelPair) {
     const key=pair.from+pair.to
@@ -81,14 +90,13 @@ export async function translate(text:string,target:string,native:string):Promise
   const route=routes[target+'>'+native]
   if(!route)throw Error('offline-unavailable')
   const active = engine ??= new Engine()
-  try {
-    await active.ensure(route)
-    const [result] = await active.call('translate', [{models:route, texts: [{text, html:false, qualityScores:false}]}])
-    const output = result.target.text.trim()
-    if (!output) throw Error('Empty translation')
-    return output
-  } catch (e) {
-    active.stop(Error('Translation interrupted'))
-    throw e
-  }
+  // A model that cannot be fetched, or a sentence the model leaves empty, is a
+  // failed request and not a broken engine. The worker and its loaded models
+  // stay, so a second sentence does not pay for a full reload and a request
+  // that is already running is not thrown away.
+  await active.ensure(route)
+  const [result] = await active.call('translate', [{models:route, texts: [{text, html:false, qualityScores:false}]}])
+  const output = result.target.text.trim()
+  if (!output) throw Error('Empty translation')
+  return output
 }
