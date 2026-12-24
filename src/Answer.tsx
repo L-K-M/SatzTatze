@@ -84,6 +84,7 @@ export function Answer({entry,chapter,item,ai,pair,tapped,saved,playing,listen,s
     if(!open || !ai || explanation) return
     let alive=true
     setExplainFailed(false)
+    // lesson() checks local and shared caches before it requires a ready key.
     lesson(ai,entry.id,'explain',passage(entry,chapter,item),pair).then(text=>{
       if(alive)setExplanation(text)
     }).catch(()=>{if(alive)setExplainFailed(true)})
@@ -130,7 +131,8 @@ export function Answer({entry,chapter,item,ai,pair,tapped,saved,playing,listen,s
       </button>}
     </div>}
     {(ai || explanation) && open && <div class="explanation">
-      <div role="status">{explainFailed ? <>{m.explainFailed}
+      <div role="status">{explainFailed && ai && !readyForAI(ai) ? <span class="answer-error">{m.reenterKeyNote}</span>
+        : explainFailed ? <>{m.explainFailed}
           <button class="btn text link" onClick={()=>tryAgain(attempt+1)}>{m.tryAgain}</button></>
         : explanation ? <span class="explained" lang={native.code} dir={native.dir??'ltr'}>{explanation}</span>
         : <span class="pending"><span class="dots" aria-hidden="true"><i/><i/><i/></span>{m.preparingExplanation}</span>}</div>
