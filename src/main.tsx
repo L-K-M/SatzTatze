@@ -313,4 +313,23 @@ render(<App/>, document.getElementById('app')!)
 if(import.meta.env.PROD && 'serviceWorker' in navigator && ['http:','https:'].includes(location.protocol)
   && location.host!=='appassets.androidplatform.net') {
   navigator.serviceWorker.register('./sw.js').catch(()=>console.warn('Offline cache unavailable'))
+  // The worker stores the small files at once and the models when asked.
+  // data-offline tells when all of them are here.
+  const root=document.documentElement
+  let retry:number|undefined, wait=30000
+  const fill=()=>{
+    clearTimeout(retry)
+    if(root.dataset.offline!=='ready')void navigator.serviceWorker.ready.then(({active})=>active?.postMessage('satztatze-cache'))
+  }
+  navigator.serviceWorker.addEventListener('message',event=>{
+    if(event.data?.type!=='satztatze-cached')return
+    root.dataset.offline=event.data.complete?'ready':'partial'
+    clearTimeout(retry)
+    if(event.data.complete)return
+    retry=window.setTimeout(fill,wait)
+    wait=Math.min(wait*2,3600000)
+  })
+  fill()
+  window.addEventListener('online',fill)
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden)fill()})
 }

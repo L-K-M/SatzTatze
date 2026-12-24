@@ -127,7 +127,7 @@ npm run build
 npm run preview
 ```
 
-Run the build before the first development session to populate the translation engine. Use npm run dev after that. Serve dist as a static site over HTTPS or on localhost. The production service worker caches the full app, including roughly 125 MB of translation and OCR language data plus the runtime. Allow the first download to finish before going offline. The packaged iOS, Android and Mac apps include all translation assets.
+Run the build before the first development session to populate the translation engine. Use npm run dev after that. Serve dist as a static site over HTTPS or on localhost. The production service worker caches the app shell as soon as it installs and then fetches the roughly 125 MB of translation and OCR data in the background while the app is open, three files at a time. If a file fails, it tries again after 30 seconds, then at growing intervals, and when the network returns. Until that is done the `<html>` element carries `data-offline="partial"`; `data-offline="ready"` means the whole app works offline. An update copies the large files that did not change from the installed version and downloads the others before it takes over, so a failed download leaves the installed version working offline. The packaged iOS, Android and Mac apps include all translation assets.
 
 ### iPhone and iPad
 
