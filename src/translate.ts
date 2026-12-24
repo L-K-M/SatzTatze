@@ -88,6 +88,15 @@ class Engine {
 }
 
 let engine: Engine | undefined
+// Load the models of a language pair before the first tap. Every page of a book
+// asks for this. One try is enough: after a failure, a tap loads them again.
+const prepared=new Set<string>()
+export async function prepare(target:string,native:string) {
+  const pair=target+'>'+native,route=routes[pair]
+  if(!route || prepared.has(pair))return
+  prepared.add(pair)
+  try {await (engine??=new Engine()).ensure(route)} catch {}
+}
 export async function translate(text:string,target:string,native:string,again=true):Promise<string> {
   const route=routes[target+'>'+native]
   if(!route)throw Error('offline-unavailable')

@@ -14,6 +14,7 @@ import {ScanAnswer} from './ScanAnswer'
 import {ScanProgress} from './ScanProgress'
 import {bookPair,languageName,uiLocale,type LanguageSettings} from './languages'
 import {Find,clearHighlight,highlight} from './Find'
+import {offlineSupported,prepare} from './translate'
 import {messages} from './i18n'
 
 type Props = {
@@ -168,6 +169,18 @@ export function Reader({entry,ai,book,requested,selected,saved,toggle,jump,warn,
     setReading(false)
     release()
   }
+  // Without smart translation, the first tap should not wait for the offline models.
+  useEffect(()=>{
+    if(entry.imported && !ai && offlineSupported(target.code,native.code)) {
+      const warm=()=>void prepare(target.code,native.code)
+      if(typeof window.requestIdleCallback==='function') {
+        const idle=window.requestIdleCallback(warm,{timeout:3000})
+        return ()=>window.cancelIdleCallback(idle)
+      }
+      const timer=window.setTimeout(warm,500)
+      return ()=>clearTimeout(timer)
+    }
+  },[book.id,target.code,native.code,ai])
   useLayoutEffect(()=>{
     const go=onward
     onward=false
