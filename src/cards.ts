@@ -43,19 +43,23 @@ function segments(sentence:string,lang:string):[string,boolean][] {
 export const splitWords=(sentence:string,lang:string)=>segments(sentence,lang).filter(p=>p[1]).map(p=>p[0])
 
 // Split a sentence at the words with one of these keys. They end up at every
-// second place. A phrase is found only when it is the single key.
-export function wordParts(sentence:string,pair:string,keys:Set<string>) {
+// second place. With `phrase`, the only key can also span several words.
+export function wordParts(sentence:string,pair:string,keys:Set<string>,phrase=false) {
   if(!keys.size)return [sentence]
-  const lang=pair.split('>')[0],parts=['']
-  for(const [part,word] of segments(sentence,lang)){
+  const lang=pair.split('>')[0],parts=[''],all=segments(sentence,lang)
+  for(const [part,word] of all){
     if(word && keys.has(keyFor(pair,part)))parts.push(part,'')
     else parts[parts.length-1]+=part
   }
-  if(parts.length===1 && keys.size===1){
-    const [phrase]=keys,length=phrase.length-pair.length-1
-    const at=sentence.toLocaleLowerCase(lang).indexOf(phrase.slice(pair.length+1))
-    const found=sentence.slice(at,at+length)
-    if(at>=0 && keyFor(pair,found)===phrase)return [sentence.slice(0,at),found,sentence.slice(at+length)]
+  if(phrase && parts.length===1){
+    const [key]=keys,wanted=key.slice(pair.length+1),lower=sentence.toLocaleLowerCase(lang)
+    // Not inside a longer word: “an” is not a part of “kann”.
+    const edges=new Set([0])
+    all.reduce((end,[part])=>{edges.add(end+part.length);return end+part.length},0)
+    for(let at=lower.indexOf(wanted);at>=0;at=lower.indexOf(wanted,at+1)){
+      const end=at+wanted.length,found=sentence.slice(at,end)
+      if(edges.has(at) && edges.has(end) && keyFor(pair,found)===key)return [sentence.slice(0,at),found,sentence.slice(end)]
+    }
   }
   return parts
 }
