@@ -224,7 +224,9 @@ try {
   await check('.meaning','A slow reply.')
   await click('#line-1')
   await check('.answer-error','Enter the key again')
-  assert.equal(requests.length,beforeReload,'a language change must not enable keyless requests')
+  await click('.explain')
+  await check('.explanation','Enter the key again to use explanations')
+  assert.equal(requests.length,beforeReload,'a language change must not enable keyless translation or explanation requests')
   // An unsupported offline pair degrades with a clear message instead of failing silently.
   await openSettings()
   await dialog.locator('#language-native').selectOption('en')
