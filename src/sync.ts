@@ -78,14 +78,75 @@ function wins(incoming:RecordValue,local?:RecordValue){
   return typeof incoming==='number' && typeof local!=='number'
 }
 
-export async function syncReading(items:Item[],books:Set<string>) {
+// Turning a page must not re-read and re-parse every device file in the folder.
+// A merge runs only when something local changed or a peer's size or stamp
+// changed, and a peer's text is reused while its metadata stays the same.
+let localChange=true
+let peerSignature=''
+const peerText=new Map<string,{stamp:string;size:number;at:number;text:string}>()
+const PEER_MAX_AGE=5*60*1000
+const PEER_CACHE=12
+const PEER_CACHE_BYTES=1024*1024
+const LESSON_LIMIT=5000
+
+export function noteLocalChange() { localChange=true }
+
+export function resetSyncCache() {
+  localChange=true
+  peerSignature=''
+  peerText.clear()
+}
+
+// Only a plausible modification time can prove that a file is unchanged. A
+// provider that reports no stamp, a zero stamp or something that is not a
+// timestamp (a sequence number, a size) must be read every time.
+function reliable(item:Item) {
+  return /^\d{10,}$/.test(item.stamp) && Number(item.stamp)>1e9
+}
+
+function peerFile(item:Item,own:string,force:boolean,now:number) {
+  const cached=peerText.get(item.name)
+  // Very large files stay out of the cache so a folder cannot pin megabytes in memory.
+  const cacheable=item.name!==own && item.size>0 && item.size<=PEER_CACHE_BYTES && reliable(item)
+  const reusable=!force && cacheable && cached && cached.stamp===item.stamp && cached.size===item.size
+    && now-cached.at<PEER_MAX_AGE
+  if(reusable)return Promise.resolve(cached.text)
+  return readFile(item).then(file=>file.text()).then(text=>{
+    if(cacheable)peerText.set(item.name,{stamp:item.stamp,size:item.size,at:now,text})
+    return text
+  })
+}
+
+export async function syncReading(items:Item[],books:Set<string>,force=false) {
+  if(!syncing())return 0
   const allowed=new Set([...shelf.map(e=>e.id),...books])
   const own=deviceFile()
+  const files=items.filter(f=>stateName.test(f.name))
+  const peers=files.filter(f=>f.name!==own)
+  // An unreadable peer signature cannot prove that nothing changed. With no
+  // peer at all, only a local change can require a merge.
+  const signature=!peers.length ? 'none'
+    : peers.every(reliable) ? peers.map(f=>f.name+':'+f.size+':'+f.stamp).sort().join('|')
+    : ''
+  if(!force && !localChange && signature!=='' && signature===peerSignature)return 0
+  localChange=false
+  try {
+    return await merge(files,own,allowed,signature,force)
+  } catch(e) {
+    // A merge that failed part way must be retried on the next check.
+    localChange=true
+    peerSignature=''
+    throw e
+  }
+}
+
+async function merge(files:Item[],own:string,allowed:Set<string>,signature:string,force:boolean) {
   const remote:Snapshot={version:current,pages:{},marks:{},answers:[]}
   let previous='',issues=0
-  for(const item of items.filter(f=>stateName.test(f.name))){
+  const now=Date.now()
+  for(const item of files){
     try {
-      const text=await (await readFile(item)).text()
+      const text=await peerFile(item,own,force,now)
       if(item.name===own)previous=text
       const snapshot=decode(text,allowed)
       for(const [id,p] of Object.entries(snapshot.pages)){
@@ -97,7 +158,9 @@ export async function syncReading(items:Item[],books:Set<string>) {
       remote.answers.push(...snapshot.answers)
     } catch {issues++}
   }
-  if(!syncing())return issues
+  if(peerText.size>PEER_CACHE) {
+    for(const key of Array.from(peerText.keys()).slice(0,peerText.size-PEER_CACHE))peerText.delete(key)
+  }
 
   const db=await library
   const tx=db.transaction(['saved','removed','lessons'],'readwrite')
@@ -140,6 +203,16 @@ export async function syncReading(items:Item[],books:Set<string>) {
     await lessons.put(value,[book,id])
     rows.set(book+id,[book,id,value])
   }
+  // The lesson cache is a convenience, not a record. Keep the newest rows of
+  // the synced books so a long reading history cannot grow the store, and
+  // every sync with it, without bound.
+  if(rows.size>LESSON_LIMIT){
+    const stale=Array.from(rows.values()).sort((a,b)=>a[2].time-b[2].time).slice(0,rows.size-LESSON_LIMIT)
+    for(const [book,id] of stale){
+      await lessons.delete([book,id])
+      rows.delete(book+id)
+    }
+  }
   await tx.done
 
   for(const id of Array.from(allowed).sort()){
@@ -153,17 +226,21 @@ export async function syncReading(items:Item[],books:Set<string>) {
   }
 
   // Keep the latest answers within the file budget. Progress and bookmarks
-  // always take priority. Never truncate a JSON file.
+  // always take priority. Never truncate a JSON file. An oversized row is
+  // skipped, not treated as the end of the list, and a budget decision is not
+  // reported as unreadable sync data.
   const encoder=new TextEncoder()
   let budget=8*1024*1024-encoder.encode(JSON.stringify(out)).length
   if(budget<0)throw Error()
   for(const row of Array.from(rows.values()).sort((a,b)=>b[2].time-a[2].time)){
     const size=encoder.encode(JSON.stringify(row)).length+1
-    if(size>budget){issues++;break}
+    if(size>budget)continue
     out.answers.push(row)
     budget-=size
   }
   const text=JSON.stringify(out)
   if(text!==previous && syncing())await command({op:'write',name:own,text})
+  // A file that could not be read must be tried again on the next check.
+  peerSignature=issues?'':signature
   return issues
 }

@@ -4,7 +4,7 @@ import {Dialog} from './common'
 import {command,folderAvailable,inboxAvailable,iosFolders,readFile,type Item} from './folders'
 import {importFile} from './import'
 import {addBook,read,write,library,syncing} from './storage'
-import {syncReading} from './sync'
+import {syncReading,noteLocalChange,resetSyncCache} from './sync'
 import {getLanguageSettings,uiLocale} from './languages'
 import {messages} from './i18n'
 
@@ -80,12 +80,17 @@ export function useFolders(ready:boolean,refresh:()=>Promise<void>,warn:(s:strin
   const [status,setStatus]=useState('')
   const [error,problem]=useState('')
   const gate=useRef(false)
-  const pending=useRef(false)
+  // A check that arrives while one is running keeps its own action. Replaying
+  // it as an automatic check would drop a forced rescan or a folder change.
+  const pending=useRef<'auto'|'choose'|'unlink'|'now'|'toggle'|null>(null)
   const lastInboxError=useRef(0)
 
   async function check(action:'auto'|'choose'|'unlink'|'now'|'toggle'='auto') {
     const m=messages()
-    if(gate.current){pending.current=true;return}
+    if(gate.current){
+      if(action!=='auto'||pending.current===null)pending.current=action
+      return
+    }
     gate.current=true
     setBusy(true)
     try {
@@ -95,6 +100,7 @@ export function useFolders(ready:boolean,refresh:()=>Promise<void>,warn:(s:strin
         setShare(false)
         write('reading-sync','')
         write('folder-records','[]')
+        resetSyncCache()
         setStatus('')
         problem('')
         setName(result.name||'')
@@ -102,6 +108,7 @@ export function useFolders(ready:boolean,refresh:()=>Promise<void>,warn:(s:strin
       }
       if(action==='toggle'){
         if(!write('reading-sync',syncing()?'':'yes'))throw Error()
+        resetSyncCache()
         setShare(syncing())
         setStatus('')
       }
@@ -123,7 +130,7 @@ export function useFolders(ready:boolean,refresh:()=>Promise<void>,warn:(s:strin
       const {count,ids,errors}=await scan(files,action==='now')
       let issues=0
       try {
-        if(syncing())issues=await syncReading(files,ids)
+        if(syncing())issues=await syncReading(files,ids,action!=='auto')
       } finally {
         if(count||syncing())await refresh()
         if(count)warn(m.folderImported(count))
@@ -138,7 +145,7 @@ export function useFolders(ready:boolean,refresh:()=>Promise<void>,warn:(s:strin
     } finally {
       gate.current=false
       setBusy(false)
-      if(pending.current){pending.current=false;void check()}
+      if(pending.current){const next=pending.current;pending.current=null;void check(next)}
     }
   }
   useEffect(()=>{
@@ -146,6 +153,7 @@ export function useFolders(ready:boolean,refresh:()=>Promise<void>,warn:(s:strin
     let timer:number|undefined
     const active=()=>{if(!document.hidden)void check()}
     const changed=()=>{
+      noteLocalChange()
       if(!syncing())return
       clearTimeout(timer)
       timer=window.setTimeout(active,1200)
