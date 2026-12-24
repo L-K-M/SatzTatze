@@ -65,9 +65,14 @@ export function AISettings({config,languages,entry,close,apply}:Props) {
   // Name the field an error belongs to, and take the reader there.
   const wrong=!status?'':status===m.invalidEndpoint?'endpoint':status===m.invalidKey||status===m.missingKey?'key':status===m.missingModel?'model':''
   const field=(id:string)=>wrong===id?{'aria-invalid':true,'aria-describedby':'ai-status'}:{}
+  // Empty the status first, so that a repeated error is announced again, and move
+  // the focus once the field is marked as wrong.
   function reject(id:string,text:string) {
-    report(text)
-    document.getElementById('ai-'+id)?.focus()
+    report('')
+    setTimeout(()=>{
+      report(text)
+      setTimeout(()=>document.getElementById('ai-'+id)?.focus())
+    })
   }
   async function submit(test:boolean) {
     if(busy)return

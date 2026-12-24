@@ -30,6 +30,8 @@ export function Reader({entry,ai,book,requested,selected,saved,toggle,jump,warn,
   const targetName=languageName(target.code,ui)
   const nativeName=languageName(native.code,ui)
   const nativeWord=native.code==='zh-Hans'||native.code==='zh-Hant'?'中文':nativeName
+  // A book in the reader's own language has no translations to offer.
+  const translationWord=target.code===native.code?'':nativeWord
   const voiceError=m.voiceError(targetName)
   const levels=[m.sizeSmall,m.sizeMedium,m.sizeLarge,m.sizeXLarge]
   const pages=useMemo(()=>paginate(book),[book])
@@ -230,8 +232,8 @@ export function Reader({entry,ai,book,requested,selected,saved,toggle,jump,warn,
         <h1 tabIndex={-1} lang={target.code} dir={target.dir??'ltr'}>{chapter.title}</h1>
         {chapter.translation && <p class="chapter-zh" lang={native.code} dir={native.dir??'ltr'}>{chapter.translation}</p>}
       </header>
-      {!scan && recognized ? <p class="hint" role="status"><Pointer size={18}/>{m.hintRecognized(nativeWord)}</p>
-        : !scan && !hinted && target.code!==native.code && <p class="hint"><Pointer size={18}/>{m.hintTap(nativeWord)}</p>}
+      {!scan && recognized ? <p class="hint" role="status"><Pointer size={18}/>{m.hintRecognized(translationWord)}</p>
+        : !scan && !hinted && translationWord && <p class="hint"><Pointer size={18}/>{m.hintTap(translationWord)}</p>}
       <div class="passage">
         {(scan?original:page).lines.map((item:Sentence,i:number)=><div class="line" key={i}>
           {item.image && <Picture blob={book.images[item.image]} alt={scan?m.pageAlt(number+1):m.illustrationAlt}/>}
@@ -259,7 +261,7 @@ export function Reader({entry,ai,book,requested,selected,saved,toggle,jump,warn,
           {last ? <a class="icon-btn turn next" aria-label={m.backToShelf} title={m.backToShelf} href="#shelf"><LibraryBig size={22}/></a>
             : <button class="icon-btn turn next" aria-label={m.nextPage} onClick={()=>go(number+1)}><ChevronRight/></button>}
         </div>
-        {picture ? <button class="scan-action" aria-label={scan?m.scanRecognizeAria(nativeWord):m.viewOriginal}
+        {picture ? <button class="scan-action" aria-label={scan?m.scanRecognizeAria(translationWord):m.viewOriginal}
           onClick={()=>{
             silence()
             setActive(-1)
@@ -278,7 +280,7 @@ export function Reader({entry,ai,book,requested,selected,saved,toggle,jump,warn,
     {busy && picture && <ScanProgress picture={picture} lang={target.code} done={setRecognized} warn={warn}
       close={()=>{setMode('image');setActive(-1)}}
       detail={typeof mode==='object'?m.scanDetailChosen
-        :active>=0?m.scanDetailSaved:m.scanDetailTap(nativeWord)}/>}
+        :active>=0?m.scanDetailSaved:m.scanDetailTap(translationWord)}/>}
     {menu==='tools' && <Dialog title={entry.title} close={()=>setMenu(null)}>
       <p class="current-chapter">{m.chapterNo(page.chapter+1)} · <span lang={target.code} dir={target.dir??'ltr'}>{chapter.title}</span></p>
       <nav class="reader-tools" aria-label={m.readingMenu}>
