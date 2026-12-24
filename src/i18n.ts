@@ -118,7 +118,7 @@ const zh={
   pageAlt:(n:number)=>`第 ${n} 页`,illustrationAlt:'插图',
   endOfBook:'全书完',menu:'菜单',pageTurnGroup:'翻页',prevPage:'上一页',nextPage:'下一页',
   backToShelf:'回到书架',
-  pageCountAria:(cur:number,total:number)=>`第 ${cur} 页，共 ${total} 页，打开目录`,
+  pageCountAria:(cur:number|string,total:number)=>`第 ${cur} 页，共 ${total} 页，打开目录`,
   scanRecognizeAria:(native:string)=>`点译：识别整页文字，点句子看${native}`,
   viewOriginal:'查看原图',scanText:'点译',originalImage:'原图',
   stopReading:'停止朗读',readPage:'从本页开始朗读',stopReadingShort:'停止',readAloud:'朗读',
