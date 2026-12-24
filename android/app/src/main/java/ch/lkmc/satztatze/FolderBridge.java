@@ -23,6 +23,7 @@ import java.util.concurrent.ArrayBlockingQueue;
 import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
+import java.util.UUID;
 import java.util.regex.Pattern;
 import static java.nio.charset.StandardCharsets.UTF_8;
 
@@ -31,6 +32,7 @@ import static java.nio.charset.StandardCharsets.UTF_8;
 final class FolderBridge {
     private static final String PAGE = "https://appassets.androidplatform.net/index.html";
     private static final String KEY = "folder";
+    private static final String OPEN_ID = "ch.lkmc.satztatze.openId";
     private static final int READ = Intent.FLAG_GRANT_READ_URI_PERMISSION;
     private static final int FLAGS = Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION;
     static final int CHUNK = 262144;
@@ -56,8 +58,8 @@ final class FolderBridge {
     FolderBridge(ComponentActivity activity, WebView web) {
         this.activity = activity;
         this.reader = web;
-        this.inbox = new EpubInbox(activity.getCacheDir());
         this.prefs = activity.getPreferences(android.content.Context.MODE_PRIVATE);
+        this.inbox = new EpubInbox(activity.getCacheDir(), prefs);
         this.picker = activity.registerForActivityResult(new ActivityResultContracts.OpenDocumentTree(), this::chosen);
     }
 
@@ -68,10 +70,11 @@ final class FolderBridge {
                 || (intent.getFlags() & Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0) return;
         Uri uri = intent.getData();
         if (uri == null || !"content".equals(uri.getScheme())) return;
+        String id = intentId(intent);
         try {
             io.execute(() -> {
                 try {
-                    inbox.receive(activity.getContentResolver(), uri, intent.getType());
+                    inbox.receive(activity.getContentResolver(), uri, intent.getType(), id);
                     reader.post(() -> {
                         if (!closed) reader.evaluateJavascript("window.dispatchEvent(new Event('booksAvailable'))", null);
                     });
@@ -79,6 +82,14 @@ final class FolderBridge {
                 catch (Exception ex) { openFailed(R.string.open_epub_failed); }
             });
         } catch (RejectedExecutionException ex) { openFailed(R.string.open_epub_failed); }
+    }
+
+    private static String intentId(Intent intent) {
+        String id;
+        try { id = UUID.fromString(intent.getStringExtra(OPEN_ID)).toString(); }
+        catch (Exception ignored) { id = UUID.randomUUID().toString(); }
+        intent.putExtra(OPEN_ID, id);
+        return id;
     }
 
     private void openFailed(int message) {

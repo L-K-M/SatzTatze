@@ -143,13 +143,15 @@ public final class MainActivity extends ComponentActivity {
         web.addJavascriptInterface(ai, "AndroidAI");
         ocr = new OcrBridge(web);
         web.addJavascriptInterface(ocr, "AndroidOcr");
-        if (state == null) folders.open(getIntent());
+        // The inbox deduplicates this intent ID, so recreation can retry an interrupted import.
+        folders.open(getIntent());
         if (state == null || web.restoreState(state) == null)
             web.loadUrl("https://" + HOST + "/index.html");
     }
 
     @Override protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
+        setIntent(intent);
         folders.open(intent);
     }
 

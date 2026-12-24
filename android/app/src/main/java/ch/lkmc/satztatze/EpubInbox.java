@@ -1,6 +1,7 @@
 package ch.lkmc.satztatze;
 
 import android.content.ContentResolver;
+import android.content.SharedPreferences;
 import android.database.Cursor;
 import android.net.Uri;
 import android.provider.OpenableColumns;
@@ -14,29 +15,39 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.RandomAccessFile;
 import java.util.Locale;
-import java.util.UUID;
 import java.util.regex.Pattern;
 
-// Use the same UUID-filename convention as iOS. The WebView can acknowledge
-// private copies but never receives the provider URI or access to its directory.
+// Use the same UUID-filename convention as iOS. Intent IDs make retries idempotent.
+// The WebView can acknowledge private copies but never receives the provider URI or directory.
 final class EpubInbox {
     static final class TooLarge extends IOException {}
 
     private static final Pattern NAME = Pattern.compile("[0-9a-f-]{36}-[^/\\\\]+[.]epub");
+    private static final Pattern ID = Pattern.compile("[0-9a-f-]{36}");
+    private static final String COMPLETED = "completedOpen";
     private final File directory;
+    private final SharedPreferences prefs;
 
-    EpubInbox(File cache) {
+    EpubInbox(File cache, SharedPreferences prefs) {
         directory = new File(cache, "incoming");
+        this.prefs = prefs;
     }
 
-    void receive(ContentResolver resolver, Uri uri, String type) throws IOException {
+    void receive(ContentResolver resolver, Uri uri, String type, String id) throws IOException {
         if (type == null) type = resolver.getType(uri);
         String path = uri.getLastPathSegment();
         if (!"application/epub+zip".equals(type) && !("application/octet-stream".equals(type)
                 && path != null && path.toLowerCase(Locale.ROOT).endsWith(".epub"))) throw new IOException();
 
+        if (id == null || !ID.matcher(id).matches()) throw new IOException();
+        if (id.equals(prefs.getString(COMPLETED, null))) return;
         if (!directory.isDirectory() && !directory.mkdirs()) throw new IOException();
-        String name = UUID.randomUUID() + "-" + label(resolver, uri) + ".epub";
+        String name = id + "-" + label(resolver, uri) + ".epub";
+        File destination = new File(directory, name);
+        if (destination.isFile()) {
+            prefs.edit().putString(COMPLETED, id).apply();
+            return;
+        }
         File partial = File.createTempFile("book", ".partial", directory);
         try {
             // Cloud providers may not know the size or support seeking. Read once
@@ -54,7 +65,8 @@ final class EpubInbox {
                 }
                 if (total == 0) throw new IOException();
             }
-            if (!partial.renameTo(new File(directory, name))) throw new IOException();
+            if (!partial.renameTo(destination)) throw new IOException();
+            prefs.edit().putString(COMPLETED, id).apply();
         } finally { partial.delete(); }
     }
 
