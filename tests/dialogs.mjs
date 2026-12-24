@@ -6,7 +6,7 @@ import {epub} from './epub.mjs'
 const server=await preview({preview:{host:'127.0.0.1'}})
 const engine=process.env.WEBKIT_BIN?webkit:chromium
 const context=await engine.launchPersistentContext('',{executablePath:process.env.WEBKIT_BIN||process.env.CHROME,
-  reducedMotion:'reduce'})
+  hasTouch:true,reducedMotion:'reduce'})
 try {
   const page=await context.newPage()
   page.setDefaultTimeout(5000)
@@ -45,6 +45,17 @@ try {
   await fits('.panel-body')
   await fits('.panel-head button')
   assert.ok((await page.locator('.panel-body').boundingBox()).height>=96)
+  if(engine===chromium){
+    const title=page.locator('.panel-head h2')
+    const box=await title.boundingBox()
+    const cdp=await context.newCDPSession(page)
+    const touch=(type,y)=>cdp.send('Input.dispatchTouchEvent',{type,
+      touchPoints:y?[{x:box.x+35,y:box.y+y}]:[]})
+    await touch('touchStart',90)
+    for(let y=80;y>=10;y-=10)await touch('touchMove',y)
+    await touch('touchEnd')
+    await page.waitForFunction(()=>document.querySelector('.panel-head h2').scrollTop>0)
+  }
   await click('nav a[href="#shelf"]')
   await click('.tile .remove')
   await fits('.panel-body')
