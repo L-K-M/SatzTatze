@@ -19,6 +19,7 @@ import org.json.JSONObject;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.util.Arrays;
 import java.util.concurrent.ArrayBlockingQueue;
 import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.ThreadPoolExecutor;
@@ -50,8 +51,9 @@ final class FolderBridge {
     private final ActivityResultLauncher<Uri> picker;
     private final ThreadPoolExecutor io = new ThreadPoolExecutor(1, 1, 10, TimeUnit.SECONDS,
             new ArrayBlockingQueue<>(4));
+    private final FolderReadSession reads = new FolderReadSession();
     private int pending;
-    private boolean closed;
+    private volatile boolean closed;
 
     FolderBridge(ComponentActivity activity, WebView web) {
         this.activity = activity;
@@ -70,6 +72,7 @@ final class FolderBridge {
         if (uri == null || !"content".equals(uri.getScheme())) return;
         try {
             io.execute(() -> {
+                reads.reset();
                 try {
                     inbox.receive(activity.getContentResolver(), uri, intent.getType());
                     reader.post(() -> {
@@ -91,6 +94,7 @@ final class FolderBridge {
         closed = true;
         pending = 0;
         io.shutdownNow();
+        reads.shutdown();
     }
 
     private void reply(int id, JSONObject result) {
@@ -122,6 +126,7 @@ final class FolderBridge {
     // A null result means the reply is sent later (folder picker).
     private JSONObject perform(int id, JSONObject request) throws Exception {
         String op = request.optString("op", "");
+        if (request.optBoolean("inbox") || !"read".equals(op)) reads.reset();
         if (request.optBoolean("inbox")) return inbox.perform(op, request);
         ContentResolver resolver = activity.getContentResolver();
         if ("status".equals(op)) {
@@ -175,6 +180,7 @@ final class FolderBridge {
             return;
         }
         io.execute(() -> {
+            reads.reset();
             ContentResolver resolver = activity.getContentResolver();
             String old = prefs.getString(KEY, null);
             try {
@@ -244,27 +250,35 @@ final class FolderBridge {
         return new JSONObject().put("files", files);
     }
 
-    private static JSONObject read(ContentResolver resolver, Uri tree, String name, long offset) throws Exception {
+    private JSONObject read(ContentResolver resolver, Uri tree, String name, long offset) throws Exception {
+        if (offset < 0 || offset > MAX_EPUB) throw new IOException();
+        try {
+            FolderReadSession.Result result = reads.read(Arrays.asList(tree, name), offset, CHUNK,
+                    requested -> openRead(resolver, tree, name, requested));
+            return new JSONObject().put("data", Base64.encodeToString(result.bytes, 0, result.length, Base64.NO_WRAP));
+        } catch (Exception error) {
+            reads.reset();
+            throw error;
+        }
+    }
+
+    private static FolderReadSession.Opened openRead(ContentResolver resolver, Uri tree, String name, long offset) throws Exception {
         long[] size = new long[1];
         Uri document = child(resolver, tree, name, size);
         if (document == null) throw new IOException();
         if (size[0] > (JSON_NAME.matcher(name).matches() ? MAX_JSON : MAX_EPUB)) throw new IOException();
         if (offset < 0 || offset > MAX_EPUB || (size[0] > 0 && offset > size[0])) throw new IOException();
-        int want = size[0] <= 0 ? CHUNK : (int) Math.min(CHUNK, size[0] - offset);
-        try (InputStream input = resolver.openInputStream(document)) {
-            if (input == null) throw new IOException();
+        InputStream input = resolver.openInputStream(document);
+        if (input == null) throw new IOException();
+        try {
             for (long skipped = 0; skipped < offset; ) {
                 long step = input.skip(offset - skipped);
                 if (step <= 0) { if (input.read() < 0) throw new IOException(); skipped++; } else skipped += step;
             }
-            byte[] buffer = new byte[want];
-            int got = 0;
-            while (got < want) {
-                int n = input.read(buffer, got, want - got);
-                if (n < 0) break;
-                got += n;
-            }
-            return new JSONObject().put("data", Base64.encodeToString(buffer, 0, got, Base64.NO_WRAP));
+            return new FolderReadSession.Opened(input, size[0]);
+        } catch (Exception error) {
+            try { input.close(); } catch (Exception ignored) {}
+            throw error;
         }
     }
 

@@ -17,4 +17,5 @@ android {
 dependencies {
     implementation("androidx.activity:activity:1.13.1")
     implementation("cz.adaptech.tesseract4android:tesseract4android:4.9.0")
+    testImplementation("junit:junit:4.13.2")
 }
