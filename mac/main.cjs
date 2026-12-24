@@ -39,7 +39,8 @@ function savedWindow() {
     if(![x,y,width,height].every(Number.isInteger) || width<380 || height<550)return {}
     const area=screen.getDisplayMatching({x,y,width,height}).workArea
     const shown=x+width>area.x+80 && x<area.x+area.width-80 && y>=area.y-10 && y<area.y+area.height-80
-    return {maximized:maximized===true,bounds:shown?{x,y,width,height}:{width,height}}
+    return {maximized:maximized===true,bounds:shown?{x,y,width,height}:
+      {width:Math.min(width,area.width),height:Math.min(height,area.height)}}
   } catch {return {}}
 }
 function saveWindow() {

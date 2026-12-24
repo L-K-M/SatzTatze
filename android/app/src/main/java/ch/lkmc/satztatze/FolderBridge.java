@@ -35,7 +35,7 @@ import static java.nio.charset.StandardCharsets.UTF_8;
 final class FolderBridge {
     private static final String PAGE = "https://appassets.androidplatform.net/index.html";
     private static final String KEY = "folder";
-    private static final String OPEN_ID = "openId", OPEN_URI = "openUri";
+    private static final String OPEN_ID = "openId", OPEN_URI = "openUri", OPEN_TYPE = "openType";
     private static final int READ = Intent.FLAG_GRANT_READ_URI_PERMISSION;
     private static final int FLAGS = Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION;
     static final int CHUNK = 262144;
@@ -57,7 +57,7 @@ final class FolderBridge {
             new ArrayBlockingQueue<>(4));
     private final FolderReadSession reads = new FolderReadSession();
     // The book another app opened last. The ID is ours and never comes from its intent.
-    private String openId, openUri;
+    private String openId, openUri, openType;
     private int pending;
     private volatile boolean closed;
 
@@ -75,36 +75,43 @@ final class FolderBridge {
 
     // The initial inbox scan and subsequent copies run on the same serial queue.
     // A running reader also needs a wake-up when a new intent arrives.
-    void open(Intent intent) { open(intent, UUID.randomUUID().toString()); }
+    void open(Intent intent) {
+        // Someone who starts the app without a book does not wait for the last one.
+        openUri = null;
+        if (!Intent.ACTION_VIEW.equals(intent.getAction())
+                || (intent.getFlags() & Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0) return;
+        Uri uri = intent.getData();
+        if (uri != null) receive(uri, intent.getType(), UUID.randomUUID().toString());
+    }
 
     // The app is back after the system stopped it. Finish an interrupted copy, but do
     // not bring back a book that is already in the reader. After onNewIntent, the
-    // system still hands out the intent of the first launch, which was done long ago.
+    // system still hands out the intent of the first launch, so use the saved address.
     void restore(Intent intent, Bundle state) {
         openId = state.getString(OPEN_ID);
         openUri = state.getString(OPEN_URI);
+        openType = state.getString(OPEN_TYPE);
         if (openId == null) open(intent);
-        else if (String.valueOf(intent.getData()).equals(openUri)) open(intent, openId);
+        else if (openUri != null) receive(Uri.parse(openUri), openType, openId);
     }
 
     void save(Bundle state) {
         if (openId == null) return;
         state.putString(OPEN_ID, openId);
         state.putString(OPEN_URI, openUri);
+        state.putString(OPEN_TYPE, openType);
     }
 
-    private void open(Intent intent, String id) {
-        if (!Intent.ACTION_VIEW.equals(intent.getAction())
-                || (intent.getFlags() & Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0) return;
-        Uri uri = intent.getData();
-        if (uri == null || !"content".equals(uri.getScheme())) return;
+    private void receive(Uri uri, String type, String id) {
+        if (!"content".equals(uri.getScheme())) return;
         openId = id;
         openUri = uri.toString();
+        openType = type;
         try {
             io.execute(() -> {
                 reads.reset();
                 try {
-                    inbox.receive(activity.getContentResolver(), uri, intent.getType(), id);
+                    inbox.receive(activity.getContentResolver(), uri, type, id);
                     reader.post(() -> {
                         if (!closed) reader.evaluateJavascript("window.dispatchEvent(new Event('booksAvailable'))", null);
                     });

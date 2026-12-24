@@ -247,6 +247,21 @@ public final class MainActivityTest {
         }
     }
 
+    @Test public void interruptedSecondBookIsFinishedAfterProcessDeath() throws Exception {
+        Intent launch = view("launch");
+        Intent later = view("later");
+        BooksProvider.BOOKS.put(launch.getData().toString(), new byte[]{1});
+        controller = Robolectric.buildActivity(MainActivity.class, new Intent(launch)).create();
+        awaitFiles(1);
+        // The provider has no such book yet, so this copy does not finish.
+        controller.get().onNewIntent(later);
+        assertStableFiles(1);
+        Bundle state = destroyWithState();
+        BooksProvider.BOOKS.put(later.getData().toString(), new byte[]{2});
+        controller = Robolectric.buildActivity(MainActivity.class, new Intent(launch)).create(state);
+        awaitFiles(2);
+    }
+
     @Test public void anotherAppCannotReuseAnId() throws Exception {
         for (String name : new String[]{"mine", "yours"}) {
             Intent intent = view(name).putExtra("openId", "00000000-0000-0000-0000-000000000001")

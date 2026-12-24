@@ -329,6 +329,11 @@ if(import.meta.env.PROD && 'serviceWorker' in navigator && ['http:','https:'].in
     retry=window.setTimeout(fill,wait)
     wait=Math.min(wait*2,3600000)
   })
+  // A new version took over while the page was open. It can have other files.
+  navigator.serviceWorker.addEventListener('controllerchange',()=>{
+    delete root.dataset.offline
+    fill()
+  })
   fill()
   window.addEventListener('online',fill)
   document.addEventListener('visibilitychange',()=>{if(!document.hidden)fill()})

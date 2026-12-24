@@ -22,7 +22,10 @@ private enum Vault {
         var record = query
         record[kSecAttrAccessible as String] = kSecAttrAccessibleWhenUnlockedThisDeviceOnly
         record[kSecValueData as String] = key.withUnsafeBytes { Data($0) }
-        guard SecItemAdd(record as CFDictionary, nil) == errSecSuccess else { throw Failure.unavailable }
+        let added = SecItemAdd(record as CFDictionary, nil)
+        // Another request created it a moment ago.
+        if added == errSecDuplicateItem { return try Self.key(create: false) }
+        guard added == errSecSuccess else { throw Failure.unavailable }
         return key
     }
 }
