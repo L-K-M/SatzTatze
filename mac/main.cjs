@@ -101,6 +101,12 @@ app.whenReady().then(()=>{
        event.senderFrame.url.split('#')[0]!==base+'index.html')return {status:403}
     return lesson(message)
   })
+  // Words per minute for `say`, relative to its usual 177.
+  let wordsPerMinute=145
+  ipcMain.on('speechRate',(event,value)=>{
+    if(event.sender!==win?.webContents||!event.senderFrame?.url.startsWith(base)||!Number.isFinite(value))return
+    wordsPerMinute=Math.round(177*Math.min(1.5,Math.max(.5,value)))
+  })
   ipcMain.on('readAloud',(event,text,id,lang)=>{
     if(event.sender!==win?.webContents||!event.senderFrame?.url.startsWith(base))return
     stopSpeech()
@@ -117,7 +123,7 @@ app.whenReady().then(()=>{
         event.sender.send('finished',id,false)
         return
       }
-      const child=spawn('/usr/bin/say',['-v',voice,'-r','145'],{stdio:['pipe','ignore','ignore']})
+      const child=spawn('/usr/bin/say',['-v',voice,'-r',String(wordsPerMinute)],{stdio:['pipe','ignore','ignore']})
       utterance=child
       child.stdin.on('error',()=>{})
       child.stdin.end(text.replace(/\[\[/g,' '))

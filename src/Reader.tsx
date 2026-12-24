@@ -6,7 +6,7 @@ import {DueBadge} from './DueBadge'
 import {Answer} from './Answer'
 import type {Config} from './ai'
 import {read,write,progress} from './storage'
-import {say,stop} from './audio'
+import {awake,say,speed,speeds,stop} from './audio'
 import {Dialog,Picture,reveal} from './common'
 import {scanTap,sentenceAt,type Scan,type ScanTap} from './scan'
 import {ScanAnswer} from './ScanAnswer'
@@ -29,6 +29,12 @@ function showCurrent() {
 
 // Direction of the last page turn. The next page reads it once to slide in from that side.
 let turned=0
+// Reading aloud reached the end of the page and goes on with the next one.
+let onward=false
+// Reading aloud keeps the screen on.
+let asleep:Promise<()=>void>|undefined
+const release=()=>{void asleep?.then(sleep=>sleep());asleep=undefined}
+const pause=(ms:number)=>new Promise(done=>setTimeout(done,ms))
 
 export function Reader({entry,ai,book,requested,selected,saved,toggle,jump,warn,configure,languages}:Props) {
   const m=messages()
@@ -57,6 +63,7 @@ export function Reader({entry,ai,book,requested,selected,saved,toggle,jump,warn,
   const [enter]=useState(()=>{const from=turned; turned=0; return from})
   const [menu,setMenu]=useState<'tools'|'toc'|'size'|null>(null)
   const [size,setSize]=useState(()=>Math.min(3,Math.max(0,Number(read('size')??1)||0)))
+  const [pace,setPace]=useState(speed)
   const [serif,setSerif]=useState(()=>read('font')!=='sans')
   const [active,setActive]=useState(selected)
   const [playing,setPlaying]=useState(-1)
@@ -102,8 +109,22 @@ export function Reader({entry,ai,book,requested,selected,saved,toggle,jump,warn,
     stop()
     setPlaying(-1)
     setReading(false)
+    release()
   }
-  useEffect(()=>()=>{ ++audioSession.current; stop() },[])
+  useLayoutEffect(()=>{
+    const go=onward
+    onward=false
+    if(go)void listen(0,true,true)
+    // On a phone, nothing on the screen could stop the voice after leaving the app.
+    const hidden=()=>{if(document.hidden && matchMedia('(pointer:coarse)').matches)silence()}
+    document.addEventListener('visibilitychange',hidden)
+    return ()=>{
+      document.removeEventListener('visibilitychange',hidden)
+      ++audioSession.current
+      stop()
+      release()
+    }
+  },[])
   useLayoutEffect(()=>{
     if (!progress(book.id,number)) warn(m.progressSaveError)
     write('pages-'+book.id,String(pages.length))
@@ -148,17 +169,32 @@ export function Reader({entry,ai,book,requested,selected,saved,toggle,jump,warn,
     window.addEventListener('keydown',keydown)
     return ()=>window.removeEventListener('keydown',keydown)
   })
-  async function listen(index:number,all=false) {
+  async function listen(index:number,all=false,turned=false) {
     const wasPlaying=all?reading:playing===index
     silence()
     if(wasPlaying) return
     const token=audioSession.current
     setReading(all)
+    if(all)asleep??=awake()
     try {
+      // The new page slides in first. A new chapter gets a longer pause.
+      if(turned)await pause(opening?900:350)
       for(let i=index;i<(all?page.lines.length:index+1);i++) {
+        if(token!==audioSession.current) return
+        const {text}=page.lines[i]
+        // Time to look at a picture.
+        if(!text) {await pause(3000); continue}
         setPlaying(i)
         if(all) reveal(document.getElementById('line-'+i))
-        if(!await say(page.lines[i].text,target.tts) || token!==audioSession.current) return
+        if(!await say(text,target.tts) || token!==audioSession.current) return
+      }
+      // Pictures between two chapters are fine, a book of scans is not. An open
+      // sheet would close with the page, so reading ends there.
+      if(token===audioSession.current && all && !document.querySelector('dialog[open]')
+        && pages.slice(number+1,number+4).some(p=>p.lines.some(line=>line.text))) {
+        onward=true
+        go(number+1)
+        return
       }
     } catch {if(token===audioSession.current) warn(voiceError)}
     if(token===audioSession.current) silence()
@@ -291,7 +327,7 @@ export function Reader({entry,ai,book,requested,selected,saved,toggle,jump,warn,
           {last ? <a class="icon-btn turn next" aria-label={m.backToShelf} title={m.backToShelf} href="#shelf"><LibraryBig size={22}/></a>
             : <button class="icon-btn turn next" aria-label={m.nextPage} onClick={()=>go(number+1)}><ChevronRight/></button>}
         </div>
-        {picture ? <button class="scan-action" aria-label={scan?m.scanRecognizeAria(nativeWord):m.viewOriginal}
+        {picture && !reading ? <button class="scan-action" aria-label={scan?m.scanRecognizeAria(nativeWord):m.viewOriginal}
           onClick={()=>{
             silence()
             setActive(-1)
@@ -358,6 +394,14 @@ export function Reader({entry,ai,book,requested,selected,saved,toggle,jump,warn,
           {[true,false].map(value=><label key={String(value)} class="seg">
             <input type="radio" name="font" checked={serif===value} onChange={()=>{setSerif(value);write('font',value?'serif':'sans')}}/>
             <span><i class={value?'face serif':'face'} aria-hidden="true">Aa</i>{value?m.serif:m.sansSerif}</span>
+          </label>)}
+        </div>
+      </div>
+      <div class="setting">
+        <span class="setting-label" id="speed-label">{m.speed}</span>
+        <div class="segmented" role="radiogroup" aria-labelledby="speed-label">
+          {speeds.map((_,value)=><label key={value} class="seg">
+            <input type="radio" name="speed" checked={pace===value} onChange={()=>{setPace(value);write('speed',String(value))}}/><span>{m.speeds[value]}</span>
           </label>)}
         </div>
       </div>

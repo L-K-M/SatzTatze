@@ -228,6 +228,10 @@ public final class MainActivity extends ComponentActivity {
                     finished(id,false);
             });
         }
+        @JavascriptInterface public void rate(double value) {
+            if (Double.isNaN(value)) return;
+            runOnUiThread(() -> { if (speech!=null) speech.setSpeechRate((float)Math.min(1.5,Math.max(.5,value))); });
+        }
         @JavascriptInterface public void stop() {
             runOnUiThread(() -> { if (speech!=null) speech.stop(); });
         }
