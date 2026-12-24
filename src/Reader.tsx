@@ -286,7 +286,7 @@ export function Reader({entry,ai,book,requested,selected,saved,toggle,jump,warn,
         <button class="bookmark" aria-pressed={!!bookmark} aria-label={m.bookmark} onClick={toggleBookmark}>
           <Bookmark fill={bookmark?'currentColor':'none'}/>{bookmark?m.removeBookmarkMenu:m.addBookmark}
         </button>
-        <a href="#cards" onClick={()=>write('deck',pair.key)}><Layers/>{m.navCards}<DueBadge pair={pair.key}/></a>
+        <a href={'#cards/'+encodeURIComponent(pair.key)}><Layers/>{m.navCards}<DueBadge pair={pair.key}/></a>
         <a href="#saved"><Star/>{m.favorites}</a>
         <button class="font" aria-haspopup="dialog" onClick={()=>setMenu('size')}><Type/>{m.readingSettings}</button>
         <button class="ai-settings" aria-haspopup="dialog" onClick={()=>{setMenu(null);configure()}}><Languages/>{m.translateSettings}</button>

@@ -1,6 +1,4 @@
 import {useEffect,useState} from 'preact/hooks'
-import {read} from './storage'
-import {validPairKey} from './languages'
 import {cardText} from './cardText'
 import {reminder} from './cards'
 
@@ -11,10 +9,8 @@ export function DueBadge({pair}:{pair?:string}){
     async function update(){
       const id=++serial
       clearTimeout(timer)
-      const key=pair??read('deck')
-      if(!validPairKey(key)){setCount(0);return}
       try{
-        const {count,next}=await reminder(key)
+        const {count,next}=await reminder(pair||undefined)
         if(id!==serial)return
         setCount(count)
         if(next)timer=window.setTimeout(update,Math.max(100,Math.min(+next-Date.now(),86400000)))

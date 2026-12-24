@@ -15,7 +15,7 @@ import {AISettings} from './AISettings'
 import {loadConfig,notesKey,settingsKey,invalidate,type Config} from './ai'
 import {syncBack} from './shell'
 import {
-  getLanguageSettings,builtInStoriesAvailable,languageSettingsKey,uiLocale,builtInPair
+  getLanguageSettings,builtInStoriesAvailable,languageSettingsKey,uiLocale,builtInPair,pairFromRoute
 } from './languages'
 import {messages} from './i18n'
 import './style.css'
@@ -236,7 +236,7 @@ function App() {
           jump={value=>{history.replaceState(null,'','#read/'+id+'/'+value);firstLine.current=false;setRoute(location.hash);window.scrollTo(0,0)}}/>
         : <Loading label={m.loadingBook}/> :
       view==='shelf' ? <Library {...{entries,query,setQuery,pick,busy,folder}} ask={setAsk} href={resume} configure={()=>showSettings(true)}/>
-      : view==='cards' ? <Flashcards key={languages.target+languages.native} {...{start,languages,notify}}/>
+      : view==='cards' ? <Flashcards key={languages.target+languages.native+'/'+pairFromRoute(id)} initial={id} {...{start,languages,notify}}/>
       : <Favorites {...{saved,entries,unsave,start,languages}}/>}
     </div>
     {settings && <AISettings config={ai} languages={languages} entry={entry} close={()=>showSettings(false)}

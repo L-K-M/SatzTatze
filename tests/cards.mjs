@@ -142,7 +142,7 @@ try{
   await click('.reader-menu')
   await shown('.reader-tools .due-count')
   assert.equal(await p.locator('.reader-tools .due-count [aria-hidden]').innerText(),'1')
-  await click('.reader-tools a[href="#cards"]')
+  await click('.reader-tools a[href^="#cards"]')
   await shown('.word-row')
   assert.equal(await p.locator('.word-row').count(),1)
   assert.equal(await p.locator('.word-row span').first().getAttribute('lang'),'fr')
