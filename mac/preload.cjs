@@ -6,7 +6,8 @@ contextBridge.exposeInMainWorld('SatzTatzeAudio',{
 ipcRenderer.on('finished',(_,id,ok)=>window.dispatchEvent(new CustomEvent('speechDone',{detail:{id,ok}})))
 ipcRenderer.on('readerCommand',(_,action)=>{
   if(document.querySelector('dialog[open]'))return
-  if(action==='open')document.querySelector('input[type=file]')?.click()
+  if(action==='settings')window.dispatchEvent(new Event('satztatze-settings'))
+  else if(action==='open')document.querySelector('input[type=file]')?.click()
   else if(action==='shelf'||action==='saved'||action==='cards')location.hash=action
   else if(action==='read'&&!document.querySelector('.reader')){
     const resume=document.querySelector('nav a[href^="#read/"]')

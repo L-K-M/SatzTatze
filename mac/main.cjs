@@ -64,7 +64,11 @@ function setMenu(locale) {
   menuLocale=locale
   const en=locale==='en'
   Menu.setApplicationMenu(Menu.buildFromTemplate([
-    {role:'appMenu'},
+    {label:app.name,submenu:[
+      {role:'about'},{type:'separator'},
+      {id:'settings',label:en?'Settings…':'设置…',accelerator:'Cmd+,',click:()=>command('settings')},
+      {type:'separator'},{role:'services'},{type:'separator'},
+      {role:'hide'},{role:'hideOthers'},{role:'unhide'},{type:'separator'},{role:'quit'}]},
     {label:en?'File':'文件',submenu:[
       {id:'open',label:en?'Import EPUB…':'导入 EPUB…',accelerator:'Cmd+O',click:()=>command('open')},
       {type:'separator'},{role:'close'}]},

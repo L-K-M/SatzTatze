@@ -89,6 +89,8 @@ function App() {
     }
     window.addEventListener('storage',storage)
     window.addEventListener('hashchange',onRoute)
+    const openSettings=()=>showSettings(true)
+    window.addEventListener('satztatze-settings',openSettings)
     const importShortcut=(e:KeyboardEvent)=>{
       if((e.ctrlKey||e.metaKey)&&e.key==='o'){e.preventDefault();input.current?.click()}
     }
@@ -97,6 +99,7 @@ function App() {
     return ()=>{
       window.removeEventListener('storage',storage)
       window.removeEventListener('hashchange',onRoute)
+      window.removeEventListener('satztatze-settings',openSettings)
       window.removeEventListener('keydown',importShortcut)
     }
   },[])
