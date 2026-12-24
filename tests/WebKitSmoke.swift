@@ -81,8 +81,9 @@ struct Smoke {
                 let answer = try await view.callAsyncJavaScript("""
                     const one = sel => document.querySelector(sel)
                     async function wait(sel, text="") {
-                      for (let i=0; i<300; i++) {
-                        if(one(sel)?.innerText.includes(text)) return one(sel)
+                      for (const end=Date.now()+15000; Date.now()<end;) {
+                        const found = Array.from(document.querySelectorAll(sel)).find(e=>e.innerText.includes(text))
+                        if(found) return found
                         if(testErrors.length) break
                         await new Promise(r=>setTimeout(r,100))
                       }
