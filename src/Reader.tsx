@@ -163,7 +163,7 @@ export function Reader({entry,ai,book,requested,selected,saved,toggle,jump,warn,
     }
     window.addEventListener('keydown',keydown)
     return ()=>window.removeEventListener('keydown',keydown)
-  },[menu,jump,number,busy])
+  },[menu,jump,number,busy,spreads])
   async function listen(index:number,all=false) {
     const wasPlaying=all?reading:playing===index
     silence()
