@@ -33,7 +33,7 @@ export function oldEpub(title='Alt') {
     'a.html':'<?xml version="1.0" encoding="ISO-8859-1"?><html><body><h1>Über die Straße</h1><p>Er grüßte schön.<a href="#n1"><sup>1</sup></a> Dann ging er<sup><a href="#n2">[2]</a></sup> heim. '+
       'Siehe <a href="b.html#x">Seite 4</a>.</p><table><tr><th>Jahr</th><th>Ort</th></tr><tr><td>1900</td><td>Köln</td></tr></table></body></html>',
     // Declares ISO-8859-1 but is saved as UTF-8, which is a common mistake.
-    'b.html':'<html><head><meta charset="iso-8859-1"></head><body><h1>Größe</h1><p>Zwölf Bäume.</p></body></html>'
+    'b.html':'<html><head><meta charset="iso-8859-1"></head><body><h1>Größe</h1><p>Zwölf<sup><a href="#n3">¹</a></sup> Bäume.<a class="fnanchor" href="#n4">4.</a></p></body></html>'
   }
   return {name:title+'.epub',mimeType:'application/epub+zip',buffer:Buffer.from(zipSync(Object.fromEntries(
     Object.entries(files).map(([k,v])=>[k,k==='a.html'?new Uint8Array(Buffer.from(v,'latin1')):strToU8(v)]))))}
