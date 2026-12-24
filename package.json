@@ -1,6 +1,6 @@
 {
   "name": "satztatze",
-  "version": "1.8.0",
+  "version": "1.8.1",
   "description": "A local EPUB reader for language learning with tap-to-reveal translations in any supported language pair",
   "scripts": {
     "test": "node tests/all.mjs",
