@@ -17,9 +17,11 @@ struct SatzTatzeApp: App {
                         } catch { importFailed = true }
                     }
                 }
-                .alert("无法接收 EPUB", isPresented: $importFailed) {
-                    Button("好", role: .cancel) {}
-                } message: { Text("请检查文件是否已下载，且大小不超过 64 MB。") }
+                .alert(NSLocalizedString("receive_failed_title", comment: "An opened EPUB could not be received"), isPresented: $importFailed) {
+                    Button(NSLocalizedString("ok", comment: "Dismiss"), role: .cancel) {}
+                } message: {
+                    Text(NSLocalizedString("receive_failed_message", comment: "Why receiving failed"))
+                }
                 .background(Color(uiColor: .systemBackground).ignoresSafeArea())
         }
     }
