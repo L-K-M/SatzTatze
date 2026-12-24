@@ -113,8 +113,8 @@ export function Dialog({title,close,closeLabel,variant='sheet',actions,locked,ch
 
   const m=messages()
   const grab = variant==='sheet' ? {onPointerDown:down,onPointerMove:move,onPointerUp:up,onPointerCancel:up} : {}
-  return <dialog ref={ref} aria-labelledby="dialogTitle" aria-busy={locked||undefined}
-    aria-describedby={variant==='progress'?'progressDescription':undefined}
+  return <dialog ref={ref} role={variant==='alert'?'alertdialog':undefined} aria-labelledby="dialogTitle" aria-busy={locked||undefined}
+    aria-describedby={variant==='progress'?'progressDescription':variant==='alert'?'alertDescription':undefined}
     class={(variant==='progress'?'alert progress':variant)+(closing?' closing '+closing:'')}
     onCancel={e=>{e.preventDefault();dismiss()}} onClose={finish}
     onClick={e=>{if(variant!=='progress' && e.target===e.currentTarget) dismiss()}}>
@@ -124,7 +124,7 @@ export function Dialog({title,close,closeLabel,variant='sheet',actions,locked,ch
         <h2 id="dialogTitle">{title}</h2>
         {variant==='sheet' && <button class="icon-btn" aria-label={closeLabel??m.close} disabled={locked} onClick={()=>dismiss()}><X/></button>}
       </header>
-      <div class="panel-body">{children}</div>
+      <div class="panel-body" id={variant==='alert'?'alertDescription':undefined}>{children}</div>
       {actions && <div class="panel-actions">{actions}</div>}
     </div>
   </dialog>

@@ -231,7 +231,7 @@ export function Reader({entry,ai,book,requested,selected,saved,toggle,jump,warn,
         {chapter.translation && <p class="chapter-zh" lang={native.code} dir={native.dir??'ltr'}>{chapter.translation}</p>}
       </header>
       {!scan && recognized ? <p class="hint" role="status"><Pointer size={18}/>{m.hintRecognized(nativeWord)}</p>
-        : !scan && !hinted && <p class="hint"><Pointer size={18}/>{m.hintTap(nativeWord)}</p>}
+        : !scan && !hinted && target.code!==native.code && <p class="hint"><Pointer size={18}/>{m.hintTap(nativeWord)}</p>}
       <div class="passage">
         {(scan?original:page).lines.map((item:Sentence,i:number)=><div class="line" key={i}>
           {item.image && <Picture blob={book.images[item.image]} alt={scan?m.pageAlt(number+1):m.illustrationAlt}/>}

@@ -62,12 +62,19 @@ export function AISettings({config,languages,entry,close,apply}:Props) {
   // edit must not require the key or turn an authenticated server into a keyless one.
   const preserveConfig=config && !readyForAI(config) && !key && provider===config.provider &&
     endpoint===config.endpoint && draft.model===config.model
+  // Name the field an error belongs to, and take the reader there.
+  const wrong=!status?'':status===m.invalidEndpoint?'endpoint':status===m.invalidKey||status===m.missingKey?'key':status===m.missingModel?'model':''
+  const field=(id:string)=>wrong===id?{'aria-invalid':true,'aria-describedby':'ai-status'}:{}
+  function reject(id:string,text:string) {
+    report(text)
+    document.getElementById('ai-'+id)?.focus()
+  }
   async function submit(test:boolean) {
     if(busy)return
     if(on && (test || !preserveConfig)) {
-      if(invalid)return report(invalid)
-      if(missingKey)return report(m.missingKey)
-      if(!draft.model)return report(m.missingModel)
+      if(invalid)return reject(endpoint?'key':'endpoint',invalid)
+      if(missingKey)return reject('key',m.missingKey)
+      if(!draft.model)return reject('model',m.missingModel)
     }
     report('')
     setBusy(test?'test':'save')
@@ -91,7 +98,7 @@ export function AISettings({config,languages,entry,close,apply}:Props) {
     return <option key={code} value={code}>{name===native?name:name+' · '+native}</option>
   }
   return <Dialog title={m.settingsTitle} closeLabel={m.close} locked={busy==='save'} close={()=>{if(busy!=='save')close()}} actions={<>
-    <div class="ai-status" role="status">{status}</div>
+    <div class="ai-status" id="ai-status" role="status">{status}</div>
     {on && <button class="btn tonal ai-test" disabled={!!busy} onClick={()=>submit(true)}>{busy==='test'?m.settingsTesting:m.testConnection}</button>}
     <button class="btn filled ai-save" disabled={!!busy} onClick={()=>submit(false)}>{busy==='save'?m.settingsSaving:m.save}</button>
   </>}>
@@ -142,19 +149,19 @@ export function AISettings({config,languages,entry,close,apply}:Props) {
             </select>
           </label>
           {custom && <label>{m.endpoint}
-            <input id="ai-endpoint" inputMode="url" spellcheck={false} autoCapitalize="off" maxLength={512}
+            <input id="ai-endpoint" {...field('endpoint')} inputMode="url" spellcheck={false} autoCapitalize="off" maxLength={512}
               value={url} placeholder="https://example.com/v1/chat/completions"
               onInput={e=>{setUrl(e.currentTarget.value);resetKey()}}/>
             <small>{m.endpointHelp(allowLoopback)}</small>
           </label>}
           <label>{m.apiKey}{custom?m.apiKeyOptional:''}
-            <input id="ai-key" type="password" maxLength={2048} autoComplete="off" autoCapitalize="off"
+            <input id="ai-key" {...field('key')} type="password" maxLength={2048} autoComplete="off" autoCapitalize="off"
               spellcheck={false} placeholder={keep?m.keyPlaceholderKeep:m.keyPlaceholderPaste} value={key}
               onInput={e=>setKey(e.currentTarget.value)}/>
             <small>{packaged?m.keyHelpPackaged:m.keyHelpWeb}</small>
           </label>
-          {custom && reuse && <button class="btn text link" onClick={resetKey}>{m.removeSavedKey}</button>}
-          <ModelPicker m={m} draft={draft} model={model} choose={id=>{setModel(id);report('')}}
+          {custom && reuse && <button class="btn text link" onClick={()=>{resetKey();report(m.removeKeyOnSave)}}>{m.removeSavedKey}</button>}
+          <ModelPicker m={m} draft={draft} model={model} field={field('model')} choose={id=>{setModel(id);report('')}}
             invalid={invalid || (missingKey && provider!=='venice'?m.keyFirstForModels:'')}/>
           {entry && <details>
             <summary>{m.notesSummary}</summary>
