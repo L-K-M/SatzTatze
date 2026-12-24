@@ -3,13 +3,13 @@ import {ArrowRight,BookOpen,Check,ChevronRight,CircleHelp,Download,FileText,Uplo
 import {type Grade} from 'ts-fsrs'
 import {say,stop} from './audio'
 import {Dialog,Loading,enterSubmits,type Note} from './common'
-import {makePair,validPairKey,uiLocale,languageName,type LanguageSettings,type Pair} from './languages'
+import {makePair,pairFromRoute,uiLocale,languageName,type LanguageSettings,type Pair} from './languages'
 import {read,write} from './storage'
 import {Example} from './Words'
 import {exchangesFiles} from './folders'
 import {messages} from './i18n'
 import {cardText} from './cardText'
-import {CardChanged,ankiNotes,exportCards,importCards,getDeck,saveCard,removeCard,restoreCard,reviewCard,known,preview,dueCards,grades,roundSize,type WordCard} from './cards'
+import {CardChanged,ankiNotes,exportCards,importCards,deckDue,getDeck,saveCard,removeCard,restoreCard,reviewCard,known,preview,dueCards,grades,roundSize,type WordCard} from './cards'
 import {Trail} from './Trail'
 import {chime,prepareSound,hush,soundOn} from './chimes'
 import './cards.css'
@@ -17,7 +17,8 @@ import './cards.css'
 type Notify=(text:string,action?:Note['action'])=>void
 type Deck=Awaited<ReturnType<typeof getDeck>>
 type Round={queue:WordCard[];index:number;free:boolean;initial:number}
-type Props={languages:LanguageSettings;start:string;notify:Notify}
+type Decks=Map<string,number>
+type Props={languages:LanguageSettings;start:string;notify:Notify;initial:string}
 
 function pairLabel(key:string){
   const [a,b]=key.split('>')
@@ -43,10 +44,12 @@ function stamp(time:number,now:number){
   return format.format(date)
 }
 
-export function Flashcards({languages,start,notify}:Props){
+export function Flashcards({languages,start,notify,initial}:Props){
   const last=read('deck')
   const fallback=makePair(languages.target,languages.native).key
-  const [key,select]=useState(validPairKey(last)?last:fallback)
+  const chosen=pairFromRoute(initial)
+  const [key,select]=useState(chosen||(pairFromRoute(last)||fallback))
+  const [decks,setDecks]=useState<Decks>()
   const [sound,setSound]=useState(soundOn)
   const [help,showHelp]=useState(false)
   function toggle(){
@@ -55,6 +58,22 @@ export function Flashcards({languages,start,notify}:Props){
     if(sound)hush()
     else {prepareSound();chime('save')}
   }
+  async function reloadDecks() {
+    const list=await deckDue()
+    setDecks(list)
+    return list
+  }
+  useEffect(()=>{
+    let alive=true
+    reloadDecks().then(list=>{
+      if(alive&&!chosen&&!list.has(key)&&list.size) {
+        const pick=[...list].find(([,due])=>due>0)?.[0]??list.keys().next().value
+        if(pick)select(pick)
+      }
+    }).catch(()=>{if(alive)setDecks(new Map())})
+    return ()=>{alive=false}
+  },[])
+  useEffect(()=>{write('deck',key)},[key])
   const t=cardText(),m=messages()
   return <main class="screen flashcards">
     <header class="screen-head">
@@ -64,14 +83,16 @@ export function Flashcards({languages,start,notify}:Props){
       </button>
       <button class="icon-btn" aria-label={t.help} title={t.help} onClick={()=>showHelp(true)}><CircleHelp/></button>
     </header>
-    <DeckView key={key} deckKey={key} choose={value=>{write('deck',value);select(value)}} start={start} notify={notify}/>
+    {decks ? <DeckView key={key} deckKey={key} decks={decks} reloadDecks={reloadDecks} choose={value=>{history.replaceState(null,'','#cards/'+encodeURIComponent(value));select(value)}} start={start} notify={notify}/> :
+      <Loading label={m.navCards}/>}
     {help && <Dialog title={t.help} close={()=>showHelp(false)}>
       <div class="card-help">{t.instructions.map(s=><p key={s}>{s}</p>)}</div>
     </Dialog>}
   </main>
 }
 
-function DeckView({deckKey,choose,start,notify}:{deckKey:string;choose:(value:string)=>void;start:string;notify:Notify}){
+function DeckView({deckKey,decks,reloadDecks,choose,start,notify}:{deckKey:string;decks:Decks;reloadDecks:()=>Promise<Decks>;
+  choose:(value:string)=>void;start:string;notify:Notify}){
   const [source,native]=deckKey.split('>')
   const pair=makePair(source,native)
   const [deck,setDeck]=useState<Deck>()
@@ -85,7 +106,7 @@ function DeckView({deckKey,choose,start,notify}:{deckKey:string;choose:(value:st
     const id=++serial.current
     try{
       const data=await getDeck(deckKey)
-      if(id===serial.current){setDeck(data);setNow(Date.now());setFailed(false)}
+      if(id===serial.current){setDeck(data);setNow(Date.now());setFailed(false);void reloadDecks().catch(()=>{})}
     }catch{if(id===serial.current)setFailed(true)}
   }
   useEffect(()=>{
@@ -123,7 +144,7 @@ function DeckView({deckKey,choose,start,notify}:{deckKey:string;choose:(value:st
   const current=round?.queue[round.index]
   const finished=!!round&&!current
   const levelUp=round && !round.free && Math.floor(round.initial/roundSize)<Math.floor(paws/roundSize)
-  const options=Array.from(new Set([deckKey,...pairs]))
+  const options=Array.from(new Set([deckKey,...decks.keys()]))
   function begin(free=false){
     prepareSound()
     const queue=free?cards.slice():due
@@ -174,7 +195,7 @@ function DeckView({deckKey,choose,start,notify}:{deckKey:string;choose:(value:st
       <div class="deck-summary">
         <div>
           {options.length>1?<select aria-label={t.deck} value={deckKey} onChange={e=>choose(e.currentTarget.value)}>
-            {options.map(value=><option key={value} value={value}>{pairLabel(value)}</option>)}
+            {options.map(value=><option key={value} value={value}>{pairLabel(value)}{decks.get(value)?` · ${t.due(decks.get(value)!)}`:''}</option>)}
           </select>:<p class="pair-name">{pairLabel(deckKey)}</p>}
           <h2>{!cards.length?t.first:due.length?t.due(due.length):t.ready}</h2>
           {!cards.length?<p>{t.intro}</p>:!due.length&&<p>{t.next(stamp(next,now))}</p>}

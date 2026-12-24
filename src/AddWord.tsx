@@ -8,7 +8,6 @@ import {languageName,uiLocale,type Pair} from './languages'
 import {readyForAI,suggestWord,type Config} from './ai'
 import {offlineSupported,translate} from './translate'
 import {CardChanged,wordKeys,keyFor,saveCard,splitWords} from './cards'
-import {write} from './storage'
 import {chime,prepareSound} from './chimes'
 
 type Props={pair:Pair;entry:Entry;item:Sentence;ai:Config|null;silence:()=>void}
@@ -21,11 +20,10 @@ export function AddWord(props:Props){
     <button class="chip add-word" aria-haspopup="dialog" onClick={()=>{props.silence();setOpen(true)}}>
       <Plus size={18}/>{t.add}
     </button>
-    {added && <a class="chip to-cards" href="#cards"><Check size={17}/>{t.saved}</a>}
+    {added && <a class="chip to-cards" href={'#cards/'+encodeURIComponent(props.pair.key)}><Check size={17}/>{t.saved}</a>}
     {open && <WordPicker {...props} close={()=>setOpen(false)} saved={()=>{
       setAdded(true)
       setOpen(false)
-      write('deck',props.pair.key)
     }}/>}
   </>
 }
@@ -93,7 +91,7 @@ function WordPicker({pair,item,entry,ai,close,saved}:Props & {close:()=>void;sav
         <input id="card-word" required maxLength={120} lang={target.code} dir={target.dir??'ltr'} value={word}
           onInput={e=>choose(e.currentTarget.value)}/>
       </label>
-      {duplicate?<p role="status">{t.duplicate} <a class="card-link" href="#cards" onClick={()=>write('deck',pair.key)}>{m.navCards}</a></p>:<>
+      {duplicate?<p role="status">{t.duplicate} <a class="card-link" href={'#cards/'+encodeURIComponent(pair.key)}>{m.navCards}</a></p>:<>
         <label>{t.meaning} · {languageName(native.code,uiLocale())}
           <textarea id="card-meaning" required maxLength={500} rows={3} lang={native.code} dir={native.dir??'ltr'} value={meaning}
             enterkeyhint="done" onKeyDown={enterSubmits}

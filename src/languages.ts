@@ -225,6 +225,10 @@ export function validPairKey(value:unknown):value is string {
   return !!target && !!native && target!==native && language(target)?.code===target && language(native)?.code===native
 }
 
+export function pairFromRoute(value?:string|null) {
+  try {const pair=decodeURIComponent(value??'');return validPairKey(pair)?pair:''}catch {return ''}
+}
+
 export function builtInStoriesAvailable(settings:LanguageSettings):boolean {
   const target=language(settings.target)
   const native=language(settings.native)
