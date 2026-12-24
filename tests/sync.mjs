@@ -10,7 +10,11 @@ const folder=new Map(),inbox=new Map(),errors=[],reads=[]
 const stamps=new WeakMap()
 let clock=Date.now()-3600000
 const stamp=data=>{if(!stamps.has(data))stamps.set(data,String(clock+=1000));return stamps.get(data)}
-const book=epub('Im Park','Wir liefen zur Bank. Dort setzten wir uns hin.')
+const noise=new Uint8Array(300000)
+let seed=0x12345678
+for(let i=0;i<noise.length;i++){seed^=seed<<13;seed^=seed>>>17;seed^=seed<<5;noise[i]=seed&255}
+const book=epub('Im Park','Wir liefen zur Bank. Dort setzten wir uns hin.',undefined,{'OPS/noise.bin':noise})
+assert.ok(book.buffer.length>262144)
 folder.set('Park.epub',book.buffer)
 const answer='我们跑向长椅。'
 const note='狐狸叫 Finn。'

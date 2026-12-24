@@ -104,7 +104,9 @@ export async function readFile(item:Item,inbox=false) {
     if(data===undefined)throw Error()
     const raw=atob(data)
     if(!raw.length)break
-    parts.push(Uint8Array.from(raw,v=>v.charCodeAt(0)))
+    const bytes=new Uint8Array(raw.length)
+    for(let i=0;i<raw.length;i++)bytes[i]=raw.charCodeAt(i)
+    parts.push(bytes)
     offset+=raw.length
     if(offset>limit)throw Error()
     if(!size&&raw.length<chunk)break

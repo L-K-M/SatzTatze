@@ -2,7 +2,7 @@ import {zipSync,strToU8} from 'fflate'
 import {readFileSync} from 'node:fs'
 import sharp from 'sharp'
 
-export function epub(title,body,language) {
+export function epub(title,body,language,extra={}) {
   const files={
     mimetype:'application/epub+zip',
     'META-INF/container.xml':'<container><rootfiles><rootfile full-path="OPS/package.opf"/></rootfiles></container>',
@@ -19,6 +19,7 @@ export function epub(title,body,language) {
   }
   return {name:title+'.epub',mimeType:'application/epub+zip',buffer:Buffer.from(zipSync({
     ...Object.fromEntries(Object.entries(files).map(([k,v])=>[k,strToU8(v)])),
+    ...extra,
     'OPS/img/a.png':readFileSync('public/icons/192.png')
   }))}
 }
