@@ -19,7 +19,8 @@ try {
   }
   execFileSync('iconutil',['-c','icns',icon+'.iconset'])
   const identity=process.env.SIGN_IDENTITY
-  if(!identity) throw Error('Set SIGN_IDENTITY to the Apple Development identity')
+  const unsigned=process.argv.includes('--unsigned')
+  if(!unsigned && !identity) throw Error('Set SIGN_IDENTITY to the Apple Development identity')
   const paths=await packager({dir:src, out:resolve('artifacts'),tmpdir:scratch,
     name:'SatzTatze',platform:'darwin',arch:'arm64',icon:icon+'.icns',
     appBundleId:'ch.lkmc.satztatze',appCategoryType:'public.app-category.education',
@@ -27,8 +28,8 @@ try {
     extendInfo:{CFBundleDocumentTypes:[{CFBundleTypeName:'EPUB',CFBundleTypeRole:'Viewer',LSHandlerRank:'Alternate',
       LSItemContentTypes:['org.idpf.epub-container'],CFBundleTypeExtensions:['epub']}]},
     overwrite:true,prune:false,asar:true,electronVersion,
-    osxSign:{identity,preAutoEntitlements:false,preEmbedProvisioningProfile:false}})
+    osxSign:unsigned?false:{identity,preAutoEntitlements:false,preEmbedProvisioningProfile:false}})
   const app=join(paths[0],'SatzTatze.app')
-  execFileSync('codesign',['--verify','--deep','--strict',app])
+  if(!unsigned) execFileSync('codesign',['--verify','--deep','--strict',app])
   console.log(app)
 } finally {rmSync(scratch,{recursive:true,force:true})}
