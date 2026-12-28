@@ -47,7 +47,13 @@ export function say(text:string,lang:string) {
       else reject(Error('voice'))
     }
     const timer = setTimeout(()=>done(false),90000)
-    cancel = () => { resolve(false); done(true) }
+    cancel = () => {
+      if(id !== sequence) return
+      sequence++
+      cancel = undefined
+      clearTimeout(timer)
+      resolve(false)
+    }
     if(window.SatzTatzeAudio) {
       window.speechFinished = (token,ok)=> { if(id===token) done(ok) }
       window.SatzTatzeAudio.rate?.(speeds[speed()])
