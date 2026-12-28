@@ -42,10 +42,10 @@ export function spreads(book:Book,pages:Page[],frame:Frame|null):Spread[] {
 // Turning a page creates a new reader. Keep the last result, since a novel has
 // thousands of pages and the frame rarely changes.
 let cached:{book:Book;key:string;pages:Page[];spreads:Spread[]}|undefined
-export function layout(book:Book,frame:Frame|null) {
+export function layout(book:Book,frame:Frame|null,stable?:Page[]) {
   const key=JSON.stringify(frame)
   if(cached?.book!==book || cached.key!==key) {
-    const pages=cached?.book===book?cached.pages:paginate(book)
+    const pages=cached?.book===book?cached.pages:(stable??paginate(book))
     cached={book,key,pages,spreads:spreads(book,pages,frame)}
   }
   return cached

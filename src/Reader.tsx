@@ -1,6 +1,6 @@
 import {useState,useEffect,useLayoutEffect,useRef,useMemo} from 'preact/hooks'
 import {Layers, List, Search, Undo2, Star, Type, Play, Square, ChevronRight, ChevronLeft, Pointer, LibraryBig, Languages, Bookmark, MonitorSmartphone, ScanText, Image as ImageIcon} from 'lucide-preact'
-import {savedKey as makeSavedKey, bookmarkKey as makeBookmarkKey, type Book, type Entry, type Sentence, type Saved} from './books'
+import {savedKey as makeSavedKey, bookmarkKey as makeBookmarkKey, paginate, type Book, type Entry, type Page, type Sentence, type Saved} from './books'
 import {Words,useLearning} from './Words'
 import {DueBadge} from './DueBadge'
 import {Answer} from './Answer'
@@ -60,7 +60,27 @@ let origin:{book:string;page:number;turns:number}|null=null
 // The search result to show on the page that opens next.
 let arrival:{page:number;index:number;query:string}|null=null
 
-export function Reader({entry,ai,book,requested,selected,saved,toggle,jump,warn,configure,languages}:Props) {
+export function Reader(props:Props) {
+  const pages=useMemo(()=>paginate(props.book),[props.book])
+  if(!pages.length)return <BrokenBook entry={props.entry}/>
+  return <ReaderContent {...props} pages={pages}/>
+}
+
+function BrokenBook({entry}:{entry:Entry}) {
+  const m=messages()
+  return <main class="reader broken-book" aria-label={entry.title}>
+    <div class="empty">
+      <img class="empty-art" src="./fox.svg" alt=""/>
+      <h1 tabIndex={-1}>{entry.title}</h1>
+      <p>{m.bookEmptyError}</p>
+      <a class="btn filled" href="#shelf"><LibraryBig size={20}/>{m.backToShelf}</a>
+    </div>
+  </main>
+}
+
+type ContentProps=Props&{pages:Page[]}
+
+function ReaderContent({entry,ai,book,requested,selected,saved,toggle,jump,warn,configure,languages,pages:stablePages}:ContentProps) {
   const m=messages()
   const ui=uiLocale(languages)
   const pair=bookPair(entry,languages)
@@ -77,7 +97,7 @@ export function Reader({entry,ai,book,requested,selected,saved,toggle,jump,warn,
   const [room,setRoom]=useState(measure)
   // The illustrated stories keep their five sentences to a page.
   const frame=useMemo<Frame|null>(()=>entry.imported && room ? {...room,level:size} : null,[entry,room,size])
-  const {pages,spreads}=layout(book,frame)
+  const {pages,spreads}=layout(book,frame,stablePages)
   const wanted = Math.max(0,Math.min(requested,pages.length-1))
   // `number` counts spreads. `wanted` and `start` are pages, which is what gets stored.
   const spreadOf=(page:number)=>{
