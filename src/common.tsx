@@ -12,12 +12,16 @@ export function Picture({blob,alt=''}:{blob?:Blob;alt?:string}) {
     setUrl(next)
     return ()=>URL.revokeObjectURL(next)
   },[blob])
-  return url ? <img src={url} alt={alt} /> : null
+  return url ? <img src={url} alt={alt} loading="lazy" decoding="async" /> : null
 }
 
-const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches
+const reducedQuery = matchMedia('(prefers-reduced-motion: reduce)')
+const reduced = () => reducedQuery.matches
 // Sheets dock to the bottom edge below this width and can be dragged down to close.
-const docked = () => matchMedia('(max-width: 839px)').matches
+// Cache the MediaQueryList: matchMedia allocates a new object on every call, and
+// docked() runs on every pointerdown on a sheet header.
+const dockedQuery = matchMedia('(max-width: 839px)')
+const docked = () => dockedQuery.matches
 
 type DialogProps = {
   title: string
