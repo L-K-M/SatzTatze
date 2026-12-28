@@ -551,11 +551,14 @@ dialog.closing::backdrop{animation:fade-out 190ms var(--effects) both}
 /* EPUB titles can be longer than the screen. Keep the complete title
    scrollable without pushing out the tools or confirmation buttons. */
 .panel-head h2{flex:1;min-width:0;max-height:24vh;max-height:24dvh;overflow:auto;overscroll-behavior:contain}
+.panel-body-wrap{position:relative;display:flex;flex-direction:column;min-height:0;flex:1 1 auto}
 .panel-body{overflow:auto;overscroll-behavior:contain;min-height:0;flex:1 1 auto}
+.scroll-cue{position:absolute;z-index:2;left:0;right:0;bottom:0;height:36px;pointer-events:none;
+  background:linear-gradient(to bottom,transparent,color-mix(in srgb,var(--dialog-surface) 70%,transparent) 48%,var(--dialog-surface))}
 .panel-body p{line-height:1.6}
 
 dialog.sheet{margin:auto auto 0;width:min(100%,640px);max-height:min(88vh,calc(100% - var(--inset-top) - 24px));max-height:min(88dvh,calc(100% - var(--inset-top) - 24px));
-  border-radius:var(--shape-xl) var(--shape-xl) 0 0;background:var(--surface-low);padding-bottom:var(--inset-bottom);
+  --dialog-surface:var(--surface-low);border-radius:var(--shape-xl) var(--shape-xl) 0 0;background:var(--dialog-surface);padding-bottom:var(--inset-bottom);
   animation:sheet-in 420ms var(--decelerate) backwards;transition:transform 260ms var(--decelerate)}
 dialog.sheet{transform-origin:50% 100%}
 dialog.dragging{transition:none!important}
@@ -575,13 +578,13 @@ dialog.sheet.closing.dragged{animation:none;transition:transform 190ms var(--acc
 .sheet .panel-body{padding:8px 24px 24px}
 
 dialog.alert{width:min(calc(100% - 48px),400px);min-width:min(280px,calc(100% - 32px));max-height:calc(100% - 48px);border-radius:var(--shape-xl);
-  background:var(--surface-high);animation:alert-in 360ms var(--spring) backwards;transition:transform 200ms var(--decelerate)}
+  --dialog-surface:var(--surface-high);background:var(--dialog-surface);animation:alert-in 360ms var(--spring) backwards;transition:transform 200ms var(--decelerate)}
 dialog.alert.closing{animation:alert-out 160ms var(--accelerate) both}
 .alert .panel-head{padding:24px 24px 0}
 .alert .panel-head h2{font:var(--headline-s);font-size:1.375rem}
 .alert .panel-body{padding:16px 24px 0;color:var(--on-surface-variant)}
 dialog.progress{inset:50% auto auto 50%;margin:0;translate:-50% -50%;width:min(calc(100% - 40px),352px);
-  background:var(--surface-lowest);animation:fade 140ms var(--effects) backwards;transition-property:none}
+  --dialog-surface:var(--surface-lowest);background:var(--dialog-surface);animation:fade 140ms var(--effects) backwards;transition-property:none}
 .progress .panel-head{gap:12px}
 .progress .panel-head::before{content:'';flex:none;width:32px;height:32px;background:center/contain no-repeat url(/fox.svg)}
 .progress .panel-head h2{font-size:1.1875rem;text-wrap:balance}
@@ -599,7 +602,7 @@ dialog.progress{inset:50% auto auto 50%;margin:0;translate:-50% -50%;width:min(c
 
 @media(min-width:840px){
   dialog.sheet{margin:auto;width:min(calc(100% - 48px),560px);max-height:min(80vh,760px);border-radius:var(--shape-xl);padding-bottom:0;
-    background:var(--surface-high);animation:alert-in 360ms var(--spring) backwards;transform-origin:50% 50%}
+    --dialog-surface:var(--surface-high);background:var(--dialog-surface);animation:alert-in 360ms var(--spring) backwards;transform-origin:50% 50%}
   dialog.sheet.closing.animated{animation:alert-out 160ms var(--accelerate) both}
   .sheet .panel-head{padding:20px 12px 4px 24px;cursor:auto;touch-action:auto}
   .handle{display:none}
