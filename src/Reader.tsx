@@ -379,7 +379,7 @@ export function Reader({entry,ai,book,requested,selected,saved,toggle,jump,warn,
   },[recognized,mode])
   function answer(item:Sentence,i:number) {
     return <Answer key={key+'/'+pair.key} {...{entry,chapter,item,ai,pair}} tapped={tapped.current} saved={star}
-      silence={silence} playing={playing===i} listen={()=>listen(i)} inline={!scan}
+      silence={silence} playing={playing===i} listen={()=>listen(i)} inline={!scan} settings={configure}
       save={(translation,origin)=>toggle(star??{key:makeSavedKey(book.id,...place(i),false,pair.key),book:book.id,page:place(i)[0],index:place(i)[1],text:item.text,translation,origin,pair:pair.key,date:Date.now()})}/>
   }
   // A control can replace the element that was clicked before the page's own

@@ -11,11 +11,13 @@ import {messages} from './i18n'
 type Props={
   entry:Entry; chapter:Chapter; item:Sentence; ai:Config|null; pair:Pair; tapped:boolean; inline:boolean
   silence:()=>void; saved?:Saved; playing:boolean; listen:()=>void; save:(text:string,origin:Saved['origin'])=>void
+  // Opens the translation settings, where a pair without an offline model can be helped.
+  settings:()=>void
 }
 
 // Keep one answer stable for as long as it is open. A late response populates
 // the cache in lesson() and can be used on the next tap.
-export function Answer({entry,chapter,item,ai,pair,tapped,saved,playing,listen,save,inline,silence}:Props) {
+export function Answer({entry,chapter,item,ai,pair,tapped,saved,playing,listen,save,inline,silence,settings}:Props) {
   const m=messages()
   const ui=uiLocale(getLanguageSettings())
   const bubble=useRef<HTMLDivElement>(null)
@@ -101,12 +103,14 @@ export function Answer({entry,chapter,item,ai,pair,tapped,saved,playing,listen,s
   const label=answer.origin==='ai'?m.labelAi:ai?m.labelOffline:m.labelMachine
   const native=pair.native
   const listenLabel=playing?m.stopPlayback:m.listenIn(languageName(pair.target.code,ui))
+  const toSettings=<button class="btn filled to-settings" onClick={settings}>{m.translateSettings}</button>
   return <div ref={bubble} class="answer">
     <div class="meaning" aria-live="polite">
       {sameLanguage ? <span class="answer-error">{m.sameLanguageNote}</span>
-        : problem ? (problem==='unsupported'
-        ? <span class="answer-error">{m.offlineUnsupported}</span>
-        : problem==='missingKey'?<span class="answer-error">{m.reenterKeyNote}</span>
+        : problem ? (problem==='unsupported' || problem==='missingKey'
+        // The way out of this notice is the settings sheet. Offer it here.
+        ? <><span class="answer-error">{problem==='unsupported'?m.offlineUnsupported:m.reenterKeyNote}</span>
+            {toSettings}</>
         : <span class="answer-error">{m.translateFailed}
             <button class="btn text retry" onClick={()=>{setProblem('');setSlow(false);setRetry(retry+1)}}><RefreshCw size={18}/>{m.retry}</button>
           </span>)
@@ -131,7 +135,7 @@ export function Answer({entry,chapter,item,ai,pair,tapped,saved,playing,listen,s
       </button>}
     </div>}
     {(ai || explanation) && open && <div class="explanation">
-      <div role="status">{explainFailed && ai && !readyForAI(ai) ? <span class="answer-error">{m.reenterKeyNote}</span>
+      <div role="status">{explainFailed && ai && !readyForAI(ai) ? <>{m.reenterKeyNote}{toSettings}</>
         : explainFailed ? <>{m.explainFailed}
           <button class="btn text link" onClick={()=>tryAgain(attempt+1)}>{m.tryAgain}</button></>
         : explanation ? <span class="explained" lang={native.code} dir={native.dir??'ltr'}>{explanation}</span>
