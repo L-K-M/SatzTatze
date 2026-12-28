@@ -170,6 +170,19 @@ The sync test in `npm test` connects two independent browser profiles to a simul
 
 Run `tests/webkit.sh` on macOS to check the native inbox and folder access, bundled iOS resource handler, illustrated EPUB import, translation and saved sentences in a temporary WebKit profile. Use `BUILD_TMP` to override the system temporary directory. Set `CHECK_PUBLIC_MODELS=1` to also exercise the Swift network bridge with the public Venice text catalog without a key. The native Files picker, Share sheet, iCloud delivery and read-aloud controls still need testing on physical devices.
 
+## Release builds
+
+Pull requests and manual runs build the website, the Android release APK and
+the Apple silicon app. They also compile the iOS app for the simulator.
+A `vX.Y.Z` tag on main must match the web, Android and iOS versions.
+It stages the web archive, unsigned APK, unsigned Mac archive and SHA-256
+checksums in a new draft. To retry, select the same tag in **Release packages**.
+
+Use `npm run mac -- --unsigned` only for packaging checks. The regular Mac
+build still requires a signing identity. Sign and verify the native apps,
+replace the unsigned files and regenerate checksums before publishing.
+The iOS check produces no device download.
+
 ## License
 
 The original SatzTatze code is released under [the Unlicense](LICENSE). Third-party components retain their own licenses. See the [notices](public/notices/NOTICE.txt) and [license files](public/notices/) for the translation and recognition engines, models, fonts and libraries.
