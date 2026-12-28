@@ -149,12 +149,34 @@ export function enterSubmits(e:KeyboardEvent & {currentTarget:HTMLTextAreaElemen
 export type Note = {id:number; text:string; passing?:boolean; action?:{label:string; run:()=>void}}
 
 export function Snackbar({note,dismiss}:{note:Note;dismiss:()=>void}) {
+  const ref = useRef<HTMLDivElement>(null)
   useEffect(()=>{
-    const timer = setTimeout(dismiss, note.action ? 8000 : 5000)
-    return ()=>clearTimeout(timer)
+    // WCAG 2.2.1: the timer pauses while the notice is hovered or focused and
+    // while the tab is hidden, and an actionable notice gets more time.
+    let left = note.action ? 12000 : 5000
+    let start = Date.now(), timer: number|undefined, paused = false
+    const arm = () => { start = Date.now(); timer = window.setTimeout(dismiss, left) }
+    const pause = () => { if (paused || left<=0) return; paused = true; clearTimeout(timer); left -= Date.now()-start }
+    const resume = () => { if (!paused) return; paused = false; if (left<=0) return dismiss(); arm() }
+    arm()
+    const el = ref.current
+    const visibility = () => document.hidden ? pause() : resume()
+    el?.addEventListener('pointerenter',pause)
+    el?.addEventListener('pointerleave',resume)
+    el?.addEventListener('focusin',pause)
+    el?.addEventListener('focusout',resume)
+    document.addEventListener('visibilitychange',visibility)
+    return ()=>{
+      clearTimeout(timer)
+      el?.removeEventListener('pointerenter',pause)
+      el?.removeEventListener('pointerleave',resume)
+      el?.removeEventListener('focusin',pause)
+      el?.removeEventListener('focusout',resume)
+      document.removeEventListener('visibilitychange',visibility)
+    }
   },[note.id])
   const m=messages()
-  return <div class="snackbar" role="status" key={note.id}>
+  return <div ref={ref} class="snackbar" role="status" key={note.id}>
     <span class="snackbar-text">{note.text}</span>
     {note.action && <button class="btn text" onClick={()=>{note.action!.run();dismiss()}}>{note.action.label}</button>}
     <button class="icon-btn" aria-label={m.closeNotice} onClick={dismiss}><X size={20}/></button>
