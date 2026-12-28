@@ -4,7 +4,9 @@ The reader should let a learner follow a story, understand one sentence and imme
 
 ## Status: implemented but not merged
 
-Last checked 2026-12-28 against `origin/main` `376a5c1`. Every PR below was open and mergeable, with no reviews, comments or checks. Do not reimplement these entries while their PRs are open. “Open” is not “done”: review, device verification and merge are still required. The rows #47 to #67 were checked at 18:25 UTC on 2026-12-24; #59 and #62 were closed as duplicates of #16 and #35.
+**Historical snapshot (2026-12-24):** Last checked 2026-12-24 16:15 UTC against `origin/main` `146562b`, and at 16:33 UTC for the last 18 rows and #63. Every PR below (rows #12–#67) was open and mergeable, with no reviews, comments or checks at that time. Do not reimplement these entries while their PRs are open. “Open” is not “done”: review, device verification and merge are still required. The rows #47 to #67 were checked at 18:25 UTC; #59 and #62 were closed as duplicates of #16 and #35. Some of these PRs may have since been merged or closed; check each PR's current state before acting on these rows.
+
+**New rows (2026-12-28):** PRs #71–#74 were added by a separate review on 2026-12-28 against `origin/main` `376a5c1`. Their open/mergeable status has not been independently verified; check each PR's current state.
 
 | PR | Implemented work | Verification and remaining limits |
 |---|---|---|
