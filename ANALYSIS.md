@@ -8,6 +8,8 @@ The reader should let a learner follow a story, understand one sentence and imme
 
 **New rows (2026-12-28):** PRs #71–#74 were added by a separate review on 2026-12-28 against `origin/main` `376a5c1`. Their open/mergeable status has not been independently verified; check each PR's current state.
 
+**More rows (2026-12-28, mistral-large-4):** PRs #76, #77, #79, #80, #81 were opened on 2026-12-28 against `origin/main` `a8a1f75`. #77 duplicates #72 (same one-line `typecheck` script) — merge either. #80 touches `src/common.tsx` like #75, in a different region.
+
 | PR | Implemented work | Verification and remaining limits |
 |---|---|---|
 | [#12](https://github.com/L-K-M/SatzTatze/pull/12) | Indexed base64 decoding | Build and full tests passed. The audit measured 354–531 ms for 8 MiB with the old mapper versus 11–15 ms with the indexed loop. |
@@ -63,6 +65,11 @@ The reader should let a learner follow a story, understand one sentence and imme
 | [#72](https://github.com/L-K-M/SatzTatze/pull/72) | Add `typecheck` script to package.json | Standalone `tsc --noEmit` script so agents and CI can find it. Addresses a small fix listed below. |
 | [#73](https://github.com/L-K-M/SatzTatze/pull/73) | Fix bookmark button aria-label to match visible text | The bookmark button showed "Add bookmark"/"Remove bookmark" but had static aria-label "Bookmark". Now matches visible text. Addresses part of "Finish screen reader and keyboard support". |
 | [#74](https://github.com/L-K-M/SatzTatze/pull/74) | Add aria-controls to sentence buttons | Sentence button had aria-expanded but no aria-controls. Answer bubble gets an id and the button references it. Addresses part of "Finish screen reader and keyboard support". |
+| [#76](https://github.com/L-K-M/SatzTatze/pull/76) | PWA metadata: description in `index.html` and the manifest, `apple-mobile-web-app-*` tags | Build and new `tests/meta.mjs` passed; `web_android` CI green. Addresses a small fix listed below. |
+| [#77](https://github.com/L-K-M/SatzTatze/pull/77) | Add `"typecheck": "tsc --noEmit"` script | `npm run typecheck` passed; `web_android` CI green. Duplicate of #72. |
+| [#79](https://github.com/L-K-M/SatzTatze/pull/79) | `scripts/models.mjs` clears stale files in `public/models`, `public/engine`, `public/ocr` | Planted stale files removed, pinned sets intact, build passed; `web_android` CI green. Addresses the operations item below. |
+| [#80](https://github.com/L-K-M/SatzTatze/pull/80) | Snackbar timer pauses on hover/focus/hidden tab; 12 s with an action (WCAG 2.2.1) | Build, new `tests/snackbar.mjs` and `tests/dialogs.mjs` passed. Addresses a small fix listed below. |
+| [#81](https://github.com/L-K-M/SatzTatze/pull/81) | Tap hint hidden while an answer bubble is open | Build, new `tests/hint.mjs`, `tests/reader.mjs`, `tests/lessons.mjs` passed; `web_android` CI green. Settles "Make the first-launch hint match the sample state". |
 
 Overlaps to resolve before merging: **#45** covers the same Android ground as **#38**, **#40** and **#44**
 (stream reuse, picker rejection, intent recreation) and adds the inbox directory, the provider MIME type
@@ -123,7 +130,7 @@ At 390 px, especially 320 px, speaker and star targets squeeze meaning text into
 
 ### Make the first-launch hint match the sample state
 
-A fresh install can open with sentence index 1 already translated while the hint still says “Tap a sentence for 中文; tap again to hide”. Suppress the hint when an answer is open, start with sentence 0, or acknowledge the open example.
+Settled by [#81](https://github.com/L-K-M/SatzTatze/pull/81) (open): the hint is now suppressed whenever an answer is open, which covers the fresh-install case where sentence index 1 opens translated. The alternatives (start with sentence 0, acknowledge the open example) were not taken.
 
 ### Simplify read-aloud cancellation
 
@@ -447,13 +454,12 @@ every asset, if update latency ever matters.
 
 ### Small fixes worth one PR each
 - `src/main.tsx`: a successful import always ends on the shelf, also for ⌘O or a drop while reading. Stay on the page in view and keep the snackbar; `tests/reader.mjs` expects the shelf after an import through the file picker.
-- `index.html` and `public/manifest.webmanifest`: no description and no `apple-mobile-web-app-*` meta tags; `apple-touch-icon` points at the 192 px icon.
-- `package.json`: there is no `typecheck` script; `tsc --noEmit` runs only inside `npm run build`. Add `"typecheck": "tsc --noEmit"` so agents and CI find it.
+- ~~`index.html` and `public/manifest.webmanifest`: no description and no `apple-mobile-web-app-*` meta tags~~ Settled by [#76](https://github.com/L-K-M/SatzTatze/pull/76) (open): description in the document and manifest, Apple home-screen tags added, `tests/meta.mjs` checks them. `apple-touch-icon` still points at the 192 px icon.
+- ~~`package.json`: no `typecheck` script~~ Settled by [#77](https://github.com/L-K-M/SatzTatze/pull/77) (open; duplicate of #72).
 
 
-- `src/common.tsx`: the snackbar timer is not pausable and keeps running while the tab is hidden, and Undo
-  is the only recovery path for a deleted card or an un-starred sentence (WCAG 2.2.1). Pause on hover and
-  focus and while hidden, and lengthen the timeout when an action is present.
+- ~~`src/common.tsx`: the snackbar timer is not pausable and keeps running while the tab is hidden~~ Settled by [#80](https://github.com/L-K-M/SatzTatze/pull/80) (open): the timer pauses on hover, focus and while hidden, and an actionable notice gets 12 s. Undo
+  is still the only recovery path for a deleted card or an un-starred sentence (WCAG 2.2.1).
 - `src/sync.ts`: the in-function `!syncing()` guard never fires because the only caller already guards the
   call. Either remove it or make `syncReading` safe to call unguarded.
 - `src/ocr.ts`: `nativeScan` resolves `null` for both "native engine unavailable" and "cancelled", so a
@@ -608,10 +614,8 @@ Only German → English, English → Chinese and German → Chinese work offline
 - `scripts/mac.mjs` signs with a development identity: no hardened runtime, no notarisation, no
   entitlements. That is documented as a local build, but the `.app` cannot be shipped. Add a release path
   and verify the open Mac PRs with a signed build.
-- `scripts/models.mjs` copies into `public/engine` and `public/ocr` without cleaning, so a file removed
-  upstream stays in `dist`, in the service-worker precache and in the iOS bundle. Add a clean step.
-- There is no CI workflow. `npm test` needs a built `dist` and Playwright Chromium, so nothing runs on a
-  PR. A GitHub Actions job (build, `npm test`, `node tests/screen.mjs`) would catch most regressions.
+- ~~`scripts/models.mjs` copies into `public/engine` and `public/ocr` without cleaning~~ Settled by [#79](https://github.com/L-K-M/SatzTatze/pull/79) (open): the script now clears all three generated folders of files outside the pinned set before copying.
+- **Correction (2026-12-28):** there is CI on PRs. `.github/workflows/release.yml` runs the `web_android` job (npm ci, build, Android unit tests, lint, assembleRelease) on every `pull_request`; the `apple` job runs only on tags and `workflow_dispatch` (PR #70). What a PR still lacks is `npm test` (needs a built `dist` and Playwright Chromium) and `tests/screen.mjs`.
 - Test gaps (#35 adds the Mac menu commands and `open-file` to `tests/mac.mjs`): OCR cancel, a very large book (import time and page-turn cost), an accessibility audit
   (axe-core), the Mac menu commands and `open-file`, and the service-worker update path.
 - `artifacts/` holds a full macOS `.app` and an iOS `.app` (hundreds of MB). They are gitignored, but
@@ -650,3 +654,12 @@ Only German → English, English → Chinese and German → Chinese work offline
 The detailed audit used isolated checkout `4efc1dd`; its baseline `npm run build && npm test` passed. Reader and shelf were rendered at 320, 390, 768 and 1440 px in light and dark without observed horizontal overflow. A real overlapping-dialog accessibility-tree case was inspected, and the 40,000-sentence pagination and 8 MiB base64 measurements are recorded above.
 
 Physical iPhone/iPad and Android behavior, VoiceOver, TalkBack, iCloud eviction, non-seekable SAF providers and a signed Electron app were not verified in the audit. Subsequent PR-specific host tests and unpackaged Electron renders do not remove those limits; consult each PR body for its exact verification.
+
+## Review log 2026-12-28 (mistral-large-4, against `origin/main` `a8a1f75`)
+
+Full read of `src/`, `index.html`, the manifest, `scripts/`, `tests/`, `mac/`, `ios/`, `android/` and the workflow. Baseline `npm run build` and `tests/tap.mjs` passed; the five PRs above were each verified with a build plus their targeted tests (`tests/meta.mjs`, `tests/snackbar.mjs` + `tests/dialogs.mjs`, `tests/hint.mjs` + `tests/reader.mjs` + `tests/lessons.mjs`) and green `web_android` CI.
+
+- The status table above is historical: every PR #12–#67 listed there is merged; only draft #69 and the 2026-12-28 rows are open.
+- Re-verified as still open in the code: empty/corrupt stored book crashes the reader (B6: `spreads[0]` of an empty array), RTL page turns/progress/bubble pointer not mirrored, Contents renders every chapter at once, settings sheets lack a scroll affordance, FAB/snackbar overlap on the narrow shelf, `nativeScan` `null` ambiguity, `scan.ts` `boxes: []` sentences, `scanTap` per-tap canvas, OCR results lost after a page turn (WeakMap only), Bergamot work not cancelled when its bubble closes (B8), full-size cover decode on the shelf, unstaged settings writes, interface text stored in book data (`numbered()`, `pageFallback`), `mac/ai.cjs` 32 768 vs 65 536 body limit, A3 OCR-mismatch deletion path, sync future-entry silence and unpruned deletions.
+- Do not duplicate the open 2026-12-28 PRs of other reviews: #71 (audio double resolve), #72 (typecheck script — duplicate of #77), #73 (bookmark aria-label), #74 (sentence aria-controls), #75 (`docked()` MediaQueryList cache + lazy images in `src/common.tsx`), #78 (Review keydown deps), #69 (repeated-sentence positions test).
+- Not reachable from this Mac: physical iPhone/iPad/Android behavior, VoiceOver/TalkBack, iCloud eviction, non-seekable SAF providers, a signed Mac app, real OCR output on scans.
