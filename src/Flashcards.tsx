@@ -315,19 +315,25 @@ function Review({current:c,round,pair,cloze,advance,leave,notify}:ReviewProps){
     window.addEventListener('focus',update)
     return ()=>{window.clearInterval(timer);window.removeEventListener('focus',update)}
   },[shown,round.free])
-  useLayoutEffect(()=>{
-    const keys=(e:KeyboardEvent)=>{
-      if(e.repeat||e.altKey||e.metaKey||e.ctrlKey||e.defaultPrevented||document.querySelector('dialog[open]'))return
-      if(e.key==='Escape'&&!busy)leave()
-      else if(shown && !round.free && /^[1-4]$/.test(e.key))void rate(grades[Number(e.key)-1])
-      else if(e.key===' ' && !(e.target as Element).closest('button,a,input,select')){
-        if(!shown){e.preventDefault();flip()}
-        else if(round.free){e.preventDefault();void rate()}
-      }
+  // The keydown handler closes over state that changes every render (shown,
+  // busy, playing via flip/rate). Attach the listener once and always call
+  // the latest handler through a ref, so rapid keypresses during a re-render
+  // are never dropped in the remove/add gap.
+  const keysRef = useRef<(e:KeyboardEvent)=>void>(()=>{})
+  keysRef.current = (e:KeyboardEvent)=>{
+    if(e.repeat||e.altKey||e.metaKey||e.ctrlKey||e.defaultPrevented||document.querySelector('dialog[open]'))return
+    if(e.key==='Escape'&&!busy)leave()
+    else if(shown && !round.free && /^[1-4]$/.test(e.key))void rate(grades[Number(e.key)-1])
+    else if(e.key===' ' && !(e.target as Element).closest('button,a,input,select')){
+      if(!shown){e.preventDefault();flip()}
+      else if(round.free){e.preventDefault();void rate()}
     }
-    window.addEventListener('keydown',keys)
-    return ()=>window.removeEventListener('keydown',keys)
-  })
+  }
+  useLayoutEffect(()=>{
+    const handler=(e:KeyboardEvent)=>keysRef.current(e)
+    window.addEventListener('keydown',handler)
+    return ()=>window.removeEventListener('keydown',handler)
+  },[])
   const choices=shown&&!round.free?preview(c,time):null
   // The same split marks the word in the example. Without a match the card keeps its normal front.
   const parts=useMemo(()=>cloze?wordParts(c.sentence,pair.key,new Set([keyFor(pair.key,c.word)]),true):[],[cloze,c,pair.key])
