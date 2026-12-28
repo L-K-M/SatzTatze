@@ -6,30 +6,35 @@ const none=new Set<string>()
 // The reader is mounted anew for every page. Keep the words between pages, so
 // their underlines neither read the deck again nor appear a moment late. After a
 // change, the old words stay until the new ones are read.
-let current:{pair:string;keys:Set<string>}|undefined,stale=false
-for(const event of ['cardsChanged','focus'])window.addEventListener(event,()=>{stale=true})
+// Cache per pair: two decks can be visible at once (split view, two tabs).
+const cache=new Map<string,{keys:Set<string>;stale:boolean}>()
 
 // The words of this deck that are not known yet.
 export function useLearning(pair:string) {
-  const [keys,setKeys]=useState(()=>current?.pair===pair?current.keys:none)
+  const [keys,setKeys]=useState(()=>cache.get(pair)?.keys??none)
   useEffect(()=>{
     let alive=true
     const load=()=>{
-      if(current?.pair===pair && !stale){setKeys(current.keys);return}
+      const entry=cache.get(pair)
+      if(entry && !entry.stale){setKeys(entry.keys);return}
       learningKeys(pair).then(keys=>{
         if(!alive)return
-        current={pair,keys}
-        stale=false
+        cache.set(pair,{keys,stale:false})
         setKeys(keys)
       }).catch(()=>{})
     }
+    const handleChange=()=>{
+      const entry=cache.get(pair)
+      if(entry)entry.stale=true
+      load()
+    }
     load()
-    window.addEventListener('cardsChanged',load)
-    window.addEventListener('focus',load)
+    window.addEventListener('cardsChanged',handleChange)
+    window.addEventListener('focus',handleChange)
     return ()=>{
       alive=false
-      window.removeEventListener('cardsChanged',load)
-      window.removeEventListener('focus',load)
+      window.removeEventListener('cardsChanged',handleChange)
+      window.removeEventListener('focus',handleChange)
     }
   },[pair])
   return keys
