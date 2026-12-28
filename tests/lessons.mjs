@@ -128,11 +128,13 @@ try {
       await page.evaluate(()=>{document.activeElement.blur();scrollTo(0,0)})
       await page.mouse.move(0,0)
       assert.equal(await page.evaluate(()=>document.body.scrollWidth),width)
-      // The translation shares its first row with two 48px touch targets.
+      // The meaning has the whole width of the bubble. The actions sit below it
+      // and never cover part of its text.
       assert.ok(await page.locator('.meaning').evaluate(el=>{
         const actions=el.parentElement.querySelector('.answer-actions')
         return el.offsetWidth>=180 && el.scrollWidth<=el.clientWidth &&
-          el.getBoundingClientRect().right<=actions.getBoundingClientRect().left
+          el.getBoundingClientRect().width>=el.parentElement.clientWidth-30 &&
+          actions.getBoundingClientRect().top>=el.getBoundingClientRect().bottom
       }))
       assert.ok(await page.locator('.explanation [role=status]').evaluate(el=>el.offsetWidth>220 && el.scrollWidth<=el.clientWidth))
       await page.screenshot({path:'artifacts/lesson-'+width+'.png',animations:'disabled'})
