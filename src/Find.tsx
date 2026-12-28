@@ -41,6 +41,22 @@ type Props={book:string;pages:Page[];number:number;lang:Language;close:()=>void;
 let last={book:'',query:''}
 const step=100
 
+type Line={page:number;index:number;text:string;folded:string}
+// Flattening all pages into one searchable array is expensive for large books
+// (a 4,800-page book creates ~50,000 entries). The pages array is stable per
+// book (memoized in spread.ts), but Reader remounts on every page turn and Find
+// is conditionally rendered inside it, so the useMemo alone would recompute on
+// every Find open. Cache by the pages array identity in a WeakMap.
+const linesCache=new WeakMap<Page[],Line[]>()
+function flattenLines(pages:Page[]):Line[]{
+  let cached=linesCache.get(pages)
+  if(cached)return cached
+  cached=pages.flatMap((page,p)=>page.lines.flatMap((line,index)=>
+    line.text?[{page:p,index,text:line.text,folded:fold(line.text)}]:[]))
+  linesCache.set(pages,cached)
+  return cached
+}
+
 export function Find({book,pages,number,lang,close,pick}:Props) {
   const m=messages()
   const [query,setQuery]=useState(last.book===book?last.query:'')
@@ -48,8 +64,7 @@ export function Find({book,pages,number,lang,close,pick}:Props) {
   const input=useRef<HTMLInputElement>(null)
   const here=useRef<HTMLLIElement>(null)
   const list=useRef<HTMLOListElement>(null)
-  const lines=useMemo(()=>pages.flatMap((page,p)=>page.lines.flatMap((line,index)=>
-    line.text?[{page:p,index,text:line.text,folded:fold(line.text)}]:[])),[pages])
+  const lines=useMemo(()=>flattenLines(pages),[pages])
   const term=fold(query.trim())
   const all=useMemo(()=>term?lines.filter(line=>line.folded.includes(term)):[],[lines,term])
   const next=all.findIndex(line=>line.page>=number)
