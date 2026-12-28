@@ -4,7 +4,7 @@ The reader should let a learner follow a story, understand one sentence and imme
 
 ## Status: implemented but not merged
 
-Last checked 2026-12-24 16:15 UTC against `origin/main` `146562b`, and at 16:33 UTC for the last 18 rows and #63. Every PR below was open and mergeable, with no reviews, comments or checks. Do not reimplement these entries while their PRs are open. “Open” is not “done”: review, device verification and merge are still required. The rows #47 to #67 were checked at 18:25 UTC; #59 and #62 were closed as duplicates of #16 and #35.
+Last checked 2026-12-28 against `origin/main` `376a5c1`. Every PR below was open and mergeable, with no reviews, comments or checks. Do not reimplement these entries while their PRs are open. “Open” is not “done”: review, device verification and merge are still required. The rows #47 to #67 were checked at 18:25 UTC on 2026-12-24; #59 and #62 were closed as duplicates of #16 and #35.
 
 | PR | Implemented work | Verification and remaining limits |
 |---|---|---|
@@ -57,6 +57,10 @@ Last checked 2026-12-24 16:15 UTC against `origin/main` `146562b`, and at 16:33 
 | [#65](https://github.com/L-K-M/SatzTatze/pull/65) | Service worker caches the 38 shell files on install and fetches the 22 large files in the background; `data-offline="partial"` or `"ready"` on `<html>` | Build, `tests/offline.mjs`, reader and lesson tests passed. Overlaps #58 and changes the two tests that waited for `navigator.serviceWorker.ready`. |
 | [#66](https://github.com/L-K-M/SatzTatze/pull/66) | A tap on the speaker or the star no longer turns the page: `tapPage` and `swipeStart` read the event's `composedPath()` | Build and `tests/tap.mjs` passed; the test fails on `main`. Merge this first or together with the other reader PRs, since all of them touch `src/Reader.tsx`. |
 | [#67](https://github.com/L-K-M/SatzTatze/pull/67) | Web speech waits up to 1.5 s for `voiceschanged` when the voice list is still empty; an error while starting an utterance settles the request | Build, `tests/voices.mjs` and `tests/languages.mjs` passed. |
+| [#71](https://github.com/L-K-M/SatzTatze/pull/71) | Fix read-aloud cancellation resolving the promise twice | Single settle path in `say()` cancel: checks sequence, cleans up timer, resolves with false. Addresses "Simplify read-aloud cancellation" below. |
+| [#72](https://github.com/L-K-M/SatzTatze/pull/72) | Add `typecheck` script to package.json | Standalone `tsc --noEmit` script so agents and CI can find it. Addresses a small fix listed below. |
+| [#73](https://github.com/L-K-M/SatzTatze/pull/73) | Fix bookmark button aria-label to match visible text | The bookmark button showed "Add bookmark"/"Remove bookmark" but had static aria-label "Bookmark". Now matches visible text. Addresses part of "Finish screen reader and keyboard support". |
+| [#74](https://github.com/L-K-M/SatzTatze/pull/74) | Add aria-controls to sentence buttons | Sentence button had aria-expanded but no aria-controls. Answer bubble gets an id and the button references it. Addresses part of "Finish screen reader and keyboard support". |
 
 Overlaps to resolve before merging: **#45** covers the same Android ground as **#38**, **#40** and **#44**
 (stream reuse, picker rejection, intent recreation) and adds the inbox directory, the provider MIME type
