@@ -188,13 +188,12 @@ function App() {
     importing.current=false
     setQuery('')
     if(added) {
-      history.pushState(null,'','#shelf')
-      firstLine.current=false
-      setRoute('#shelf')
-      window.scrollTo(0,0)
+      const shelf=location.hash==='#shelf'
       syncBack()
+      if(shelf)window.scrollTo(0,0)
       // When some files failed, the dialog reports both results instead of a snackbar behind it.
-      if(!problems.length) setNote({id:++notes,text:m.importedCount(added),passing:true})
+      if(!problems.length) setNote({id:++notes,text:m.importedCount(added),passing:true,
+        ...(shelf?{}:{action:{label:m.navShelf,run:()=>{location.hash='shelf'}}})})
     }
     setAdded(added)
     setErrors(problems)
