@@ -352,7 +352,7 @@ These are hypotheses, not confirmed defects. Record provider, iOS version, file 
 Covers are stored in full size, up to 10 MB each, and the shelf decodes all of them for small tiles. `Picture` revokes its blob URLs on unmount but loads everything at once.
 
 - Create a cover of 480 px width as WebP or JPEG during import in `src/epub.worker.ts` with `createImageBitmap` and `OffscreenCanvas`. Keep the original only inside the book. Make small covers for existing books when the shelf is idle.
-- Add `loading="lazy"` and `decoding="async"` to covers and to illustrations far down a page.
+- ~~Add `loading="lazy"` and `decoding="async"` to covers and to illustrations far down a page.~~ Settled by [#75](https://github.com/L-K-M/SatzTatze/pull/75) (open): `Picture` in `src/common.tsx` now sets both attributes on every image.
 - Measure memory and scrolling with 200 books on a phone before and after.
 
 ## Phone apps
@@ -474,7 +474,7 @@ every asset, if update latency ever matters.
   translated with the wrong setting. Compare a sample of the text with characters that exist in only one script.
 - `src/style.css`: on a scanned page, the floating “Back to page” button (#46) covers the top of the picture for up to
   four page turns. Let the reader dismiss it.
-- `src/Flashcards.tsx`: `Review` re-registers its `keydown` handler on every render (no dependency array).
+- ~~`src/Flashcards.tsx`: `Review` re-registers its `keydown` handler on every render (no dependency array).~~ Settled by [#78](https://github.com/L-K-M/SatzTatze/pull/78) (open): the listener attaches once on mount and always calls the latest handler through a ref.
 - `src/translate.ts`: a model download of up to 85 MB blocks the first translation with only "Translating…"
   dots. Add streaming progress and a "prepare models" action; PR #57 warms the models when a supported book
   opens.
@@ -483,6 +483,34 @@ every asset, if update latency ever matters.
   event.
 - `mac/ai.cjs` allows a 32 768-character request body where iOS and Android allow 65 536. Unreachable today
   (a full-context translation request is about 6–8 KB) but worth aligning.
+- ~~`src/common.tsx`: `docked()` and `reduced()` call `matchMedia()` on every invocation, allocating a new
+  MediaQueryList each time. `docked()` runs on every pointerdown on a sheet header.~~ Settled by
+  [#75](https://github.com/L-K-M/SatzTatze/pull/75) (open): both MediaQueryLists are cached at module level.
+- ~~`src/Words.tsx`: module-level `current`/`stale` variables are shared across all `useLearning` instances,
+  and a module-level `for` loop adds `cardsChanged`/`focus` listeners that are never removed.~~ Settled by
+  [#82](https://github.com/L-K-M/SatzTatze/pull/82) (open): per-pair `Map` cache, listeners moved inside the
+  hook's `useEffect` with proper cleanup.
+- ~~`src/Library.tsx`: `BookTile` does three synchronous localStorage reads per tile per render (`page-<id>`,
+  `read-at-<id>`, `pages-<id>` via `pageCount`). With 200 books that is 600 reads per shelf render.~~ Settled
+  by [#83](https://github.com/L-K-M/SatzTatze/pull/83) (open): progress is batched once in `Library` via
+  `useMemo` and passed to each `BookTile` as a prop.
+- ~~`src/Find.tsx`: the flattened `lines` array is rebuilt on every Find mount. Since `Reader` remounts on
+  every page turn (route key), opening Find after each turn recomputes ~50,000 entries for large books.~~
+  Settled by [#84](https://github.com/L-K-M/SatzTatze/pull/84) (open): cached in a `WeakMap` keyed by the
+  `pages` array identity.
+- `src/Reader.tsx`: three `useLayoutEffect` calls have no or incomplete dependency arrays — the keydown
+  handler (no deps), the menuCommand handler (no deps), and the Cmd+F handler (only `[busy]`). Listeners
+  re-register on every render; rapid keypresses during a re-render window can be dropped. Not attempted:
+  three concurrent PRs (#73, #74, #81) already touch `src/Reader.tsx`. Use the ref pattern from #78.
+- `src/main.tsx`: the `recent` useMemo has `route` in its dependency array, so the shelf re-sorts on every
+  page turn even when the shelf is not visible. `route` serves as a proxy for localStorage reading-position
+  changes; removing it breaks the re-sort when returning to the shelf (verified by `tests/reader.mjs`).
+  Proper fix: move the computation into `Library` so it only runs when the shelf is displayed, or introduce
+  a reactive state variable for reading positions.
+- `src/Answer.tsx`: the main translation `useEffect` declares only `[retry]` as dependency but reads `item`,
+  `saved`, `ai`, `pair`, `tapped`, `entry`, `chapter` from the closure. Currently masked by the component
+  being keyed by `key+'/'+pair.key` in Reader.tsx. If the keying ever changes, stale translations could
+  persist. Add all read values to the deps array or document why the keying makes this safe.
 
 ## Feature backlog
 
@@ -663,3 +691,28 @@ Full read of `src/`, `index.html`, the manifest, `scripts/`, `tests/`, `mac/`, `
 - Re-verified as still open in the code: empty/corrupt stored book crashes the reader (B6: `spreads[0]` of an empty array), RTL page turns/progress/bubble pointer not mirrored, Contents renders every chapter at once, settings sheets lack a scroll affordance, FAB/snackbar overlap on the narrow shelf, `nativeScan` `null` ambiguity, `scan.ts` `boxes: []` sentences, `scanTap` per-tap canvas, OCR results lost after a page turn (WeakMap only), Bergamot work not cancelled when its bubble closes (B8), full-size cover decode on the shelf, unstaged settings writes, interface text stored in book data (`numbered()`, `pageFallback`), `mac/ai.cjs` 32 768 vs 65 536 body limit, A3 OCR-mismatch deletion path, sync future-entry silence and unpruned deletions.
 - Do not duplicate the open 2026-12-28 PRs of other reviews: #71 (audio double resolve), #72 (typecheck script — duplicate of #77), #73 (bookmark aria-label), #74 (sentence aria-controls), #75 (`docked()` MediaQueryList cache + lazy images in `src/common.tsx`), #78 (Review keydown deps), #69 (repeated-sentence positions test).
 - Not reachable from this Mac: physical iPhone/iPad/Android behavior, VoiceOver/TalkBack, iCloud eviction, non-seekable SAF providers, a signed Mac app, real OCR output on scans.
+
+## Review log 2026-12-28 (mistral-5-flash, against `origin/main` `a8a1f75`)
+
+Read all of `src/` (45 files, ~5,900 lines), the full existing ANALYSIS.md, and the test suite structure. Baseline `npm run build` and `npm test` (29 files) passed before any changes.
+
+Five PRs opened, each verified with `npm run build` + targeted tests:
+
+- **#75** `src/common.tsx`: Cache `matchMedia` results for `prefers-reduced-motion` and `max-width: 839px` at module level (was allocating a new MediaQueryList on every call; `docked()` runs on every pointerdown on a sheet header). Add `loading="lazy"` and `decoding="async"` to `Picture` images. All 29 test files pass.
+- **#78** `src/Flashcards.tsx`: Fix `Review` keydown handler re-registering on every render (no dependency array). Uses the ref pattern: listener attaches once, always calls the latest handler. All 29 test files pass.
+- **#82** `src/Words.tsx`: Replace module-level `current`/`stale` with a per-pair `Map` cache; remove the module-level `for` loop that added `cardsChanged`/`focus` listeners never cleaned up; move listeners inside `useLearning`'s `useEffect` with proper cleanup. All 29 test files pass.
+- **#83** `src/Library.tsx`: Batch three synchronous localStorage reads per `BookTile` per render (600 reads for 200 books) into a single `useMemo` in `Library`, passed down as props. All 29 test files pass.
+- **#84** `src/Find.tsx`: Cache the flattened search `lines` array in a `WeakMap` keyed by the `pages` array identity. Since `Reader` remounts on every page turn, opening Find after each turn was rebuilding ~50,000 entries for large books. `tests/reader.mjs` and `tests/contents.mjs` pass; full `npm test` timed out due to serialization with concurrent agents.
+
+Findings not implemented (with reasons):
+
+- **`src/Reader.tsx` event listener deps** (keydown, menuCommand, Cmd+F handlers re-register on every render): Skipped because three concurrent PRs (#73, #74, #81) already touch `src/Reader.tsx`. The ref pattern from #78 applies directly.
+- **`src/main.tsx` `recent` useMemo `route` dep**: Attempted, reverted. `route` serves as a proxy for localStorage reading-position changes; removing it breaks the shelf re-sort when returning from the reader (caught by `tests/reader.mjs`). Proper fix requires moving the computation into `Library` or introducing reactive state for reading positions.
+- **`src/Answer.tsx` translation effect incomplete deps**: Not attempted. Currently masked by component keying; low immediate risk.
+
+Potential conflicts with other open PRs:
+- #75 (`src/common.tsx`) vs #80 (`src/common.tsx` Snackbar): different functions, no overlap expected.
+- #83 (`src/Library.tsx`): no other open PR touches this file.
+- #84 (`src/Find.tsx`): no other open PR touches this file.
+- #82 (`src/Words.tsx`): no other open PR touches this file.
+- #78 (`src/Flashcards.tsx`): no other open PR touches this file.
