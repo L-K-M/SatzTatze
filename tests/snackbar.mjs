@@ -1,6 +1,7 @@
 import {chromium} from 'playwright'
 import {preview} from 'vite'
 import assert from 'node:assert/strict'
+import {epub} from './epub.mjs'
 
 const server=await preview({preview:{host:'127.0.0.1'}})
 const url=server.resolvedUrls.local[0]
@@ -14,10 +15,8 @@ try {
   await p.goto(url)
   await p.locator('#line-0').waitFor()
 
-  // A plain notice: add a bookmark from the reader menu.
-  await p.locator('.reader-menu').click()
-  await p.locator('.reader-tools .bookmark').click()
-  await p.keyboard.press('Escape')
+  // A plain notice: importing one book reports "已导入 1 本书" without an action.
+  await p.locator('input[type=file]').setInputFiles([epub('Der Test','Wir baden.')])
   const snack=p.locator('.snackbar')
   await snack.waitFor()
   assert.equal(await p.locator('.snackbar .btn.text').count(),0,'a plain notice has no action')
@@ -29,6 +28,11 @@ try {
   await snack.waitFor({state:'detached',timeout:8000})
 
   // An actionable notice lasts longer and pauses the same way.
+  await p.goto(url+'#read/fox/0')
+  await p.locator('#line-0').waitFor()
+  await p.locator('#line-0').click()
+  await p.locator('.answer .save').click()
+  await p.locator('.answer .save[aria-pressed=true]').waitFor()
   await p.locator('.reader-menu').click()
   await p.locator('.reader-tools a[href="#saved"]').click()
   await p.locator('.saved .save').first().click()
