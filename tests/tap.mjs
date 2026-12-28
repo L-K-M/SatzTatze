@@ -10,6 +10,10 @@ try{
     const ctx=await browser.newContext({viewport:{width,height:850},hasTouch:touch,reducedMotion:'reduce'})
     await ctx.addInitScript(()=>{
       window.spoken=[]
+      window.copied=[]
+      Object.defineProperty(navigator,'clipboard',{configurable:true,value:{
+        writeText:text=>{window.copied.push(text);return Promise.resolve()}
+      }})
       window.SatzTatzeAudio={speak(text,id){window.spoken.push(text);setTimeout(()=>window.speechFinished?.(id,true),400)},stop(){}}
     })
     const p=await ctx.newPage()
@@ -25,6 +29,12 @@ try{
     await p.goto(url)
     await p.locator('.answer').waitFor()
     const sentence=await p.locator('#line-1').innerText()
+    const meaning=await p.locator('.answer .meaning span[lang]').innerText()
+    await press('.answer .copy')
+    await p.waitForFunction(()=>window.copied.length===1)
+    assert.equal(await p.evaluate(()=>window.copied[0]),sentence+'\n'+meaning)
+    await p.locator('.snackbar').filter({hasText:'已复制'}).waitFor()
+    assert.equal(await page(),'1','copying does not turn the page')
     // The speaker swaps its icon while the click is still being handled.
     await press('.answer .listen')
     await p.waitForTimeout(700)

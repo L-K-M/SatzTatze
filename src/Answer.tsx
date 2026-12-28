@@ -1,5 +1,5 @@
 import {useState,useEffect,useLayoutEffect,useRef} from 'preact/hooks'
-import {Volume2,Square,Star,RefreshCw,Lightbulb,ChevronDown} from 'lucide-preact'
+import {Volume2,Square,Star,RefreshCw,Lightbulb,ChevronDown,Copy} from 'lucide-preact'
 import type {Chapter,Entry,Sentence,Saved} from './books'
 import {translate,offlineSupported} from './translate'
 import {type Config,lesson,passage,sharedLesson,readyForAI} from './ai'
@@ -11,11 +11,27 @@ import {messages} from './i18n'
 type Props={
   entry:Entry; chapter:Chapter; item:Sentence; ai:Config|null; pair:Pair; tapped:boolean; inline:boolean
   silence:()=>void; saved?:Saved; playing:boolean; listen:()=>void; save:(text:string,origin:Saved['origin'])=>void
+  warn:(message:string)=>void
+}
+
+async function copyText(text:string) {
+  try {
+    await navigator.clipboard.writeText(text)
+    return true
+  } catch {}
+  const area=document.createElement('textarea')
+  area.value=text
+  area.setAttribute('readonly','')
+  Object.assign(area.style,{position:'fixed',top:'0',left:'0',opacity:'0'})
+  document.body.append(area)
+  area.select()
+  area.setSelectionRange(0,text.length)
+  try {return document.execCommand('copy')} catch {return false} finally {area.remove()}
 }
 
 // Keep one answer stable for as long as it is open. A late response populates
 // the cache in lesson() and can be used on the next tap.
-export function Answer({entry,chapter,item,ai,pair,tapped,saved,playing,listen,save,inline,silence}:Props) {
+export function Answer({entry,chapter,item,ai,pair,tapped,saved,playing,listen,save,inline,silence,warn}:Props) {
   const m=messages()
   const ui=uiLocale(getLanguageSettings())
   const bubble=useRef<HTMLDivElement>(null)
@@ -101,6 +117,10 @@ export function Answer({entry,chapter,item,ai,pair,tapped,saved,playing,listen,s
   const label=answer.origin==='ai'?m.labelAi:ai?m.labelOffline:m.labelMachine
   const native=pair.native
   const listenLabel=playing?m.stopPlayback:m.listenIn(languageName(pair.target.code,ui))
+  const copy=async()=>{
+    const text=answer.text?item.text+'\n'+answer.text:item.text
+    warn(await copyText(text)?m.copied:m.copyFailed)
+  }
   return <div ref={bubble} class="answer">
     <div class="meaning" aria-live="polite">
       {sameLanguage ? <span class="answer-error">{m.sameLanguageNote}</span>
@@ -125,6 +145,7 @@ export function Answer({entry,chapter,item,ai,pair,tapped,saved,playing,listen,s
     </span>
     {(!sameLanguage || ai || explanation) && <div class="answer-meta">
       {!sameLanguage && <AddWord {...{pair,entry,item,ai,silence}}/>}
+      <button class="chip copy" aria-label={m.copySentenceAria} title={m.copySentenceAria} onClick={copy}><Copy size={18}/>{m.copySentence}</button>
       {!item.translation && answer.text && <span class="tag">{label}</span>}
       {(ai || explanation) && <button class="chip explain" aria-expanded={open} onClick={()=>expand(!open)}>
         <Lightbulb size={18}/>{m.explain}<ChevronDown size={16}/>
