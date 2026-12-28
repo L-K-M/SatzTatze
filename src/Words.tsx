@@ -6,28 +6,39 @@ const none=new Set<string>()
 // The reader is mounted anew for every page. Keep the words between pages, so
 // their underlines neither read the deck again nor appear a moment late. After a
 // change, the old words stay until the new ones are read.
+// A module-level listener increments a generation counter on every change. It
+// stays active even when no useLearning hook is mounted (e.g. the user is on
+// the Flashcards screen), so remounting always detects missed changes. The
+// hook-level listeners below handle immediate reloads while mounted and are
+// properly cleaned up on unmount.
+let generation=0
+for(const event of ['cardsChanged','focus'])window.addEventListener(event,()=>{generation++})
 // Cache per pair: two decks can be visible at once (split view, two tabs).
-const cache=new Map<string,{keys:Set<string>;stale:boolean}>()
+// Each entry records the generation it was loaded at.
+const cache=new Map<string,{keys:Set<string>;generation:number}>()
 
 // The words of this deck that are not known yet.
 export function useLearning(pair:string) {
-  const [keys,setKeys]=useState(()=>cache.get(pair)?.keys??none)
+  const [keys,setKeys]=useState(()=>{
+    const entry=cache.get(pair)
+    return entry&&entry.generation===generation?entry.keys:none
+  })
   useEffect(()=>{
     let alive=true
+    let seq=0
     const load=()=>{
       const entry=cache.get(pair)
-      if(entry && !entry.stale){setKeys(entry.keys);return}
+      if(entry&&entry.generation===generation){setKeys(entry.keys);return}
+      const mySeq=++seq
+      const atGeneration=generation
       learningKeys(pair).then(keys=>{
-        if(!alive)return
-        cache.set(pair,{keys,stale:false})
+        if(!alive||mySeq!==seq)return
+        // Only cache when no change happened during the async read.
+        if(generation===atGeneration)cache.set(pair,{keys,generation})
         setKeys(keys)
       }).catch(()=>{})
     }
-    const handleChange=()=>{
-      const entry=cache.get(pair)
-      if(entry)entry.stale=true
-      load()
-    }
+    const handleChange=()=>{load()}
     load()
     window.addEventListener('cardsChanged',handleChange)
     window.addEventListener('focus',handleChange)
