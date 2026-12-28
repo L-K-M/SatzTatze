@@ -11,11 +11,12 @@ import {messages} from './i18n'
 type Props={
   entry:Entry; chapter:Chapter; item:Sentence; ai:Config|null; pair:Pair; tapped:boolean; inline:boolean
   silence:()=>void; saved?:Saved; playing:boolean; listen:()=>void; save:(text:string,origin:Saved['origin'])=>void
+  id?:string
 }
 
 // Keep one answer stable for as long as it is open. A late response populates
 // the cache in lesson() and can be used on the next tap.
-export function Answer({entry,chapter,item,ai,pair,tapped,saved,playing,listen,save,inline,silence}:Props) {
+export function Answer({entry,chapter,item,ai,pair,tapped,saved,playing,listen,save,inline,silence,id}:Props) {
   const m=messages()
   const ui=uiLocale(getLanguageSettings())
   const bubble=useRef<HTMLDivElement>(null)
@@ -101,7 +102,7 @@ export function Answer({entry,chapter,item,ai,pair,tapped,saved,playing,listen,s
   const label=answer.origin==='ai'?m.labelAi:ai?m.labelOffline:m.labelMachine
   const native=pair.native
   const listenLabel=playing?m.stopPlayback:m.listenIn(languageName(pair.target.code,ui))
-  return <div ref={bubble} class="answer">
+  return <div ref={bubble} class="answer" id={id}>
     <div class="meaning" aria-live="polite">
       {sameLanguage ? <span class="answer-error">{m.sameLanguageNote}</span>
         : problem ? (problem==='unsupported'
