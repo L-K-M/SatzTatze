@@ -4,6 +4,7 @@
   "description": "A local EPUB reader for language learning with tap-to-reveal translations in any supported language pair",
   "scripts": {
     "test": "node tests/all.mjs",
+    "typecheck": "tsc --noEmit",
     "dev": "vite --host 127.0.0.1",
     "build": "node scripts/models.mjs && tsc --noEmit && vite build && node scripts/offline.mjs",
     "preview": "vite preview --host 127.0.0.1",
