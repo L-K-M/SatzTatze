@@ -1,4 +1,4 @@
-import {useLayoutEffect,useRef,useState} from 'preact/hooks'
+import {useLayoutEffect,useMemo,useRef,useState} from 'preact/hooks'
 import type {ComponentChildren} from 'preact'
 import {Languages, Plus, Search, Trash2, X} from 'lucide-preact'
 import {pageCount, type Entry} from './books'
@@ -46,6 +46,19 @@ export function Library({entries,query,setQuery,pick,busy,ask,href,configure,fol
   const imported = entries.some(b=>b.imported)
   const hasStories = entries.some(b=>!b.imported)
   const empty = !entries.length
+  // Batch-read progress for all books once. BookTile used to do three
+  // localStorage reads per tile per render (page, read-at, pages); with 200
+  // books that is 600 synchronous reads on every shelf render.
+  const progress=useMemo(()=>{
+    const map=new Map<string,{page:number;total:number}>()
+    for(const b of entries){
+      const saved=read('page-'+b.id)
+      // Removing a book leaves page 0 with the time 0 behind for sync. That is not progress.
+      const page=saved===null||read('read-at-'+b.id)==='0'?0:Number(saved)+1
+      map.set(b.id,{page,total:pageCount(b.id)})
+    }
+    return map
+  },[entries])
   return <main class="screen shelf">
     <header class="screen-head">
       <img class="mascot" src="./fox.svg" alt=""/>
@@ -84,7 +97,7 @@ export function Library({entries,query,setQuery,pick,busy,ask,href,configure,fol
       const items = filtered.filter(b=>Boolean(b.imported)===(j===0))
       return items.length ? <section key={name} class="shelf-section" aria-labelledby={'shelf-'+j}>
         <h2 id={'shelf-'+j} class="section-title">{name}</h2>
-        <ul class="book-grid">{items.map(b=><BookTile key={b.id} book={b} href={href(b.id)} ask={ask}/>)}</ul>
+        <ul class="book-grid">{items.map(b=><BookTile key={b.id} book={b} href={href(b.id)} ask={ask} progress={progress.get(b.id)??{page:0,total:0}}/>)}</ul>
       </section> : null
     })}
   </main>
@@ -106,13 +119,10 @@ function Cover({blob}:{blob:Blob}) {
   }}><Picture blob={blob}/></span>
 }
 
-function BookTile({book,href,ask}:{book:Entry;href:string;ask:(entry:Entry)=>void}) {
+function BookTile({book,href,ask,progress}:{book:Entry;href:string;ask:(entry:Entry)=>void;progress:{page:number;total:number}}) {
   const m=messages()
   const lang=language(bookLanguage(book))??language('de')!
-  const saved = read('page-'+book.id)
-  // Removing a book leaves page 0 with the time 0 behind for sync. That is not progress.
-  const page = saved===null || read('read-at-'+book.id)==='0' ? 0 : Number(saved)+1
-  const total = pageCount(book.id)
+  const {page,total}=progress
   return <li class={'tile'+(book.imported?' imported':'')}>
     <a class="book-link" href={href}>
       <div class={'cover '+(book.imported ? 'local '+(book.cover?'':tone(book.id)) : book.id)}>
