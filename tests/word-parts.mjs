@@ -14,6 +14,8 @@ try {
     assert.deepEqual(split('İ! Cafe\u0301 \tnoir, CAFÉ\u00a0NOIR.','Café noir'),
       ['İ! ','Cafe\u0301 \tnoir',', ','CAFÉ\u00a0NOIR','.'])
     assert.deepEqual(split('Ein Tag, ein Tag.','ein Tag'),['','Ein Tag',', ','ein Tag','.'])
+    // Segmenter may treat the narrow no-break space as part of one word.
+    assert.deepEqual(split('Ein\u202fTag, ein Tag.','ein Tag'),['','Ein\u202fTag',', ','ein Tag','.'])
     assert.deepEqual(split('Kein Tag, ein Tageslicht.','ein Tag'),['Kein Tag, ein Tageslicht.'])
     assert.deepEqual(split('Ein Tag.','ein Tag',false),['Ein Tag.'])
     assert.deepEqual(split('Tag, Tag!','Tag'),['','Tag',', ','Tag','!'])
