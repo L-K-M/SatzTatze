@@ -1,6 +1,6 @@
 import {useState,useEffect,useLayoutEffect,useRef,useMemo} from 'preact/hooks'
-import {Layers, List, Search, Undo2, Star, Type, Play, Square, ChevronRight, ChevronLeft, Pointer, LibraryBig, Languages, Bookmark, MonitorSmartphone, ScanText, Image as ImageIcon} from 'lucide-preact'
-import {savedKey as makeSavedKey, bookmarkKey as makeBookmarkKey, type Book, type Entry, type Sentence, type Saved} from './books'
+import {Layers, List, Search, Undo2, Star, Type, Play, Square, ChevronRight, ChevronLeft, Pointer, LibraryBig, Languages, Bookmark, MonitorSmartphone, ScanText, Image as ImageIcon, X} from 'lucide-preact'
+import {savedKey as makeSavedKey, bookmarkKey as makeBookmarkKey, type Book, type Entry, type Page, type Sentence, type Saved} from './books'
 import {Words,useLearning} from './Words'
 import {DueBadge} from './DueBadge'
 import {Answer} from './Answer'
@@ -12,8 +12,8 @@ import {Dialog,Picture,reveal} from './common'
 import {scanTap,sentenceAt,type Scan,type ScanTap} from './scan'
 import {ScanAnswer} from './ScanAnswer'
 import {ScanProgress} from './ScanProgress'
-import {bookPair,languageName,uiLocale,type LanguageSettings} from './languages'
-import {Find,clearHighlight,highlight} from './Find'
+import {bookPair,languageName,uiLocale,type Language,type LanguageSettings} from './languages'
+import {Find,clearHighlight,fold,highlight} from './Find'
 import {offlineSupported,prepare} from './translate'
 import {messages} from './i18n'
 import {saveTheme,storedTheme,type Theme} from './theme'
@@ -29,8 +29,8 @@ function showCurrent() {
   const row=document.querySelector<HTMLElement>('.toc[aria-current=true]')
   const body=row?.closest<HTMLElement>('.panel-body')
   if(!row || !body) return
-  // In a low window, keep the row clear of the page field that stays on top.
-  const field=body.querySelector<HTMLElement>('.jump')?.offsetHeight ?? 0
+  // In a low window, keep the row clear of the page field and the filter that stay on top.
+  const field=body.querySelector<HTMLElement>('.toc-tools')?.offsetHeight ?? 0
   // The sheet grows while it opens, so measured distances are smaller than they will be.
   const {top,height}=body.getBoundingClientRect()
   const scale=height/body.offsetHeight || 1
@@ -52,6 +52,65 @@ let onward=false
 let asleep:(()=>void)|undefined
 const release=()=>{asleep?.();asleep=undefined}
 const pause=(ms:number)=>new Promise(done=>setTimeout(done,ms))
+// Each chapter with the page it starts on.
+function useContents(pages:Page[]) {
+  return useMemo(()=>{
+    const list:[number,number][]=[]
+    pages.forEach((p,i)=>{if(!i||pages[i-1].chapter!==p.chapter)list.push([p.chapter,i])})
+    return list
+  },[pages])
+}
+// Above this many chapters, the list gets a filter.
+const longContents=10
+
+type ContentsProps={book:Book; entry:Entry; contents:[number,number][]; pages:Page[]; start:number; chapter:number
+  native:Language; target:Language; goTo:(page:number)=>void; close:()=>void}
+
+// A sheet of its own, so the filter is empty each time it opens.
+function Contents({book,entry,contents,pages,start,chapter,native,target,goTo,close}:ContentsProps) {
+  const m=messages()
+  const [query,setQuery]=useState('')
+  const filter=useRef<HTMLInputElement>(null)
+  // Chapters are looked up by their name and its translation, without accents.
+  const names=useMemo(()=>book.chapters.map(c=>fold(c.title+' '+(c.translation??''))),[book])
+  const term=fold(query.trim())
+  const shown=term?contents.filter(([c])=>names[c].includes(term)):contents
+  return <Dialog title={m.tocTitle} close={close}>
+    <div class="toc-tools">
+      <form class="jump" onSubmit={e=>{e.preventDefault();goTo(Number(new FormData(e.currentTarget).get('p'))-1)}}>
+        <label>{m.jumpToPage}<input name="p" type="number" inputMode="numeric" enterKeyHint="go" required min={1} max={pages.length}
+          defaultValue={start+1}/>{m.pageUnit}</label>
+        <span class="of">{m.ofPages(pages.length)}</span>
+        <button class="btn tonal">{m.jump}</button>
+      </form>
+      {contents.length>longContents && <label class="search toc-filter">
+        <Search size={22}/>
+        {/* A native search field uses Escape to clear itself. Here Escape closes the sheet. */}
+        <input ref={filter} type="text" role="searchbox" enterKeyHint="search" autoComplete="off" autoCapitalize="off" spellcheck={false} maxLength={100}
+          aria-label={m.filterChapters} placeholder={m.filterChapters} value={query} onInput={e=>setQuery(e.currentTarget.value)}
+          onKeyDown={e=>{
+            if(e.key!=='ArrowDown'||e.isComposing)return
+            e.preventDefault()
+            document.querySelector<HTMLButtonElement>('dialog[open] .toc')?.focus()
+          }}/>
+        {query && <button type="button" class="icon-btn" aria-label={m.clearSearch}
+          onClick={()=>{setQuery('');filter.current?.focus()}}><X size={20}/></button>}
+      </label>}
+    </div>
+    <ol class="toc-list">
+      {shown.map(([c,i])=><li key={i}>
+        <button class="toc" aria-current={c===chapter} onClick={()=>goTo(i)}>
+          {!entry.imported && <span class="toc-no">{c+1}</span>}
+          <span class="toc-title"><b lang={target.code} dir={target.dir??'ltr'}>{book.chapters[c].title}</b>
+            {book.chapters[c].translation && <small lang={native.code} dir={native.dir??'ltr'}>{book.chapters[c].translation}</small>}</span>
+          <span class="toc-page">{i+1}</span>
+        </button>
+      </li>)}
+    </ol>
+    {!shown.length && <p class="toc-none" role="status">{m.noChapter}</p>}
+  </Dialog>
+}
+
 // Where the fox stood on the progress line, so that it can walk on from there.
 let stood={book:'',at:0}
 // After a jump, the page to go back to. It is forgotten once the reader has
@@ -154,6 +213,8 @@ function ReaderContent({entry,ai,book,requested,selected,saved,toggle,jump,warn,
   const at=100*(start+count)/pages.length
   const [from]=useState(()=>stood.book===book.id?stood.at:at)
   useLayoutEffect(()=>{stood={book:book.id,at}},[])
+  // Each chapter with the page it starts on.
+  const contents=useContents(pages)
   // A gap where each chapter starts. Too many would only look like a dotted line.
   const starts=useMemo(()=>{
     const all=pages.flatMap((p,i)=>i && p.chapter!==pages[i-1].chapter?[100*i/pages.length]:[])
@@ -574,24 +635,8 @@ function ReaderContent({entry,ai,book,requested,selected,saved,toggle,jump,warn,
       arrival={page:p,index,query}
       goTo(p)
     }}/>}
-    {menu==='toc' && <Dialog title={m.tocTitle} close={()=>setMenu(null)}>
-      <form class="jump" onSubmit={e=>{e.preventDefault();goTo(Number(new FormData(e.currentTarget).get('p'))-1)}}>
-        <label>{m.jumpToPage}<input name="p" type="number" inputMode="numeric" enterKeyHint="go" required min={1} max={pages.length}
-          defaultValue={start+1}/>{m.pageUnit}</label>
-        <span class="of">{m.ofPages(pages.length)}</span>
-        <button class="btn tonal">{m.jump}</button>
-      </form>
-      <ol class="toc-list">
-        {pages.map(({chapter:c},i)=>i>0&&pages[i-1].chapter===c?null:<li key={i}>
-          <button class="toc" aria-current={c===page.chapter} onClick={()=>goTo(i)}>
-            {!entry.imported && <span class="toc-no">{c+1}</span>}
-            <span class="toc-title"><b lang={target.code} dir={target.dir??'ltr'}>{book.chapters[c].title}</b>
-              {book.chapters[c].translation && <small lang={native.code} dir={native.dir??'ltr'}>{book.chapters[c].translation}</small>}</span>
-            <span class="toc-page">{i+1}</span>
-          </button>
-        </li>)}
-      </ol>
-    </Dialog>}
+    {menu==='toc' && <Contents book={book} entry={entry} contents={contents} pages={pages} start={start} chapter={page.chapter}
+      native={native} target={target} goTo={goTo} close={()=>setMenu(null)}/>}
     {menu==='size' && <Dialog title={m.readingSettings} close={()=>setMenu(null)}>
       <div class="setting">
         <span class="setting-label" id="size-label">{m.fontSize}</span>
