@@ -1,5 +1,5 @@
 import {useState,useEffect,useLayoutEffect,useRef} from 'preact/hooks'
-import {Volume2,Square,Star,RefreshCw,Lightbulb,ChevronDown} from 'lucide-preact'
+import {Volume2,Square,Star,RefreshCw,Lightbulb,ChevronDown,Copy,Check} from 'lucide-preact'
 import type {Chapter,Entry,Sentence,Saved} from './books'
 import {translate,offlineSupported} from './translate'
 import {type Config,lesson,passage,sharedLesson,readyForAI} from './ai'
@@ -7,15 +7,17 @@ import {AddWord} from './AddWord'
 import {reveal} from './common'
 import {languageName,uiLocale,getLanguageSettings,type Pair} from './languages'
 import {messages} from './i18n'
+import {copyText} from './clipboard'
 
 type Props={
   entry:Entry; chapter:Chapter; item:Sentence; ai:Config|null; pair:Pair; tapped:boolean; inline:boolean
   silence:()=>void; saved?:Saved; playing:boolean; listen:()=>void; save:(text:string,origin:Saved['origin'])=>void
+  warn:(message:string)=>void
 }
 
 // Keep one answer stable for as long as it is open. A late response populates
 // the cache in lesson() and can be used on the next tap.
-export function Answer({entry,chapter,item,ai,pair,tapped,saved,playing,listen,save,inline,silence}:Props) {
+export function Answer({entry,chapter,item,ai,pair,tapped,saved,playing,listen,save,inline,silence,warn}:Props) {
   const m=messages()
   const ui=uiLocale(getLanguageSettings())
   const bubble=useRef<HTMLDivElement>(null)
@@ -27,6 +29,17 @@ export function Answer({entry,chapter,item,ai,pair,tapped,saved,playing,listen,s
   const [explainFailed,setExplainFailed]=useState(false)
   const [attempt,tryAgain]=useState(0)
   const [slow,setSlow]=useState(false)
+  // The copy icon turns into a check for a moment. Nothing else needs to be said.
+  const [copied,setCopied]=useState(false)
+  const checked=useRef<number|undefined>(undefined)
+  useEffect(()=>()=>clearTimeout(checked.current),[])
+  async function copy() {
+    if(await copyText(item.text+'\n'+answer.text)) {
+      setCopied(true)
+      clearTimeout(checked.current)
+      checked.current=window.setTimeout(()=>setCopied(false),1600)
+    } else warn(m.copyFailed)
+  }
   useEffect(()=>{
     const timer=setTimeout(()=>setSlow(true),4000)
     return ()=>clearTimeout(timer)
@@ -125,6 +138,10 @@ export function Answer({entry,chapter,item,ai,pair,tapped,saved,playing,listen,s
       <span class="answer-actions">
         <button class="icon-btn listen" aria-label={listenLabel} title={listenLabel} onClick={listen}>
           {playing ? <Square size={18} fill="currentColor"/> : <Volume2 size={22}/>}
+        </button>
+        <button class="icon-btn copy" aria-label={copied?m.copied:m.copySentence} title={m.copySentence}
+          disabled={!answer.text} onClick={()=>void copy()}>
+          {copied ? <Check size={20}/> : <Copy size={20}/>}
         </button>
         <button class="icon-btn save" aria-label={m.saveSentence} title={saved?m.unsaveSentence:m.saveSentence}
           disabled={!answer.text} aria-pressed={!!saved} onClick={()=>save(answer.text,answer.origin)}>
