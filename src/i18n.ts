@@ -135,6 +135,7 @@ const zh={
   speed:'朗读速度',speeds:['慢','正常','快'],
   readingSettings:'阅读设置',tocTitle:'目录',
   jumpToPage:'跳到第',pageUnit:'页',ofPages:(total:number)=>`共 ${total} 页`,jump:'跳转',
+  filterChapters:'筛选章节',noChapter:'没有这样的章节。',
   fontSize:'字号',font:'字体',serif:'衬线',sansSerif:'无衬线',
   appearance:'外观',themeAuto:'自动',themeLight:'浅色',themeSepia:'暖纸',themeDark:'深色',
 
@@ -301,6 +302,7 @@ const en:Messages={
   speed:'Speaking speed',speeds:['Slow','Normal','Fast'],
   readingSettings:'Reading settings',tocTitle:'Contents',
   jumpToPage:'Go to page',pageUnit:'',ofPages:total=>`${total} ${total===1?'page':'pages'}`,jump:'Go',
+  filterChapters:'Filter chapters',noChapter:'No chapter with that name.',
   fontSize:'Text size',font:'Font',serif:'Serif',sansSerif:'Sans serif',
   appearance:'Appearance',themeAuto:'Auto',themeLight:'Light',themeSepia:'Sepia',themeDark:'Dark',
 
