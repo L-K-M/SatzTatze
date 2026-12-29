@@ -155,26 +155,33 @@ export function Snackbar({note,dismiss}:{note:Note;dismiss:()=>void}) {
   const total=note.action?8000:5000
   const left=useRef(total)
   const holds=useRef(new Set<string>())
-  const clock=useRef<{timer:number;at:number}|undefined>(undefined)
+  const clock=useRef<{timer:number;at:number;id:number}|undefined>(undefined)
   const close=useRef(dismiss)
   close.current=dismiss
+  // A new notice is a new element, so nothing rests on it yet. This runs
+  // before the element exists, so a focus or pointer that arrives at once counts.
+  const seen=useRef(note.id)
   function stop() {
-    if(!clock.current)return
-    clearTimeout(clock.current.timer)
-    left.current=Math.max(0,left.current-(performance.now()-clock.current.at))
+    const running=clock.current
+    if(!running)return
+    clearTimeout(running.timer)
+    // Only the time of this notice counts. When one notice replaces another
+    // that is still in view, the first one's cleanup runs after the second was
+    // rendered with its whole time, and must not take from it.
+    if(running.id===seen.current)left.current=Math.max(0,left.current-(performance.now()-running.at))
     clock.current=undefined
   }
   function start() {
     if(clock.current || holds.current.size || document.hidden)return
     if(left.current<=0)return close.current()
-    clock.current={at:performance.now(),timer:window.setTimeout(()=>{
+    const id=note.id
+    clock.current={id,at:performance.now(),timer:window.setTimeout(()=>{
+      // The timer of a notice that was replaced in the meantime ends nothing.
+      if(seen.current!==id)return
       clock.current=undefined
       close.current()
     },left.current)}
   }
-  // A new notice is a new element, so nothing rests on it yet. This runs
-  // before the element exists, so a focus or pointer that arrives at once counts.
-  const seen=useRef(note.id)
   if(seen.current!==note.id) {
     seen.current=note.id
     holds.current.clear()

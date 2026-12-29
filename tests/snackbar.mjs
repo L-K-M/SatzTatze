@@ -56,6 +56,16 @@ try {
   assert.equal(await bar.count(),0)
   await hide(false)
 
+  // A notice that replaces another one while it is still in view gets its
+  // whole time, not what the first one had left.
+  await notice()
+  await wait(4000)
+  await notice()
+  await wait(4300)
+  assert.equal(await bar.count(),1,'the new notice has its whole five seconds')
+  await wait(1500)
+  assert.equal(await bar.count(),0)
+
   // The pointer rests on it: the countdown waits and goes on where it stopped.
   await notice()
   await wait(3000)
@@ -103,6 +113,27 @@ try {
   await gone()
   await p.locator('.saved .saved-zh').waitFor()
   assert.equal(await p.locator('.saved').count(),1)
+
+  // An "Undo" that replaces another one still in view keeps its whole eight
+  // seconds, and then still works.
+  await p.evaluate(()=>{location.hash='read/fox/0'})
+  await p.locator('#line-3').click()
+  await p.locator('.answer .save').click()
+  await p.locator('.answer .save[aria-pressed=true]').waitFor()
+  await p.locator('.reader-menu').click()
+  await p.locator('dialog[open] a[href="#saved"]').click()
+  await p.locator('.saved').nth(1).waitFor()
+  await p.locator('.saved .save').nth(1).click()
+  await undo.filter({hasText:'Undo'}).waitFor()
+  await wait(6500)
+  await p.locator('.saved .save').nth(0).click()
+  await undo.filter({hasText:'Undo'}).waitFor()
+  await wait(7500)
+  assert.equal(await bar.count(),1,'the second Undo has its whole eight seconds')
+  await undo.click()
+  await gone()
+  await p.locator('.saved .saved-zh').waitFor()
+  assert.equal(await p.locator('.saved').count(),1)
   assert.deepEqual(errors,[])
-  console.log('A notice waits under the pointer, the focus and a hidden page')
+  console.log('A notice waits under the pointer, the focus and a hidden page, and a replaced one gets its whole time')
 } finally {await browser.close();await server.close()}
