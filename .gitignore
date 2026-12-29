@@ -4,6 +4,7 @@ artifacts/
 public/engine/
 public/models/
 public/ocr/
+scripts/generated.json
 android/.gradle/
 android/build/
 android/app/build/
