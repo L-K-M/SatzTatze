@@ -546,7 +546,7 @@ function ReaderContent({entry,ai,book,requested,selected,saved,toggle,jump,warn,
       <nav class="reader-tools" aria-label={m.readingMenu}>
         <button class="contents" aria-haspopup="dialog" onClick={()=>setMenu('toc')}><List/>{m.contents}</button>
         {pages.some(p=>p.lines.some(line=>line.text)) && <button class="find" aria-haspopup="dialog" aria-keyshortcuts="Control+F Meta+F" onClick={()=>setMenu('find')}><Search/>{m.find}</button>}
-        <button class="bookmark" aria-pressed={!!bookmark} aria-label={m.bookmark} onClick={toggleBookmark}>
+        <button class="bookmark" aria-pressed={!!bookmark} aria-label={bookmark?m.removeBookmarkMenu:m.addBookmark} onClick={toggleBookmark}>
           <Bookmark fill={bookmark?'currentColor':'none'}/>{bookmark?m.removeBookmarkMenu:m.addBookmark}
         </button>
         <a href={'#cards/'+encodeURIComponent(pair.key)}><Layers/>{m.navCards}<DueBadge pair={pair.key}/></a>
