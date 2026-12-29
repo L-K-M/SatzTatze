@@ -36,6 +36,8 @@ export function Dialog({title,close,closeLabel,variant='sheet',actions,locked,de
   // Dialogs can be stacked, so each needs its own names.
   const id=useId()
   const ref = useRef<HTMLDialogElement>(null)
+  const body = useRef<HTMLDivElement>(null)
+  const [more,setMore] = useState(false)
   const [closing,setClosing] = useState<''|'animated'|'dragged'>('')
   const closeRef = useRef(close)
   closeRef.current = close
@@ -53,6 +55,28 @@ export function Dialog({title,close,closeLabel,variant='sheet',actions,locked,de
     setClosing(how)
     setTimeout(finish, 190)
   }
+
+  useEffect(()=>{
+    const el = body.current!
+    const update=()=>{
+      const room=el.scrollHeight-el.clientHeight
+      setMore(room>8 && el.scrollTop+el.clientHeight<el.scrollHeight-8)
+    }
+    update()
+    el.addEventListener('scroll',update,{passive:true})
+    const size=new ResizeObserver(update)
+    size.observe(el)
+    for(const child of Array.from(el.children))size.observe(child)
+    const changes=new MutationObserver(update)
+    changes.observe(el,{childList:true,subtree:true,characterData:true})
+    window.addEventListener('resize',update)
+    return ()=>{
+      el.removeEventListener('scroll',update)
+      window.removeEventListener('resize',update)
+      size.disconnect()
+      changes.disconnect()
+    }
+  },[])
 
   useEffect(()=>{
     const el = ref.current!
@@ -132,7 +156,10 @@ export function Dialog({title,close,closeLabel,variant='sheet',actions,locked,de
         <h2 id={id+'-title'}>{title}</h2>
         {variant==='sheet' && <button class="icon-btn" aria-label={closeLabel??m.close} disabled={locked} onClick={()=>dismiss()}><X/></button>}
       </header>
-      <div class="panel-body" id={variant==='alert'?id+'-text':undefined}>{children}</div>
+      <div class="panel-body-wrap">
+        <div ref={body} class="panel-body" id={variant==='alert'?id+'-text':undefined}>{children}</div>
+        {more && <div class="scroll-cue" aria-hidden="true"/>}
+      </div>
       {actions && <div class="panel-actions">{actions}</div>}
     </div>
   </dialog>
