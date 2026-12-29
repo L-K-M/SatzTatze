@@ -72,8 +72,8 @@ try {
   await p.keyboard.press('Enter')
   assert.equal(await label(fox),stop)
   // Leaving the list ends the sentence.
-  await p.locator('nav a[href="#shelf"]').click()
   const before=await p.evaluate(()=>window.stops)
+  await p.locator('nav a[href="#shelf"]').click()
   await p.locator('.shelf').waitFor()
   await p.waitForFunction(n=>window.stops>n,before,{timeout:3000})
   assert.deepEqual(errors,[])
