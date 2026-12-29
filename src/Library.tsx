@@ -1,10 +1,11 @@
-import {useLayoutEffect,useRef,useState} from 'preact/hooks'
+import {useLayoutEffect,useMemo,useRef,useState} from 'preact/hooks'
 import type {ComponentChildren} from 'preact'
 import {Languages, Plus, Search, Trash2, X} from 'lucide-preact'
 import {pageCount, type Entry} from './books'
 import {read} from './storage'
 import {Picture, Spinner} from './common'
 import {bookLanguage,language} from './languages'
+import {fold} from './Find'
 import {messages} from './i18n'
 
 type Props = {
@@ -41,8 +42,10 @@ export function Library({entries,query,setQuery,pick,busy,ask,href,configure,fol
       removeEventListener('keydown',find)
     }
   },[])
-  const term = query.trim().normalize().toLowerCase()
-  const filtered = entries.filter(b=>(b.title+' '+b.author).normalize().toLowerCase().includes(term))
+  // "grose" finds Große, "etoiles" finds étoiles, as in Find in book.
+  const searchable = useMemo(()=>new Map(entries.map(b=>[b,fold(b.title+' '+b.author)])),[entries])
+  const term = fold(query.trim())
+  const filtered = entries.filter(b=>searchable.get(b)!.includes(term))
   const imported = entries.some(b=>b.imported)
   const hasStories = entries.some(b=>!b.imported)
   const empty = !entries.length
