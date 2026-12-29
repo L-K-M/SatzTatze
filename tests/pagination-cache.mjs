@@ -14,7 +14,7 @@ try{
     window.paginationProbe=0
     const original=Array.prototype.forEach
     Array.prototype.forEach=function(callback,thisArg){
-      if(this?.[0]?.lines?.[0]?.text?.startsWith('PAGINATION_PROBE'))window.paginationProbe++
+      if(this?.[0] && 'title' in this[0] && this[0].lines?.[0]?.text?.startsWith('PAGINATION_PROBE'))window.paginationProbe++
       return original.call(this,callback,thisArg)
     }
   })
