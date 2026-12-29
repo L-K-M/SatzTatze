@@ -22,6 +22,7 @@ try{
   await p.locator('.answer').waitFor()
   await p.waitForTimeout(1500)
   assert.equal(loaded.size,0,'built-in stories never load the engine')
+  await p.evaluate(()=>{location.hash='shelf'});await p.locator('.shelf').waitFor()
   await p.locator('input[type=file]').setInputFiles([epub('Im Wald','Ein kleiner Hund schläft.'),epub('Bonjour','Bonjour le monde.','fr')])
   await p.locator('.tile').filter({hasText:'Im Wald'}).waitFor()
   // A book whose language pair has no offline models loads nothing.
@@ -48,6 +49,7 @@ try{
   const q=await offline.newPage()
   q.setDefaultTimeout(10000)
   await q.goto(url+'#shelf')
+  await q.evaluate(()=>{location.hash='shelf'});await q.locator('.shelf').waitFor()
   await q.locator('input[type=file]').setInputFiles(epub('Im Wald',Array.from({length:30},(_,i)=>`Satz ${i} steht hier.`).join(' ')))
   await q.locator('.tile a').filter({hasText:'Im Wald'}).click()
   for(let i=0;i<50&&!asked;i++)await q.waitForTimeout(100)

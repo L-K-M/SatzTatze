@@ -28,6 +28,7 @@ try{
   }
   await p.goto(url)
   await p.locator('.answer').waitFor()
+  await p.evaluate(()=>{location.hash='shelf'});await p.locator('.shelf').waitFor()
   await p.locator('input[type=file]').setInputFiles([epub('Im Wald','Ein kleiner Hund schläft.','de'),epub('Buch','Le papillon vole.','fr')])
   await p.locator('.tile').filter({hasText:'Im Wald'}).waitFor()
   assert.equal(await p.locator('.nav .due-count').count(),0,'an empty deck shows no badge')

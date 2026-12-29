@@ -30,6 +30,7 @@ try {
   }
   await page.goto(server.resolvedUrls.local[0])
   await page.locator('.reader-menu').waitFor()
+  await page.evaluate(()=>{location.hash='shelf'});await page.locator('.shelf').waitFor()
   await page.locator('input[type=file]').setInputFiles(imageEpub())
   await page.locator('.tile a').filter({hasText:'Bildbuch'}).click()
   await count('1 / 4')
@@ -101,6 +102,7 @@ try {
   browser.on('request',r=>{
     if(/^https?:/.test(r.url()) && new URL(r.url()).origin!==origin)remote.push(r.url())
   })
+  await page.evaluate(()=>{location.hash='shelf'});await page.locator('.shelf').waitFor()
   await page.locator('input[type=file]').setInputFiles(await scanEpub())
   await page.locator('.tile a').filter({hasText:'Bildertest'}).click()
   await image(1)

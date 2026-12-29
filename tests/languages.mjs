@@ -128,6 +128,7 @@ try {
   assert.equal(await page.locator('.loading').count(),0)
   console.log('Language pair switch, UI locale, built-in gating and TTS locale OK')
   // Imported books keep their own target language; German -> English uses English output.
+  await page.evaluate(()=>{location.hash='shelf'});await page.locator('.shelf').waitFor()
   await page.locator('input[type=file]').setInputFiles(epub('Im Wald','Ein kleiner Hund schläft.','de'))
   await page.locator('.tile a').filter({hasText:'Im Wald'}).waitFor()
   await click('nav a[href^="#read/"]')
@@ -153,6 +154,7 @@ try {
   await dialog.locator('#language-target').selectOption('en')
   await dialog.locator('#language-ui').selectOption('zh')
   await save()
+  await page.evaluate(()=>{location.hash='shelf'});await page.locator('.shelf').waitFor()
   await page.locator('input[type=file]').setInputFiles(epub('A Dog','A small dog is sleeping.','en'))
   await page.locator('.tile a').filter({hasText:'A Dog'}).click()
   await page.locator('#line-0').filter({hasText:'A small dog is sleeping.'}).waitFor()
@@ -193,6 +195,7 @@ try {
   // A book without metadata uses the default target, and the reader can override it.
   await click('.reader-menu')
   await click('nav a[href="#shelf"]')
+  await page.evaluate(()=>{location.hash='shelf'});await page.locator('.shelf').waitFor()
   await page.locator('input[type=file]').setInputFiles(epub('Sans Langue','Bonjour le monde.'))
   await page.locator('.tile a').filter({hasText:'Sans Langue'}).click()
   await page.locator('#line-0').filter({hasText:'Bonjour le monde.'}).waitFor()
@@ -224,6 +227,7 @@ try {
       cancel(){}
     }
   })
+  await page.evaluate(()=>{location.hash='shelf'});await page.locator('.shelf').waitFor()
   await page.locator('input[type=file]').setInputFiles(await scanEpub('中文扫描','zh-CN'))
   await page.locator('.tile a').filter({hasText:'中文扫描'}).click()
   const picture=page.locator('.scan .line img')
@@ -241,6 +245,7 @@ try {
   assert.equal(requests.at(-1).user.text,'猫很小。')
   console.log('Chinese OCR language code, non-spaced sentence assembly and translation OK')
   // Without an offline route a slow provider is still the only translation.
+  await page.evaluate(()=>{location.hash='shelf'});await page.locator('.shelf').waitFor()
   await page.locator('input[type=file]').setInputFiles(epub('Réponse','Une réponse lente. Une erreur.','fr'))
   await page.locator('.tile a').filter({hasText:'Réponse'}).click()
   await click('#line-0')
@@ -268,6 +273,7 @@ try {
   await save()
   await click('.reader-menu')
   await click('nav a[href="#shelf"]')
+  await page.evaluate(()=>{location.hash='shelf'});await page.locator('.shelf').waitFor()
   await page.locator('input[type=file]').setInputFiles(epub('Le Chat','Le chat dort.','fr'))
   await page.locator('.tile a').filter({hasText:'Le Chat'}).click()
   await page.locator('#line-0').filter({hasText:'Le chat dort.'}).waitFor()
@@ -278,6 +284,7 @@ try {
   console.log('Web key state, cached translation and unsupported offline pair passed')
   // Preserve script subtags and graphemes across long, unpunctuated passages.
   const long='字'.repeat(499)+'👩‍🚀'+'語'.repeat(25000)
+  await page.evaluate(()=>{location.hash='shelf'});await page.locator('.shelf').waitFor()
   await page.locator('input[type=file]').setInputFiles(epub('長文',long+'。','zh-Hant-TW'))
   await page.locator('.tile a').filter({hasText:'長文'}).click()
   await page.locator('#line-0[lang="zh-Hant"]').waitFor()
@@ -287,6 +294,7 @@ try {
   console.log('Script subtag and long paragraph boundaries passed')
   await click('.reader-menu')
   await click('nav a[href="#shelf"]')
+  await page.evaluate(()=>{location.hash='shelf'});await page.locator('.shelf').waitFor()
   await page.locator('input[type=file]').setInputFiles(oldEpub())
   await page.locator('.tile a').filter({hasText:'Alt'}).click()
   await page.locator('h1[lang="de"]').filter({hasText:'Über die Straße'}).waitFor()

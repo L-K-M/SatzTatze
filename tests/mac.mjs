@@ -44,6 +44,7 @@ try{
     'book.opf':'<package><metadata><title>Die Maus</title></metadata><manifest><item id="a" href="a.xhtml" media-type="application/xhtml+xml"/></manifest><spine><itemref idref="a"/></spine></package>',
     'a.xhtml':'<html><body><h1>Im Garten</h1><p>Eine kleine Maus sitzt unter dem Baum.</p></body></html>'
   }
+  await p.evaluate(()=>{location.hash='shelf'});await p.locator('.shelf').waitFor()
   await p.locator('input[type=file]').setInputFiles({name:'Maus.epub',mimeType:'application/epub+zip',buffer:Buffer.from(zipSync(Object.fromEntries(Object.entries(files).map(([k,v])=>[k,strToU8(v)]))))})
   await p.locator('.tile a').filter({hasText:'Die Maus'}).click()
   await p.locator('#line-0').click()

@@ -172,6 +172,7 @@ try{
 
   // Unsupported translation should still allow manually saved cards. A book
   // can be in a different language from the default reader language.
+  await p.evaluate(()=>{location.hash='shelf'});await p.locator('.shelf').waitFor()
   await p.locator('input[type=file]').setInputFiles(epub('Buch','Le papillon vole.','fr'))
   await p.locator('.tile').filter({hasText:'Buch'}).locator('a').click()
   await click('#line-0')

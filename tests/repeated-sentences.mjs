@@ -28,6 +28,7 @@ try {
   }
   await p.goto(server.resolvedUrls.local[0])
   await p.locator('.answer').waitFor()
+  await p.evaluate(()=>{location.hash='shelf'});await p.locator('.shelf').waitFor()
   await p.locator('input[type=file]').setInputFiles(book)
   await p.locator('.tile.imported a').click()
   await save(0)

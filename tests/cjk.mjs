@@ -31,6 +31,7 @@ try{
   await p.goto(url)
   await p.locator('.answer').waitFor()
   for(const [title,lang,heading,body,sentences,contents] of books){
+    await p.evaluate(()=>{location.hash='shelf'});await p.locator('.shelf').waitFor()
     await p.locator('input[type=file]').setInputFiles(book(title,lang,heading,body,contents))
     await p.locator('.tile').filter({hasText:title}).locator('a').click()
     await p.locator('.sentence').first().waitFor()

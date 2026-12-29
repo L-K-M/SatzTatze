@@ -37,6 +37,7 @@ try{
   }
   await p.goto(url)
   await p.locator('.answer').waitFor()
+  await p.evaluate(()=>{location.hash='shelf'});await p.locator('.shelf').waitFor()
   await p.locator('input[type=file]').setInputFiles(epub('Ein Tag','Der kleine Hund spielt mit einem roten Ball. Die Sonne scheint.'))
   await p.locator('.tile a').filter({hasText:'Ein Tag'}).click()
   await click('#line-0')

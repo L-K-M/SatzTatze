@@ -100,6 +100,8 @@ struct Smoke {
                     const transfer = new DataTransfer()
                     transfer.items.add(file)
                     const input = one('input[type=file]')
+                    location.hash='shelf'
+                    await wait('.shelf')
                     input.files = transfer.files
                     input.dispatchEvent(new Event("change",{bubbles:true}))
                     ;(await wait('.tile a','Ein Tag')).click()
@@ -115,6 +117,8 @@ struct Smoke {
                     const scans = new DataTransfer()
                     scans.items.add(new File([Uint8Array.from(atob(scan), c=>c.charCodeAt(0))],
                       "Scan.epub", {type:"application/epub+zip"}))
+                    location.hash='shelf'
+                    await wait('.shelf')
                     input.files=scans.files
                     input.dispatchEvent(new Event("change",{bubbles:true}))
                     ;(await wait('.tile a','Bildertest')).click()

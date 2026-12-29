@@ -25,6 +25,7 @@ try{
   const errors=[]
   p.on('pageerror',e=>errors.push(e.message))
   await p.goto(server.resolvedUrls.local[0]+'#shelf')
+  await p.evaluate(()=>{location.hash='shelf'});await p.locator('.shelf').waitFor()
   await p.locator('input[type=file]').setInputFiles(await largeCoverEpub())
   const tile=p.locator('.book-link').filter({hasText:'Cover'})
   await tile.waitFor()
@@ -41,6 +42,7 @@ try{
   await pageImage.evaluate(img=>img.decode())
   const pageSize=await pageImage.evaluate(img=>({width:img.naturalWidth,height:img.naturalHeight}))
   assert.deepEqual(pageSize,{width:1200,height:1600},'the page keeps its original image for reading and scanning')
+  await p.evaluate(()=>{location.hash='shelf'});await p.locator('.shelf').waitFor()
   await p.locator('input[type=file]').setInputFiles(await largeCoverEpub('Only',false))
   const only=p.locator('.book-link').filter({hasText:'Only'})
   await only.waitFor()
