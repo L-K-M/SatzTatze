@@ -394,7 +394,7 @@ h1:focus{outline:none}
 /* Empty and loading states */
 .empty{display:flex;flex-direction:column;align-items:center;text-align:center;gap:12px;max-width:420px;margin:0 auto;padding:12vh 16px 0}
 .empty-art{width:88px;margin-bottom:8px}
-.empty h2{font:var(--title-l)}
+.empty h1,.empty h2{font:var(--title-l)}
 .empty p{color:var(--on-surface-variant);line-height:1.6;margin-bottom:12px;text-wrap:balance}
 .loading{display:flex;flex-direction:column;align-items:center;gap:20px;padding:28vh 24px 0;color:var(--on-surface-variant);font:var(--body-l);
   animation:appear 1ms 300ms both}

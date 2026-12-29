@@ -4,7 +4,7 @@ import {savedKey as makeSavedKey, bookmarkKey as makeBookmarkKey, type Book, typ
 import {Words,useLearning} from './Words'
 import {DueBadge} from './DueBadge'
 import {Answer} from './Answer'
-import {layout,type Frame} from './spread'
+import {layout,pagesFor,type Frame} from './spread'
 import type {Config} from './ai'
 import {read,write,progress} from './storage'
 import {awake,say,speed,speeds,stop} from './audio'
@@ -60,7 +60,25 @@ let origin:{book:string;page:number;turns:number}|null=null
 // The search result to show on the page that opens next.
 let arrival:{page:number;index:number;query:string}|null=null
 
-export function Reader({entry,ai,book,requested,selected,saved,toggle,jump,warn,configure,languages}:Props) {
+export function Reader(props:Props) {
+  const pages=useMemo(()=>pagesFor(props.book),[props.book])
+  if(!pages.length)return <BrokenBook entry={props.entry}/>
+  return <ReaderContent {...props}/>
+}
+
+function BrokenBook({entry}:{entry:Entry}) {
+  const m=messages()
+  return <main class="reader broken-book" aria-label={entry.title}>
+    <div class="empty">
+      <img class="empty-art" src="./fox.svg" alt=""/>
+      <h1 tabIndex={-1}>{entry.title}</h1>
+      <p>{m.bookEmptyError}</p>
+      <a class="btn filled" href="#shelf"><LibraryBig size={20}/>{m.backToShelf}</a>
+    </div>
+  </main>
+}
+
+function ReaderContent({entry,ai,book,requested,selected,saved,toggle,jump,warn,configure,languages}:Props) {
   const m=messages()
   const ui=uiLocale(languages)
   const pair=bookPair(entry,languages)
