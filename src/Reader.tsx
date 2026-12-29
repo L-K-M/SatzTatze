@@ -396,7 +396,7 @@ function ReaderContent({entry,ai,book,requested,selected,saved,toggle,jump,warn,
     } else choose(i)
   },[recognized,mode])
   function answer(item:Sentence,i:number) {
-    return <Answer key={key+'/'+pair.key} {...{entry,chapter,item,ai,pair}} tapped={tapped.current} saved={star}
+    return <Answer key={key+'/'+pair.key} id={'answer-'+i} {...{entry,chapter,item,ai,pair}} tapped={tapped.current} saved={star}
       silence={silence} playing={playing===i} listen={()=>listen(i)} inline={!scan} warn={warn} settings={configure}
       save={(translation,origin)=>toggle(star??{key:makeSavedKey(book.id,...place(i),false,pair.key),book:book.id,page:place(i)[0],index:place(i)[1],text:item.text,translation,origin,pair:pair.key,date:Date.now()})}/>
   }
@@ -497,7 +497,7 @@ function ReaderContent({entry,ai,book,requested,selected,saved,toggle,jump,warn,
           {item.image && <Picture blob={book.images[item.image]} alt={scan?m.pageAlt(start+1):m.illustrationAlt}/>}
           {scan && recognized?.lines[active] && <ScanAnswer key={key+'/'+pair.key} scan={recognized} index={active} lang={target.code}
             close={()=>{silence();setActive(-1)}}>{answer(recognized.lines[active],active)}</ScanAnswer>}
-          {item.text && <button id={'line-'+i} lang={target.code} dir={target.dir??'ltr'} aria-expanded={active===i}
+          {item.text && <button id={'line-'+i} lang={target.code} dir={target.dir??'ltr'} aria-expanded={active===i} aria-controls={active===i?'answer-'+i:undefined}
             class={'sentence'+(playing===i?' playing':'')} onClick={e=>{pointed.current=e.detail?e.currentTarget:null;choose(i)}}>
             <span><Words text={item.text} pair={pair} keys={learning}/></span>
           </button>}

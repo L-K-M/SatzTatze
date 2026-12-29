@@ -15,11 +15,12 @@ type Props={
   warn:(message:string)=>void
   // Opens the translation settings, where a pair without an offline model can be helped.
   settings:()=>void
+  id?:string
 }
 
 // Keep one answer stable for as long as it is open. A late response populates
 // the cache in lesson() and can be used on the next tap.
-export function Answer({entry,chapter,item,ai,pair,tapped,saved,playing,listen,save,inline,silence,warn,settings}:Props) {
+export function Answer({entry,chapter,item,ai,pair,tapped,saved,playing,listen,save,inline,silence,warn,settings,id}:Props) {
   const m=messages()
   const ui=uiLocale(getLanguageSettings())
   const bubble=useRef<HTMLDivElement>(null)
@@ -118,7 +119,7 @@ export function Answer({entry,chapter,item,ai,pair,tapped,saved,playing,listen,s
   const listenLabel=playing?m.stopPlayback:m.listenIn(languageName(pair.target.code,ui))
   const copyLabel=answer.text?m.copySentence:m.copySource
   const toSettings=<button class="btn filled to-settings" onClick={settings}>{m.translateSettings}</button>
-  return <div ref={bubble} class="answer">
+  return <div ref={bubble} class="answer" id={id}>
     <div class="meaning" aria-live="polite">
       {sameLanguage ? <span class="answer-error">{m.sameLanguageNote}</span>
         : problem ? (problem==='unsupported' || problem==='missingKey'
