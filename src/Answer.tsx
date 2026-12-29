@@ -34,7 +34,7 @@ export function Answer({entry,chapter,item,ai,pair,tapped,saved,playing,listen,s
   const checked=useRef<number|undefined>(undefined)
   useEffect(()=>()=>clearTimeout(checked.current),[])
   async function copy() {
-    if(await copyText(item.text+'\n'+answer.text)) {
+    if(await copyText(answer.text?item.text+'\n'+answer.text:item.text)) {
       setCopied(true)
       clearTimeout(checked.current)
       checked.current=window.setTimeout(()=>setCopied(false),1600)
@@ -114,6 +114,7 @@ export function Answer({entry,chapter,item,ai,pair,tapped,saved,playing,listen,s
   const label=answer.origin==='ai'?m.labelAi:ai?m.labelOffline:m.labelMachine
   const native=pair.native
   const listenLabel=playing?m.stopPlayback:m.listenIn(languageName(pair.target.code,ui))
+  const copyLabel=answer.text?m.copySentence:m.copySource
   return <div ref={bubble} class="answer">
     <div class="meaning" aria-live="polite">
       {sameLanguage ? <span class="answer-error">{m.sameLanguageNote}</span>
@@ -139,8 +140,8 @@ export function Answer({entry,chapter,item,ai,pair,tapped,saved,playing,listen,s
         <button class="icon-btn listen" aria-label={listenLabel} title={listenLabel} onClick={listen}>
           {playing ? <Square size={18} fill="currentColor"/> : <Volume2 size={22}/>}
         </button>
-        <button class="icon-btn copy" aria-label={copied?m.copied:m.copySentence} title={m.copySentence}
-          disabled={!answer.text} onClick={()=>void copy()}>
+        <button class="icon-btn copy" aria-label={copied?m.copied:copyLabel} title={copyLabel}
+          disabled={!answer.text && !problem && !sameLanguage} onClick={()=>void copy()}>
           {copied ? <Check size={20}/> : <Copy size={20}/>}
         </button>
         <button class="icon-btn save" aria-label={m.saveSentence} title={saved?m.unsaveSentence:m.saveSentence}

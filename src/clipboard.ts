@@ -8,6 +8,7 @@ export async function copyText(text:string) {
       return true
     }
   } catch { /* The way below still works in most embedded browsers. */ }
+  const focused=document.activeElement as HTMLElement|null
   const area=document.createElement('textarea')
   area.value=text
   area.readOnly=true
@@ -17,5 +18,6 @@ export async function copyText(text:string) {
   let copied=false
   try {copied=document.execCommand('copy')} catch { /* Nothing to copy with. */ }
   area.remove()
+  focused?.focus({preventScroll:true})
   return copied
 }

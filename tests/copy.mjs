@@ -50,6 +50,7 @@ try {
   await shown()
   assert.equal(await read(),'Am Waldrand wohnt ein kleiner Fuchs.\n森林边住着一只小狐狸。')
   assert.equal(await p.locator('textarea').count(),0,'the helper field is gone')
+  assert.ok(await p.locator('.answer .copy').evaluate(el=>document.activeElement===el),'the button keeps the focus')
 
   // A refused clipboard API too.
   await replace('refused')
@@ -68,7 +69,7 @@ try {
   assert.equal(await p.locator('.answer .copy[aria-label=已复制]').count(),0)
   await p.locator('.snackbar .icon-btn').click()
 
-  // Without a translation there is nothing to copy.
+  // Without a translation, the sentence alone is copied.
   await p.evaluate(()=>{location.hash='shelf'})
   await p.locator('input[type=file]').setInputFiles(book)
   await p.locator('.tile.imported').waitFor()
@@ -77,7 +78,12 @@ try {
   await p.locator('.tile.imported a').click()
   await p.locator('#line-0').click()
   await p.locator('.answer-error').waitFor()
-  assert.equal(await p.locator('.answer .copy').isDisabled(),true)
+  assert.equal(await p.locator('.answer .copy').getAttribute('aria-label'),'复制句子')
+  await p.evaluate(()=>{delete document.execCommand})
+  await p.locator('.answer .copy').click()
+  await p.locator('.answer .copy[aria-label=已复制]').waitFor()
+  assert.equal(await read(),'Le petit chien dort.')
+  await p.locator('.answer .copy[aria-label=复制句子]').waitFor()
 
   // The English names.
   await p.locator('.reader-menu').click()
@@ -85,8 +91,8 @@ try {
   await p.locator('#language-ui').selectOption('en')
   await p.locator('.ai-save').click()
   await p.locator('dialog').waitFor({state:'detached'})
-  assert.equal(await p.locator('.answer .copy').getAttribute('aria-label'),'Copy sentence and translation')
-  assert.equal(await p.locator('.answer .copy').getAttribute('title'),'Copy sentence and translation')
+  assert.equal(await p.locator('.answer .copy').getAttribute('aria-label'),'Copy sentence')
+  assert.equal(await p.locator('.answer .copy').getAttribute('title'),'Copy sentence')
   assert.deepEqual(errors,[])
   console.log('The copy button copies the sentence and its translation')
 } finally {await browser.close();await server.close()}
