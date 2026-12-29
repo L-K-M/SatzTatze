@@ -29,7 +29,8 @@ export const roundSize=5
 export const grades=[Rating.Again,Rating.Hard,Rating.Good,Rating.Easy] as const
 const scheduler=fsrs({request_retention:.90,enable_fuzz:false,
   learning_steps:['2m','10m'],relearning_steps:['10m']})
-export const keyFor=(pair:string,word:string)=>pair+':'+word.trim().normalize().replace(/\s+/gu,' ').toLocaleLowerCase(pair.split('>')[0])
+const folded=(text:string,lang:string)=>text.normalize().replace(/\s+/gu,' ').toLocaleLowerCase(lang)
+export const keyFor=(pair:string,word:string)=>pair+':'+folded(word.trim(),pair.split('>')[0])
 
 // All parts of a sentence in order, each with whether it is a word.
 function segments(sentence:string,lang:string):[string,boolean][] {
@@ -46,22 +47,41 @@ export const splitWords=(sentence:string,lang:string)=>segments(sentence,lang).f
 // second place. With `phrase`, the only key can also span several words.
 export function wordParts(sentence:string,pair:string,keys:Set<string>,phrase=false) {
   if(!keys.size)return [sentence]
-  const lang=pair.split('>')[0],parts=[''],all=segments(sentence,lang)
-  for(const [part,word] of all){
-    if(word && keys.has(keyFor(pair,part)))parts.push(part,'')
-    else parts[parts.length-1]+=part
-  }
-  if(phrase && parts.length===1){
-    const [key]=keys,wanted=key.slice(pair.length+1),lower=sentence.toLocaleLowerCase(lang)
-    // Not inside a longer word: “an” is not a part of “kann”.
-    const edges=new Set([0])
-    all.reduce((end,[part])=>{edges.add(end+part.length);return end+part.length},0)
-    for(let at=lower.indexOf(wanted);at>=0;at=lower.indexOf(wanted,at+1)){
-      const end=at+wanted.length,found=sentence.slice(at,end)
-      if(edges.has(at) && edges.has(end) && keyFor(pair,found)===key)return [sentence.slice(0,at),found,sentence.slice(end)]
+  const lang=pair.split('>')[0],all=segments(sentence,lang)
+  if(!phrase || keys.size!==1){
+    const parts=['']
+    for(const [part,word] of all){
+      if(word && keys.has(keyFor(pair,part)))parts.push(part,'')
+      else parts[parts.length-1]+=part
     }
+    return parts
   }
-  return parts
+
+  // The same phrase can be one segment or several, even in one sentence.
+  const [key]=keys,wanted=key.slice(pair.length+1)
+  if(!wanted)return [sentence]
+  // Folding accents, spaces or case can change the length. Keep the original
+  // offsets at segment boundaries so a match never cuts into a longer word.
+  const edges=new Map([[0,0]])
+  let text='',offset=0,space=false
+  for(const [part] of all){
+    const chunk=folded(part,lang)
+    text+=space && chunk.startsWith(' ')?chunk.slice(1):chunk
+    space=chunk.endsWith(' ')
+    offset+=part.length
+    edges.set(text.length,offset)
+  }
+  const matches:string[]=[]
+  let last=0
+  for(let at=text.indexOf(wanted);at>=0;at=text.indexOf(wanted,at+1)){
+    const start=edges.get(at),end=edges.get(at+wanted.length)
+    if(start===undefined || end===undefined || start<last)continue
+    const found=sentence.slice(start,end)
+    if(keyFor(pair,found)!==key)continue
+    matches.push(sentence.slice(last,start),found)
+    last=end
+  }
+  return [...matches,sentence.slice(last)]
 }
 
 export function known(c:WordCard,now:number) {
