@@ -74,7 +74,7 @@ try {
   assert.ok(cut.height<32 && cut.more && cut.title===long && cut.width<=390,JSON.stringify(cut))
   // A right-to-left book names its chapter on the right.
   await open('ספר')
-  await p.keyboard.press('ArrowRight')
+  await p.keyboard.press('ArrowLeft')
   await p.locator('.pageNumber b').filter({hasText:/^2$/}).waitFor()
   assert.equal(await p.locator('.running').getAttribute('dir'),'rtl')
   assert.ok(await p.locator('.running').evaluate(el=>getComputedStyle(el).textAlign==='right'))
