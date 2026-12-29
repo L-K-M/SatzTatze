@@ -19,10 +19,7 @@ const cache=new Map<string,{keys:Set<string>;generation:number}>()
 
 // The words of this deck that are not known yet.
 export function useLearning(pair:string) {
-  const [keys,setKeys]=useState(()=>{
-    const entry=cache.get(pair)
-    return entry&&entry.generation===generation?entry.keys:none
-  })
+  const [keys,setKeys]=useState(()=>cache.get(pair)?.keys??none)
   useEffect(()=>{
     let alive=true
     let seq=0
