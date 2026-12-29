@@ -1,6 +1,7 @@
 {
   "id":"./", "start_url":"./", "scope":"./", "name":"SatzTatze 爪爪读外语",
   "short_name":"SatzTatze","lang":"zh-Hans","display":"standalone",
+  "description":"本地 EPUB 阅读器：点一句外语，就能看到母语译文，支持离线翻译、朗读、扫描页识别和学习卡。Local EPUB reader for language learners: tap a sentence for its translation, with offline translation, speech, scanned pages and flashcards.",
   "theme_color":"#f4f8f6","background_color":"#f4f8f6",
   "icons":[
     {"src":"./icons/192.png","sizes":"192x192","type":"image/png"},
