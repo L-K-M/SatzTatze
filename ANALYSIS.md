@@ -2,11 +2,28 @@
 
 The reader should let a learner follow a story, understand one sentence and immediately return to the next. Preserve the illustrations, generous margins, in-place translation and separate speech control. Keep sentence taps distinct from page gestures. Opening a menu, navigating, searching or following a bookmark must never send a passage to a provider. Use synthetic books and mocked services for tests.
 
-## Status: implemented but not merged
+## Review of 28–29 December 2026
+
+On 29 December, [#84](https://github.com/L-K-M/SatzTatze/pull/84) was on `main` and the other 29 proposals in this review were open. Check their current state before starting the related work below. The older table and its merge notes are historical.
+
+| Area | Work under review | What still needs checking |
+| --- | --- | --- |
+| Reader controls | [#73](https://github.com/L-K-M/SatzTatze/pull/73) matches the bookmark label to the action. [#74](https://github.com/L-K-M/SatzTatze/pull/74) links the expanded sentence to its answer. [#81](https://github.com/L-K-M/SatzTatze/pull/81) hides the hint when the example is open. [#90](https://github.com/L-K-M/SatzTatze/pull/90) instead explains how to close it or choose another sentence. | Choose one first-launch hint. Test voice control, screen reader announcements and keyboard focus with a real reader. |
+| Books and scans | [#85](https://github.com/L-K-M/SatzTatze/pull/85) falls back to a line box when a recognized sentence has no matching word boxes. [#88](https://github.com/L-K-M/SatzTatze/pull/88) offers a route back to the shelf from an empty book and reuses pagination across page turns. | Verify a saved scan after recognition changes the text or order. Keep the A3 and scan-position work below. |
+| Translation | [#87](https://github.com/L-K-M/SatzTatze/pull/87) gives the text the full width of the bubble. [#89](https://github.com/L-K-M/SatzTatze/pull/89) links missing-key and unsupported-pair notices to settings. [#98](https://github.com/L-K-M/SatzTatze/pull/98) builds on [#87](https://github.com/L-K-M/SatzTatze/pull/87) and copies the source and translation together. [#86](https://github.com/L-K-M/SatzTatze/pull/86) is an alternative that also copies the source alone. | Choose one Copy action. Test the settings button, answer ID, Copy and the mirrored pointer together on a narrow screen. Text selection and sharing remain open. |
+| Navigation | [#93](https://github.com/L-K-M/SatzTatze/pull/93) keeps the chapter title visible on later text pages. [#94](https://github.com/L-K-M/SatzTatze/pull/94) mirrors page turns, gestures and progress in right-to-left books. [#100](https://github.com/L-K-M/SatzTatze/pull/100) filters Contents by chapter title and translation for books with more than ten chapters. | Check mixed-direction text, long titles and large type. [#100](https://github.com/L-K-M/SatzTatze/pull/100) exercises 1,200 chapters but still renders all rows for an empty query. Profile before adding virtualization. |
+| Library | [#91](https://github.com/L-K-M/SatzTatze/pull/91) keeps the current page open after import. [#96](https://github.com/L-K-M/SatzTatze/pull/96) generates shelf thumbnails up to 540 × 720 for new imports where supported. [#97](https://github.com/L-K-M/SatzTatze/pull/97) ignores case and accents in titles and authors. | Compare memory and scrolling on phones with 200 books. Older covers still need a lazy migration if the savings justify it. Keep page images at full resolution. |
+| Feedback | [#92](https://github.com/L-K-M/SatzTatze/pull/92) shows when a sheet has more content below. [#95](https://github.com/L-K-M/SatzTatze/pull/95) pauses notices while hovered, focused or hidden and gives a replacement its full time. [#80](https://github.com/L-K-M/SatzTatze/pull/80) offers an alternative with twelve seconds for an action. | Choose one timer. Test handoffs between hover and focus, a hidden tab, and two successive Undo notices. |
+| Speech and cards | [#71](https://github.com/L-K-M/SatzTatze/pull/71) cleans up cancellation. [#99](https://github.com/L-K-M/SatzTatze/pull/99) adds playback for saved sentences in the book language. | Test rapid stop and restart and the iOS silent switch. Adding words and practising from saved sentences are separate work. |
+| Build and delivery | [#72](https://github.com/L-K-M/SatzTatze/pull/72) and [#77](https://github.com/L-K-M/SatzTatze/pull/77) add the same typecheck script. [#76](https://github.com/L-K-M/SatzTatze/pull/76) adds web app metadata. [#79](https://github.com/L-K-M/SatzTatze/pull/79) removes stale model assets during builds. | Keep one typecheck script. For [#79](https://github.com/L-K-M/SatzTatze/pull/79), check every parent directory for links and delete only known generated filenames. An extension alone cannot establish ownership. |
+
+The review log covers [#75](https://github.com/L-K-M/SatzTatze/pull/75), [#78](https://github.com/L-K-M/SatzTatze/pull/78), [#82](https://github.com/L-K-M/SatzTatze/pull/82), [#83](https://github.com/L-K-M/SatzTatze/pull/83) and [#84](https://github.com/L-K-M/SatzTatze/pull/84). On [#99](https://github.com/L-K-M/SatzTatze/pull/99) Maven Central rate-limited the Robolectric download twice. All 29 native Android tests and lint passed offline at `5a9d3ed` using cached dependencies. The release package still needs a successful CI run.
+
+## Earlier PR records and merge notes
 
 **Historical snapshot (2026-12-24):** Last checked 2026-12-24 16:15 UTC against `origin/main` `146562b`, and at 16:33 UTC for the last 18 rows and #63. Every PR below (rows #12–#67) was open and mergeable, with no reviews, comments or checks at that time. Do not reimplement these entries while their PRs are open. “Open” is not “done”: review, device verification and merge are still required. The rows #47 to #67 were checked at 18:25 UTC; #59 and #62 were closed as duplicates of #16 and #35. Some of these PRs may have since been merged or closed; check each PR's current state before acting on these rows.
 
-**New rows (2026-12-28):** PRs #71–#74 were added by a separate review on 2026-12-28 against `origin/main` `376a5c1`. Their open/mergeable status has not been independently verified; check each PR's current state.
+The 28 December review added [#71](https://github.com/L-K-M/SatzTatze/pull/71) through [#74](https://github.com/L-K-M/SatzTatze/pull/74) against `376a5c1`.
 
 **More rows (2026-12-28, mistral-large-4):** PRs #76, #77, #79, #80, #81 were opened on 2026-12-28 against `origin/main` `a8a1f75`. #77 duplicates #72 (same one-line `typecheck` script) — merge either. #80 touches `src/common.tsx` like #75, in a different region.
 
@@ -130,13 +147,13 @@ At 390 px, especially 320 px, speaker and star targets squeeze meaning text into
 
 ### Make the first-launch hint match the sample state
 
-Settled by [#81](https://github.com/L-K-M/SatzTatze/pull/81) (open): the hint is now suppressed whenever an answer is open, which covers the fresh-install case where sentence index 1 opens translated. The alternatives (start with sentence 0, acknowledge the open example) were not taken.
+Choose between [#81](https://github.com/L-K-M/SatzTatze/pull/81), which hides the tap hint when the first example is already open, and [#90](https://github.com/L-K-M/SatzTatze/pull/90), which explains how to try another sentence or close this one. Check both interface languages and reload after the first tap.
 
 ### Simplify read-aloud cancellation
 
-`audio.ts` currently calls `resolve(false)` and then `done(true)` on cancellation, resolving twice and incrementing the sequence in a confusing way.
+In `src/audio.ts`, cancellation calls `resolve(false)` and then `done(true)`. A promise ignores the second settlement. [#71](https://github.com/L-K-M/SatzTatze/pull/71) simplifies the cancellation path.
 
-- Use one settle path and prove the 70 s timeout and native `speechFinished` events cannot race.
+- Use one settle path and prove the 90 s timeout and native `speechFinished` events cannot race.
 - Test rapid play/stop/play and page turns on web, Mac and mobile bridges.
 
 ### Check long labels across languages
@@ -164,6 +181,14 @@ The Contents sheet maps over every page to find the chapters and renders all but
 
 ## Interface and accessibility
 
+### Follow-up checks from the December review
+
+- **Keep the first translation visible after fonts load.** In one 320 × 640 run the controls covered the example after the layout shifted. In `Answer`, recheck the bubble after `document.fonts.ready`. Call `reveal` only if the bubble is obscured, still mounted and the reader has not scrolled. Extend `tests/narrow.mjs` at 320 × 568 and 320 × 720 with a delayed font response.
+- **Explain same-language taps.** When translation is unnecessary, tell the reader they can listen to the sentence. Check both interface languages with speech available and unavailable.
+- **Verify the translation controls together.** Check the tab order from Add word through Explain, speaker, Copy and star. Test both clipboard paths on Android, iPhone and signed macOS builds. Verify the fallback leaves focus in place and does not open a keyboard. For quote cards, render both languages locally and let the reader preview before sharing.
+- **Test Contents with a keyboard.** Preserve Escape to close the sheet and use Down to focus the first filtered chapter. Try a query with no matches and clear it without losing focus. In shelf and chapter searches, `ss` matches `ß`. A single `s` need not match it.
+- **Profile repeated taps on scans.** Compare a reusable scratch canvas with the allocation in `scanTap`. Measure several taps after zooming and turning pages, and verify the same line is selected. Do not reuse pixels from a previous page.
+
 ### Finish screen reader and keyboard support
 
 Checked in the code, not yet with a screen reader. #41 covers the first part.
@@ -190,7 +215,9 @@ The app starts with German → Chinese. A family with another pair first sees st
 
 ### Show chapter titles and use the empty states
 
-The chapter heading is visually hidden on every page but the first of a chapter (`sr-only` header in `src/Reader.tsx`), so a long chapter has no visible title. Show a quiet line with the chapter name above the text, or put the chapter in the Mac window title. The empty states of Saved and Cards are text only; the fox and a paw print would match the shelf.
+[#93](https://github.com/L-K-M/SatzTatze/pull/93) adds a running chapter title after the first page of each chapter. For the Mac window, pass the active chapter to the title logic in `src/main.tsx` so a later book-title update cannot overwrite it. Verify chapter changes, navigation back to the shelf and the existing title assertion in `tests/reader.mjs`.
+
+Saved already uses the fox and Cards has the illustrated trail. At 1440 × 950, compare a centered Cards introduction with a two-column layout. Keep the primary action visible without scrolling and retest at phone width.
 
 
 ## Reading positions and data integrity
@@ -408,7 +435,7 @@ PR #55 retains brand teal because no reliable system-accent mapping was implemen
 
 ### Establish the actual theme architecture before adding a shelf shortcut
 
-An earlier note proposed a shelf-level Auto/Light/Sepia/Dark shortcut using `src/theme.ts` and `data-theme`. Neither `src/theme.ts` nor `src/theme-init.js` exists in the audited tree or current `6827f3a`, and the audited CSS uses `prefers-color-scheme`. Re-check the current code, then design any shelf control and cross-tab synchronization from the real architecture rather than assuming those files exist.
+The shelf shortcut can reuse `storedTheme` and `saveTheme` in `src/theme.ts`. The startup script is `public/theme-init.js`. Test Auto, Light, Sepia and Dark on first paint, after a cross-tab change and when storage writes fail.
 
 ### Show due cards on the Dock icon
 
@@ -453,12 +480,12 @@ longer has. Revisit it with an activate rule that keeps the previous generation 
 every asset, if update latency ever matters.
 
 ### Small fixes worth one PR each
-- `src/main.tsx`: a successful import always ends on the shelf, also for ⌘O or a drop while reading. Stay on the page in view and keep the snackbar; `tests/reader.mjs` expects the shelf after an import through the file picker.
+- [#91](https://github.com/L-K-M/SatzTatze/pull/91) keeps the current page after an import and offers a route to the shelf. Test the file picker, a drop and a partial import while reading.
 - ~~`index.html` and `public/manifest.webmanifest`: no description and no `apple-mobile-web-app-*` meta tags~~ Settled by [#76](https://github.com/L-K-M/SatzTatze/pull/76) (open): description in the document and manifest, Apple home-screen tags added, `tests/meta.mjs` checks them. `apple-touch-icon` still points at the 192 px icon.
 - ~~`package.json`: no `typecheck` script~~ Settled by [#77](https://github.com/L-K-M/SatzTatze/pull/77) (open; duplicate of #72).
 
 
-- ~~`src/common.tsx`: the snackbar timer is not pausable and keeps running while the tab is hidden~~ Settled by [#80](https://github.com/L-K-M/SatzTatze/pull/80) (open): the timer pauses on hover, focus and while hidden, and an actionable notice gets 12 s. Undo
+- ~~`src/common.tsx`: the snackbar timer is not pausable and keeps running while the tab is hidden~~ Choose between [#80](https://github.com/L-K-M/SatzTatze/pull/80) and [#95](https://github.com/L-K-M/SatzTatze/pull/95). [#80](https://github.com/L-K-M/SatzTatze/pull/80) allows 12 seconds for an action. [#95](https://github.com/L-K-M/SatzTatze/pull/95) tracks focus and pointer separately and gives replacement notices their full duration. Undo
   is still the only recovery path for a deleted card or an un-starred sentence (WCAG 2.2.1).
 - `src/sync.ts`: the in-function `!syncing()` guard never fires because the only caller already guards the
   call. Either remove it or make `syncReading` safe to call unguarded.
@@ -486,17 +513,14 @@ every asset, if update latency ever matters.
 - ~~`src/common.tsx`: `docked()` and `reduced()` call `matchMedia()` on every invocation, allocating a new
   MediaQueryList each time. `docked()` runs on every pointerdown on a sheet header.~~ Settled by
   [#75](https://github.com/L-K-M/SatzTatze/pull/75) (open): both MediaQueryLists are cached at module level.
-- ~~`src/Words.tsx`: module-level `current`/`stale` variables are shared across all `useLearning` instances,
-  and a module-level `for` loop adds `cardsChanged`/`focus` listeners that are never removed.~~ Settled by
-  [#82](https://github.com/L-K-M/SatzTatze/pull/82) (open): per-pair `Map` cache, listeners moved inside the
-  hook's `useEffect` with proper cleanup.
+- [#82](https://github.com/L-K-M/SatzTatze/pull/82) caches learning highlights by language pair. Page-level listeners invalidate old entries on `cardsChanged` and `focus` even while the reader is closed. A mounted reader also refreshes immediately and removes its own listeners on unmount.
 - ~~`src/Library.tsx`: `BookTile` does three synchronous localStorage reads per tile per render (`page-<id>`,
   `read-at-<id>`, `pages-<id>` via `pageCount`). With 200 books that is 600 reads per shelf render.~~ Settled
   by [#83](https://github.com/L-K-M/SatzTatze/pull/83) (open): progress is batched once in `Library` via
   `useMemo` and passed to each `BookTile` as a prop.
 - ~~`src/Find.tsx`: the flattened `lines` array is rebuilt on every Find mount. Since `Reader` remounts on
   every page turn (route key), opening Find after each turn recomputes ~50,000 entries for large books.~~
-  Settled by [#84](https://github.com/L-K-M/SatzTatze/pull/84) (open): cached in a `WeakMap` keyed by the
+  Settled by [#84](https://github.com/L-K-M/SatzTatze/pull/84), merged at `f54ca4d`. The `WeakMap` is keyed by the
   `pages` array identity.
 - `src/Reader.tsx`: three `useLayoutEffect` calls have no or incomplete dependency arrays — the keydown
   handler (no deps), the menuCommand handler (no deps), and the Cmd+F handler (only `[busy]`). Listeners
@@ -642,15 +666,13 @@ Only German → English, English → Chinese and German → Chinese work offline
 - `scripts/mac.mjs` signs with a development identity: no hardened runtime, no notarisation, no
   entitlements. That is documented as a local build, but the `.app` cannot be shipped. Add a release path
   and verify the open Mac PRs with a signed build.
-- ~~`scripts/models.mjs` copies into `public/engine` and `public/ocr` without cleaning~~ Settled by [#79](https://github.com/L-K-M/SatzTatze/pull/79) (open): the script now clears all three generated folders of files outside the pinned set before copying.
+- [#79](https://github.com/L-K-M/SatzTatze/pull/79) proposes cleanup in `scripts/models.mjs` before builds. Test a symlink at `public/` as well as each child, and prove that an unrelated file with a known extension survives. Keep a manifest of generated outputs so only stale generated files are removed.
 - **Correction (2026-12-28):** there is CI on PRs. `.github/workflows/release.yml` runs the `web_android` job (npm ci, build, Android unit tests, lint, assembleRelease) on every `pull_request`; the `apple` job runs only on tags and `workflow_dispatch` (PR #70). What a PR still lacks is `npm test` (needs a built `dist` and Playwright Chromium) and `tests/screen.mjs`.
 - Test gaps (#35 adds the Mac menu commands and `open-file` to `tests/mac.mjs`): OCR cancel, a very large book (import time and page-turn cost), an accessibility audit
   (axe-core), the Mac menu commands and `open-file`, and the service-worker update path.
-- `artifacts/` holds a full macOS `.app` and an iOS `.app` (hundreds of MB). They are gitignored, but
+- Development builds in `artifacts/` can include large macOS and iOS app bundles. Remove only disposable outputs from your own finished builds.
 - The source is dense (several statements per line, 150-column lines) and consistent with itself. A repository-wide reformat would conflict with every open PR; if it is wanted, do it once when the tree is quiet.
 - `src/sentences.ts`, `src/books.ts` (`paginate`), `src/scan.ts` (`sentenceAt`), `src/sync.ts` (`decode`) and `src/languages.ts` are covered only through the interface tests. Small Node tests with fixtures would make the importer and sync rewrites in this backlog safer.
-
-  working copies should prune them.
 
 ## Verified notes and corrections
 
@@ -700,7 +722,7 @@ Five PRs opened, each verified with `npm run build` + targeted tests:
 
 - **#75** `src/common.tsx`: Cache `matchMedia` results for `prefers-reduced-motion` and `max-width: 839px` at module level (was allocating a new MediaQueryList on every call; `docked()` runs on every pointerdown on a sheet header). Add `loading="lazy"` and `decoding="async"` to `Picture` images. All 29 test files pass.
 - **#78** `src/Flashcards.tsx`: Fix `Review` keydown handler re-registering on every render (no dependency array). Uses the ref pattern: listener attaches once, always calls the latest handler. All 29 test files pass.
-- **#82** `src/Words.tsx`: Replace module-level `current`/`stale` with a per-pair `Map` cache; remove the module-level `for` loop that added `cardsChanged`/`focus` listeners never cleaned up; move listeners inside `useLearning`'s `useEffect` with proper cleanup. All 29 test files pass.
+- [#82](https://github.com/L-K-M/SatzTatze/pull/82) at `3adf58c` refreshes highlights after a deck changes while the reader is unmounted. The new `tests/learning-cache.mjs` reproduced the stale result on the first revision and passed on the second, along with cards, reader, decks and cloze.
 - **#83** `src/Library.tsx`: Batch three synchronous localStorage reads per `BookTile` per render (600 reads for 200 books) into a single `useMemo` in `Library`, passed down as props. All 29 test files pass.
 - **#84** `src/Find.tsx`: Cache the flattened search `lines` array in a `WeakMap` keyed by the `pages` array identity. Since `Reader` remounts on every page turn, opening Find after each turn was rebuilding ~50,000 entries for large books. `tests/reader.mjs` and `tests/contents.mjs` pass; full `npm test` timed out due to serialization with concurrent agents.
 
@@ -716,3 +738,11 @@ Potential conflicts with other open PRs:
 - #84 (`src/Find.tsx`): no other open PR touches this file.
 - #82 (`src/Words.tsx`): no other open PR touches this file.
 - #78 (`src/Flashcards.tsx`): no other open PR touches this file.
+
+## Review log for 29 December 2026
+
+SWE-2.1 tested reader navigation, scanned text, imports and covers with synthetic books. Its baseline suite reached the time limit during the theme tests. Theme, voices and warm-up passed separately. In [#88](https://github.com/L-K-M/SatzTatze/pull/88), two page turns initially caused three pagination passes in total. The revised test counts one per open book and verifies that switching books refreshes the pages.
+
+GLM 5.4 ran 29 test files on the baseline and 38 on a local combination of its nine PRs. That combination includes a manual conflict resolution for [#89](https://github.com/L-K-M/SatzTatze/pull/89). The result covers those nine changes together. Individual branches received targeted checks. Physical-device behavior, assistive technology, signed Mac builds and cloud folders remain unverified.
+
+GLM’s browser measurements give reference points for future profiling. In phone emulation at 4× CPU slowdown, a 48,000-sentence fixture imported in 1.28 s, opened in 112 ms and turned pages in 91–114 ms to the second frame. Find opened in about 250 ms. In separate probes, [#100](https://github.com/L-K-M/SatzTatze/pull/100) opened 1,200 chapters in about 60 ms and filtered them in 6 ms. At 320 px, [#87](https://github.com/L-K-M/SatzTatze/pull/87) increased the width available for translation from 180 to 278 px. Importing 80 books with 600 × 800 covers took 1.6 s. Scrolling the resulting shelf produced no long task. Chromium OCR took about one second for a 960 × 1200 image on the test Mac.
