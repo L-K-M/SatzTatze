@@ -101,7 +101,7 @@ export function Answer({entry,chapter,item,ai,pair,tapped,saved,playing,listen,s
   const label=answer.origin==='ai'?m.labelAi:ai?m.labelOffline:m.labelMachine
   const native=pair.native
   const listenLabel=playing?m.stopPlayback:m.listenIn(languageName(pair.target.code,ui))
-  return <div ref={bubble} class="answer">
+  return <div ref={bubble} class={'answer'+(pair.target.dir==='rtl'?' rtl':'')}>
     <div class="meaning" aria-live="polite">
       {sameLanguage ? <span class="answer-error">{m.sameLanguageNote}</span>
         : problem ? (problem==='unsupported'

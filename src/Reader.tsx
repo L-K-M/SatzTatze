@@ -65,6 +65,7 @@ export function Reader({entry,ai,book,requested,selected,saved,toggle,jump,warn,
   const ui=uiLocale(languages)
   const pair=bookPair(entry,languages)
   const target=pair.target, native=pair.native
+  const rtl=target.dir==='rtl'
   const targetName=languageName(target.code,ui)
   const nativeName=languageName(native.code,ui)
   const nativeWord=ui==='zh' && (native.code==='zh-Hans'||native.code==='zh-Hant')?'中文':nativeName
@@ -263,8 +264,8 @@ export function Reader({entry,ai,book,requested,selected,saved,toggle,jump,warn,
   useLayoutEffect(()=>{
     function keydown(e:KeyboardEvent) {
       if(menu || document.querySelector('dialog[open]') || e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey) return
-      if(e.key==='ArrowLeft') go(number-1)
-      if(e.key==='ArrowRight') go(number+1)
+      if(e.key==='ArrowLeft') go(number+(rtl?1:-1))
+      if(e.key==='ArrowRight') go(number+(rtl?-1:1))
       if(e.key==='Escape') {silence();setActive(-1);if(busy)setMode('image')}
       if((e.key==='ArrowDown' || e.key==='ArrowUp') && !zoomed && (!picture || recognized)) {
         // Walk through the sentences, then on to the next page.
@@ -408,7 +409,9 @@ export function Reader({entry,ai,book,requested,selected,saved,toggle,jump,warn,
       s.moving=true
       article.current!.classList.add('dragging')
     }
-    const blocked=(dx>0 && number===0) || (dx<0 && last)
+    const forward=rtl?dx>0:dx<0
+    const backward=rtl?dx<0:dx>0
+    const blocked=(backward && number===0) || (forward && last)
     article.current!.style.transform=`translateX(${dx*(blocked?.12:.35)}px)`
   }
   function swipeEnd(e:PointerEvent) {
@@ -421,7 +424,7 @@ export function Reader({entry,ai,book,requested,selected,saved,toggle,jump,warn,
     swiped.current=e.timeStamp
     const dx=e.clientX-s.x
     const fast=Math.abs(dx)/Math.max(1,e.timeStamp-s.t)>.45
-    if(e.type==='pointerup' && (Math.abs(dx)>72 || (Math.abs(dx)>32 && fast))) go(number+(dx<0?1:-1))
+    if(e.type==='pointerup' && (Math.abs(dx)>72 || (Math.abs(dx)>32 && fast))) go(number+((rtl?dx>0:dx<0)?1:-1))
   }
   // The dialog opens in its own effect, which runs before this one.
   useEffect(()=>{if(menu==='toc') showCurrent()},[menu])
@@ -447,14 +450,19 @@ export function Reader({entry,ai,book,requested,selected,saved,toggle,jump,warn,
     if(zoomed)return
     const bounds=article.current!.getBoundingClientRect()
     const x=(e.clientX-bounds.left)/bounds.width
-    if(x<.25) go(number-1)
-    else if(x>.75) go(number+1)
+    if(x<.25) go(number+(rtl?1:-1))
+    else if(x>.75) go(number+(rtl?-1:1))
     else {
       tools.current?.focus({preventScroll:true})
       setMenu('tools')
     }
   }
-  return <main class={'reader'+(scan?' scan':'')+(zoomed?' zoomed':'')} aria-label={entry.title}
+  const prevControl=<button class="icon-btn turn prev" disabled={!number} aria-label={m.prevPage} onClick={()=>go(number-1)}>
+    {rtl?<ChevronRight/>:<ChevronLeft/>}
+  </button>
+  const nextControl=last ? <a class="icon-btn turn next" aria-label={m.backToShelf} title={m.backToShelf} href="#shelf"><LibraryBig size={22}/></a>
+    : <button class="icon-btn turn next" aria-label={m.nextPage} onClick={()=>go(number+1)}>{rtl?<ChevronLeft/>:<ChevronRight/>}</button>
+  return <main class={'reader'+(scan?' scan':'')+(zoomed?' zoomed':'')+(rtl?' rtl':'')} aria-label={entry.title}
     onPointerDown={swipeStart} onPointerMove={swipeMove} onPointerUp={swipeEnd} onPointerCancel={swipeEnd}
     onClick={tapPage} onClickCapture={e=>{if(e.detail && e.timeStamp-swiped.current<400){e.stopPropagation();e.preventDefault()}}}>
     {!shows(remote) && remote>=0 && remote<pages.length && read('page-'+book.id)!==null
@@ -490,18 +498,17 @@ export function Reader({entry,ai,book,requested,selected,saved,toggle,jump,warn,
     </article>
     <footer class="dock">
       <div class="reader-progress" aria-hidden="true" style={{'--at':at+'%','--from':from+'%'}}>
-        <i/>{starts.map(start=><b key={start} style={{left:start+'%'}}/>)}<img src="./fox.svg" alt=""/>
+        <i/>{starts.map(start=><b key={start} style={{insetInlineStart:start+'%'}}/>)}<img src="./fox.svg" alt=""/>
       </div>
       <div class="reader-controls">
         <button ref={tools} class="reader-menu" aria-label={m.menu} aria-haspopup="dialog" onClick={()=>{if(busy)setMode('image');setMenu('tools')}}>
           <img src="./fox.svg" alt=""/><span>{m.menu}</span>
         </button>
         <div class="toolbar" role="group" aria-label={m.pageTurnGroup}>
-          <button class="icon-btn turn prev" disabled={!number} aria-label={m.prevPage} onClick={()=>go(number-1)}><ChevronLeft/></button>
+          {rtl?nextControl:prevControl}
           <button class="pageNumber" aria-haspopup="dialog" aria-label={m.pageCountAria(count>1?`${start+1}–${start+count}`:start+1,pages.length)}
             onClick={()=>{if(busy)setMode('image');setMenu('toc')}}><b>{start+1}{count>1 && '–'+(start+count)}</b> <span>/ {pages.length}</span></button>
-          {last ? <a class="icon-btn turn next" aria-label={m.backToShelf} title={m.backToShelf} href="#shelf"><LibraryBig size={22}/></a>
-            : <button class="icon-btn turn next" aria-label={m.nextPage} onClick={()=>go(number+1)}><ChevronRight/></button>}
+          {rtl?prevControl:nextControl}
         </div>
         {picture && !reading ? <button class="scan-action" aria-label={scan?m.scanRecognizeAria(translationWord):m.viewOriginal}
           onClick={()=>{
