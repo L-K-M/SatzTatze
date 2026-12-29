@@ -47,16 +47,18 @@ function App() {
   const [added,setAdded]=useState(0)
   const [drag,setDrag]=useState(false)
   const [query,setQuery]=useState('')
+  const [moved,setMoved]=useState(0)
   // On the shelf, the imported book read last comes first. A book that was never
   // opened sorts by its import, so a new one is not lost behind old ones. A book
   // left on its first page has no reading time yet, so `last` decides for it.
-  // `saved` changes after every sync, which can bring newer positions.
+  // `saved` changes after every sync, which can bring newer positions, and
+  // `moved` when another tab turns a page.
   const recent=useMemo(()=>{
     const last=read('last')
     const time=(e:Entry)=>e.id===last?Infinity:Math.max(Number(read('read-at-'+e.id))||0,e.imported??0)
     const books=imported.map(e=>({e,time:time(e)})).sort((a,b)=>b.time-a.time).map(({e})=>e)
     return [...books,...entries.filter(e=>!e.imported)]
-  },[imported,languages,route,saved])
+  },[imported,languages,route,saved,moved])
   const input=useRef<HTMLInputElement>(null)
   const bar=useRef<HTMLElement>(null)
   const firstLine=useRef(first)
@@ -111,6 +113,8 @@ function App() {
         setLanguages(getLanguageSettings())
         showSettings(false)
       }
+      // The shelf shows the place in every book, and its links lead there.
+      if(!e.key || e.key==='last' || /^(page|pages|read-at)-/.test(e.key))setMoved(n=>n+1)
     }
     window.addEventListener('storage',storage)
     window.addEventListener('hashchange',onRoute)
