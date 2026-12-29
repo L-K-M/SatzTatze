@@ -71,7 +71,29 @@ const plain = (title:string) => title.normalize('NFKC').toLowerCase().replace(/[
 // although nothing in it is ever shown.
 const unused = /\.(?:ttf|otf|woff2?|mp3|m4a|m4b|ogg|oga|opus|wav|flac|mp4|m4v|webm|mov|avi|css|js)$/i
 
-function parse(bytes: Uint8Array, filename:string, id:string, requestedLang:string, ui:'zh'|'en') {
+async function coverThumbnail(cover:Blob) {
+  const maxWidth=540,maxHeight=720
+  try {
+    if(typeof createImageBitmap==='undefined' || typeof OffscreenCanvas==='undefined')return cover
+    const bitmap=await createImageBitmap(cover)
+    try {
+      const scale=Math.min(1,maxWidth/bitmap.width,maxHeight/bitmap.height)
+      if(scale===1)return cover
+      const width=Math.max(1,Math.round(bitmap.width*scale))
+      const height=Math.max(1,Math.round(bitmap.height*scale))
+      const canvas=new OffscreenCanvas(width,height)
+      const context=canvas.getContext('2d')
+      if(!context)return cover
+      context.imageSmoothingEnabled=true
+      context.imageSmoothingQuality='high'
+      context.drawImage(bitmap,0,0,width,height)
+      const type=cover.type==='image/jpeg'?'image/jpeg':'image/png'
+      return await canvas.convertToBlob(type==='image/jpeg'?{type,quality:.88}:{type})
+    } finally {bitmap.close()}
+  } catch {return cover}
+}
+
+async function parse(bytes: Uint8Array, filename:string, id:string, requestedLang:string, ui:'zh'|'en') {
   let size = 0, count = 0
   const files = unzipSync(bytes,{filter({name,originalSize}) {
     if (++count > 10000) throw Error('large')
@@ -106,10 +128,11 @@ function parse(bytes: Uint8Array, filename:string, id:string, requestedLang:stri
   const bookLang=metadataLang??language(requestedLang)?.code??'de'
   const compact=language(bookLang)?.spaces===false
   const title = text(elements(pkg,'title')[0], compact)
+  const coverPath=cover?resolve(opf,cover.href):''
   const entry: Entry = {
     id, filenameTitle: !title, title: title || filename.replace(/\.epub$/i,''),
     author: text(elements(pkg,'creator')[0], compact), imported:Date.now(), lang:bookLang,
-    cover: cover && image(resolve(opf,cover.href))
+    cover: coverPath?image(coverPath):undefined
   }
   // The book's own table of contents, by file. EPUB 3 has a nav document, EPUB 2
   // an NCX file. Page lists and landmarks in the same files are not chapters.
@@ -274,6 +297,10 @@ function parse(bytes: Uint8Array, filename:string, id:string, requestedLang:stri
   // A last page that holds only its title, such as "Ende".
   if(part) chapters.push({title:part,lines:[{text:part}]})
   if(!chapters.length) throw Error('empty')
+  if(entry.cover) {
+    entry.cover=await coverThumbnail(entry.cover)
+    if(coverPath && !chapters.some(chapter=>chapter.lines.some(line=>line.image===coverPath)))delete images[coverPath]
+  }
   const book:Book = {id,lang:bookLang,chapters,images}
   return {entry,book}
 }
@@ -285,7 +312,7 @@ self.onmessage = async ({data}:MessageEvent<{file:File;lang?:string;ui?:'zh'|'en
     const bytes = new Uint8Array(await file.arrayBuffer())
     const hash = new Uint8Array(await crypto.subtle.digest('SHA-256',bytes))
     const id = Array.from(hash,x=>x.toString(16).padStart(2,'0')).join('')
-    self.postMessage(parse(bytes,file.name,id,lang,ui))
+    self.postMessage(await parse(bytes,file.name,id,lang,ui))
   } catch(e) {
     self.postMessage({error:e instanceof Error ? e.message : 'format'})
   }
