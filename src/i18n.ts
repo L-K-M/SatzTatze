@@ -38,7 +38,7 @@ const zh={
   removeTitle:'移除',removeAria:(title:string)=>`移除 ${title}`,
 
   favoritesTitle:'书签和收藏',favoritesCount:(n:number)=>`${n} 条`,
-  removeBookmark:'移除书签',unsave:'取消收藏',bookmarkDot:'书签 · ',
+  removeBookmark:'移除书签',unsave:'取消收藏',bookmarkDot:'书签 · ',readSentence:'朗读这句',
   pageN:(n:number)=>`第 ${n} 页`,
   emptyFavoritesTitle:'还没有书签或收藏',
   emptyFavoritesText:'阅读时点书签记下这一页，或点译文旁的星星收藏句子。',
@@ -204,7 +204,7 @@ const en:Messages={
   removeTitle:'Remove',removeAria:title=>`Remove ${title}`,
 
   favoritesTitle:'Bookmarks & saved',favoritesCount:n=>`${n} ${n===1?'item':'items'}`,
-  removeBookmark:'Remove bookmark',unsave:'Remove from saved',bookmarkDot:'Bookmark · ',
+  removeBookmark:'Remove bookmark',unsave:'Remove from saved',bookmarkDot:'Bookmark · ',readSentence:'Read this sentence aloud',
   pageN:n=>`Page ${n}`,
   emptyFavoritesTitle:'No bookmarks or saved sentences yet',
   emptyFavoritesText:'While reading, bookmark a page or tap the star beside a translation to save a sentence.',

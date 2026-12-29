@@ -334,13 +334,15 @@ h1:focus{outline:none}
 .list>li:first-child{border-top-left-radius:var(--shape-xl);border-top-right-radius:var(--shape-xl)}
 .list>li:last-child{border-bottom-left-radius:var(--shape-xl);border-bottom-right-radius:var(--shape-xl)}
 :root[data-theme=dark] .list>li{background:var(--surface-container)}
-.saved{display:flex;align-items:flex-start;gap:0;padding-right:4px}
+.saved{display:flex;align-items:stretch;gap:0;padding-right:4px}
 .saved-link{flex:1;min-width:0;display:flex;flex-direction:column;gap:6px;padding:18px 8px 18px 20px;border-radius:inherit}
 .saved-link:focus-visible{outline-offset:-3px}
 .saved-de{font:450 1.1875rem/1.5 var(--story)}
 .saved-zh{font:var(--body-l);font-size:1.0625rem;line-height:1.6}
 .saved-meta{font:var(--body-m);color:var(--on-surface-variant)}
-.saved .save{margin-top:8px}
+/* The speaker above the star, in a column of their own, so every row keeps its width for text. */
+.saved .actions{display:flex;flex-direction:column;align-items:center;justify-content:center;flex:none}
+.saved .listen.on{color:var(--primary)}
 .saved .save{color:var(--star)}
 .saved.mark .save{color:var(--primary)}
 .save[aria-pressed=true]{color:var(--star)}

@@ -285,7 +285,7 @@ function App() {
         : <Loading label={m.loadingBook}/> :
       view==='shelf' ? <Library {...{entries:recent,query,setQuery,pick,busy,folder}} ask={setAsk} href={resume} configure={()=>showSettings(true)}/>
       : view==='cards' ? <Flashcards key={languages.target+languages.native+'/'+pairFromRoute(id)} initial={id} {...{start,languages,notify}}/>
-      : <Favorites {...{saved,entries,unsave,start,languages}}/>}
+      : <Favorites {...{saved,entries,unsave,start,languages,warn}}/>}
     </div>
     {settings && <AISettings config={ai} languages={languages} entry={entry} close={()=>showSettings(false)}
       apply={applyConfig}/>}
