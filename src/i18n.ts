@@ -66,7 +66,7 @@ const zh={
   copySentence:'复制句子和译文',copySource:'复制句子',copied:'已复制',copyFailed:'无法复制，请再试一次。',
   explain:'讲解',explainFailed:'暂时无法讲解。',tryAgain:'再试一次',
   preparingExplanation:'正在准备讲解…',
-  offlineUnsupported:'离线翻译暂不支持这个语言组合。请在翻译设置中开启智能翻译，或更换语言。',
+  offlineUnsupported:'离线翻译暂不支持这个语言组合。可以开启智能翻译，或更换语言。',
   sameLanguageNote:'这本书已经是您的母语，不需要翻译。',
 
   settingsTitle:'翻译设置',settingsTesting:'正在测试…',testConnection:'测试连接',
@@ -234,7 +234,7 @@ const en:Messages={
   copySentence:'Copy sentence and translation',copySource:'Copy sentence',copied:'Copied',copyFailed:'Could not copy. Try again.',
   explain:'Explain',explainFailed:'Explanation unavailable now.',tryAgain:'Try again',
   preparingExplanation:'Preparing explanation…',
-  offlineUnsupported:'Offline translation does not support this language pair. Enable smart translation in translation settings or choose a different language.',
+  offlineUnsupported:'Offline translation does not support this language pair. Turn on smart translation or choose another language.',
   sameLanguageNote:'This book is already in your native language.',
 
   settingsTitle:'Translation settings',settingsTesting:'Testing…',testConnection:'Test connection',

@@ -481,6 +481,9 @@ html:has(.reading){scroll-padding-block:calc(var(--inset-top) + 8px) calc(var(--
 .dots i:nth-child(2){animation-delay:.15s}.dots i:nth-child(3){animation-delay:.3s}
 .answer-error{display:inline-flex;flex-wrap:wrap;align-items:center;column-gap:4px}
 .answer .btn.text{color:var(--bubble-variant);margin-left:-8px}
+/* The way out of a notice about the language pair or a lost key. */
+.answer .to-settings{justify-content:flex-start;max-width:100%;height:auto;min-height:48px;margin-top:10px;padding:8px 20px;white-space:normal;text-align:start}
+.answer-error+.to-settings{display:flex}
 .answer-meta{display:flex;align-items:center;flex-wrap:wrap;gap:8px 14px;padding:4px 0 8px}
 .tag{font:var(--label-m);color:var(--bubble-variant);letter-spacing:.02em}
 .chip.explain{color:var(--bubble-variant);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--bubble-variant) 45%,transparent)}
