@@ -137,8 +137,11 @@ try {
   await prompt.locator('progress[value="0.35"]').waitFor()
   await page.evaluate(()=>{
     const text='Die Katze ist klein.'
-    const word={text,confidence:96,bbox:{x0:43,y0:52,x1:382,y1:83}}
-    window.ocrReply(window.scanId,[{lines:[{text,confidence:96,words:[word]}]}])
+    const boxes=[[43,100],[110,205],[214,260],[270,382]]
+    const words=['Diee','Katzee','istt','kleinn'].map((token,i)=>({
+      text:token,confidence:96,bbox:{x0:boxes[i][0],y0:52,x1:boxes[i][1],y1:83}
+    }))
+    window.ocrReply(window.scanId,[{lines:[{text,confidence:96,words}]}])
   })
   await recognized('Die Katze ist klein.')
   assert.equal(await page.locator('.scan-mark rect').count(),1)

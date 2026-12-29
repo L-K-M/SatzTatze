@@ -18,6 +18,7 @@ export function scanSentences(paragraphs:ScanParagraph[],langCode='de') {
   const result:ScanSentence[]=[]
   let text='',row=0
   let spans:Span[]=[]
+  let lineSpans:Span[]=[]
   function flush() {
     let offset=0
     for(const sentence of splitSentences(text,lang.code)) {
@@ -25,24 +26,30 @@ export function scanSentences(paragraphs:ScanParagraph[],langCode='de') {
       const start=text.indexOf(sentence,offset)
       if(start<0)continue
       offset=start+sentence.length
-      const boxes:Bbox[]=[]
-      let lastRow=-1
-      for(const span of spans) {
-        if(span.start>=offset)break
-        if(span.end<=start)continue
-        const box=span.box, last=boxes.at(-1)
-        // Don't bridge the white space across an illustration or a column.
-        if(last && lastRow===span.row && box.x0-last.x1<=box.y1-box.y0) {
-          last.x1=Math.max(last.x1,box.x1)
-          last.y0=Math.min(last.y0,box.y0)
-          last.y1=Math.max(last.y1,box.y1)
-        } else boxes.push({...box})
-        lastRow=span.row
+      const collect=(source:Span[])=>{
+        const boxes:Bbox[]=[]
+        let lastRow=-1
+        for(const span of source) {
+          if(span.start>=offset)break
+          if(span.end<=start)continue
+          const box=span.box, last=boxes.at(-1)
+          // Don't bridge the white space across an illustration or a column.
+          if(last && lastRow===span.row && box.x0-last.x1<=box.y1-box.y0) {
+            last.x1=Math.max(last.x1,box.x1)
+            last.y0=Math.min(last.y0,box.y0)
+            last.y1=Math.max(last.y1,box.y1)
+          } else boxes.push({...box})
+          lastRow=span.row
+        }
+        return boxes
       }
+      const boxes=collect(spans)
+      if(!boxes.length)boxes.push(...collect(lineSpans))
       result.push({text:sentence,boxes})
     }
     text=''
     spans=[]
+    lineSpans=[]
   }
   for(const paragraph of paragraphs) {
     let first=true
@@ -71,6 +78,13 @@ export function scanSentences(paragraphs:ScanParagraph[],langCode='de') {
       if(result.length===200)return result
       if(spaced && lower && /[-‐‑–—]$/.test(text))text=text.slice(0,-1)
       else if(text)text+=spaced?' ':''
+      if(words.length) {
+        const box=words.slice(1).reduce((all,word)=>({
+          x0:Math.min(all.x0,word.bbox.x0),y0:Math.min(all.y0,word.bbox.y0),
+          x1:Math.max(all.x1,word.bbox.x1),y1:Math.max(all.y1,word.bbox.y1)
+        }),{...words[0].bbox})
+        lineSpans.push({start:text.length,end:text.length+part.length,row,box})
+      }
       if(spaced) {
         let from=0
         for(const word of words) {
