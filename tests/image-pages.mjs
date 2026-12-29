@@ -58,6 +58,12 @@ try {
   await page.locator('.bookmark[aria-pressed=true]').waitFor()
   await page.keyboard.press('Escape')
   await page.locator('dialog').waitFor({state:'detached'})
+  // The words in a scan are not in the book file, so a search says why it finds nothing.
+  await page.keyboard.press('Control+f')
+  await page.locator('#find').fill('Haus')
+  await page.locator('.find-bar [role=status]').filter({hasText:'扫描页'}).waitFor()
+  await page.keyboard.press('Escape')
+  await page.locator('dialog').waitFor({state:'detached'})
   await page.locator('.next').tap()
   await image(3)
   await page.locator('.next').tap()

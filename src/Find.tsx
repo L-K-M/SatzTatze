@@ -67,6 +67,8 @@ export function Find({book,pages,number,lang,close,pick}:Props) {
   const lines=useMemo(()=>flattenLines(pages),[pages])
   const term=fold(query.trim())
   const all=useMemo(()=>term?lines.filter(line=>line.folded.includes(term)):[],[lines,term])
+  // Most pages of a scanned book are pictures. Their text is not in the book file.
+  const scanned=useMemo(()=>pages.filter(({lines:[line]})=>!line.text&&line.image).length*2>=pages.length,[pages])
   const next=all.findIndex(line=>line.page>=number)
   const middle=next<0?all.length:next
   const from=Math.max(0,middle-span.before),to=Math.min(all.length,middle+span.after)
@@ -107,7 +109,7 @@ export function Find({book,pages,number,lang,close,pick}:Props) {
           }}/>
         {query && <button type="button" class="icon-btn" aria-label={m.clearSearch} onClick={()=>{type('');input.current?.focus()}}><X size={20}/></button>}
       </label>
-      <p role="status">{!term?'':all.length?m.findCount(all.length):m.findNone}</p>
+      <p role="status">{!term?'':all.length?m.findCount(all.length):scanned?m.findNoneScan:m.findNone}</p>
     </form>
     <div class="find-results">{all.length>0 && <ol class="find-list" ref={list} onKeyDown={e=>{
       if(e.key!=='ArrowDown'&&e.key!=='ArrowUp')return
