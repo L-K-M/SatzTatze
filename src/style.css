@@ -468,28 +468,31 @@ html:has(.reading){scroll-padding-block:calc(var(--inset-top) + 8px) calc(var(--
 @media(hover:hover){.sentence[aria-expanded=false]:hover span{background:var(--surface-high)}}
 
 /* Translation bubble */
-.answer{position:relative;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:start;column-gap:2px;margin:10px -6px 14px;padding:4px 4px 4px 18px;
+/* The meaning takes the whole width. On a narrow phone the speaker and the star
+   used to leave it about 150 px, which broke short translations into orphans. */
+.answer{position:relative;margin:10px -6px 14px;padding:4px 4px 4px 18px;
   border-radius:var(--shape-li);background:var(--bubble);color:var(--on-bubble);
   transform-origin:28px 0;animation:bubble 320ms var(--spring) both}
 .answer::before{content:'';position:absolute;left:22px;top:-6px;width:16px;height:16px;border-radius:3px;background:inherit;transform:rotate(45deg)}
-.meaning{grid-column:1;grid-row:1;padding:10px 0;font:520 var(--read-zh)/1.6 var(--ui);overflow-wrap:anywhere}
+.meaning{padding:10px 0 2px;font:520 var(--read-zh)/1.6 var(--ui);overflow-wrap:anywhere}
 .pending{display:inline-flex;align-items:center;gap:10px;color:var(--bubble-variant)}
 .dots{display:inline-flex;gap:4px}
 .dots i{width:6px;height:6px;border-radius:50%;background:currentColor;animation:dot 1.2s ease-in-out infinite}
 .dots i:nth-child(2){animation-delay:.15s}.dots i:nth-child(3){animation-delay:.3s}
 .answer-error{display:inline-flex;flex-wrap:wrap;align-items:center;column-gap:4px}
 .answer .btn.text{color:var(--bubble-variant);margin-left:-8px}
-.answer-meta{grid-column:1/-1;display:flex;align-items:center;flex-wrap:wrap;gap:8px 14px;padding:0 0 12px}
+.answer-meta{display:flex;align-items:center;flex-wrap:wrap;gap:8px 14px;padding:4px 0 8px}
 .tag{font:var(--label-m);color:var(--bubble-variant);letter-spacing:.02em}
 .chip.explain{color:var(--bubble-variant);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--bubble-variant) 45%,transparent)}
 .chip.explain svg:last-child{transition:transform var(--spring-time) var(--spring)}
 .chip.explain[aria-expanded=true]{background:color-mix(in srgb,var(--bubble-variant) 14%,transparent);box-shadow:none}
 .chip.explain[aria-expanded=true] svg:last-child{transform:rotate(180deg)}
-.answer-actions{grid-column:2;grid-row:1;display:flex}
+/* At the end of the row. When the chips fill a line, the actions take the next one. */
+.answer-actions{display:flex;margin-left:auto}
 .answer .icon-btn{color:var(--bubble-variant)}
 .answer .save[aria-pressed=true]{color:var(--star)}
 .save[aria-pressed=true] svg{animation:pop 420ms var(--spring-fast)}
-.explanation{grid-column:1/-1;padding:0 14px 14px 0;border-top:1px solid color-mix(in srgb,var(--bubble-variant) 22%,transparent)}
+.explanation{padding:0 14px 14px 0;border-top:1px solid color-mix(in srgb,var(--bubble-variant) 22%,transparent)}
 .explanation [role=status]{padding-top:10px;font:500 calc(var(--read-zh) - .0625rem)/1.7 var(--ui);overflow-wrap:anywhere}
 
 .the-end{display:flex;flex-direction:column;align-items:center;gap:8px;margin:40px 0 8px;font:var(--title-m);color:var(--on-surface-variant)}

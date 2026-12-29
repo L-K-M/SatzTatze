@@ -114,22 +114,24 @@ export function Answer({entry,chapter,item,ai,pair,tapped,saved,playing,listen,s
         : <span class="pending"><span class="dots" aria-hidden="true"><i/><i/><i/></span>
           {slow?m.translatingSlow:m.translating}</span>}
     </div>
-    <span class="answer-actions">
-      <button class="icon-btn listen" aria-label={listenLabel} title={listenLabel} onClick={listen}>
-        {playing ? <Square size={18} fill="currentColor"/> : <Volume2 size={22}/>}
-      </button>
-      <button class="icon-btn save" aria-label={m.saveSentence} title={saved?m.unsaveSentence:m.saveSentence}
-        disabled={!answer.text} aria-pressed={!!saved} onClick={()=>save(answer.text,answer.origin)}>
-        <Star size={22} fill={saved?'currentColor':'none'}/>
-      </button>
-    </span>
-    {(!sameLanguage || ai || explanation) && <div class="answer-meta">
+    {/* The translation keeps the whole width of the bubble. The actions wait in
+        the row below it, at the end, where a thumb reaches them on a phone. */}
+    <div class="answer-meta">
       {!sameLanguage && <AddWord {...{pair,entry,item,ai,silence}}/>}
       {!item.translation && answer.text && <span class="tag">{label}</span>}
       {(ai || explanation) && <button class="chip explain" aria-expanded={open} onClick={()=>expand(!open)}>
         <Lightbulb size={18}/>{m.explain}<ChevronDown size={16}/>
       </button>}
-    </div>}
+      <span class="answer-actions">
+        <button class="icon-btn listen" aria-label={listenLabel} title={listenLabel} onClick={listen}>
+          {playing ? <Square size={18} fill="currentColor"/> : <Volume2 size={22}/>}
+        </button>
+        <button class="icon-btn save" aria-label={m.saveSentence} title={saved?m.unsaveSentence:m.saveSentence}
+          disabled={!answer.text} aria-pressed={!!saved} onClick={()=>save(answer.text,answer.origin)}>
+          <Star size={22} fill={saved?'currentColor':'none'}/>
+        </button>
+      </span>
+    </div>
     {(ai || explanation) && open && <div class="explanation">
       <div role="status">{explainFailed && ai && !readyForAI(ai) ? <span class="answer-error">{m.reenterKeyNote}</span>
         : explainFailed ? <>{m.explainFailed}
