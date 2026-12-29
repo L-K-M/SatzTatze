@@ -119,7 +119,7 @@ export function Answer({entry,chapter,item,ai,pair,tapped,saved,playing,listen,s
   const listenLabel=playing?m.stopPlayback:m.listenIn(languageName(pair.target.code,ui))
   const copyLabel=answer.text?m.copySentence:m.copySource
   const toSettings=<button class="btn filled to-settings" onClick={settings}>{m.translateSettings}</button>
-  return <div ref={bubble} class="answer" id={id}>
+  return <div ref={bubble} class={'answer'+(pair.target.dir==='rtl'?' rtl':'')} id={id}>
     <div class="meaning" aria-live="polite">
       {sameLanguage ? <span class="answer-error">{m.sameLanguageNote}</span>
         : problem ? (problem==='unsupported' || problem==='missingKey'
