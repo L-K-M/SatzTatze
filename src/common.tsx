@@ -149,12 +149,62 @@ export function enterSubmits(e:KeyboardEvent & {currentTarget:HTMLTextAreaElemen
 export type Note = {id:number; text:string; passing?:boolean; action?:{label:string; run:()=>void}}
 
 export function Snackbar({note,dismiss}:{note:Note;dismiss:()=>void}) {
+  // The countdown waits while the pointer rests on the notice, while one of its
+  // controls has the focus and while the page is hidden. Otherwise "Undo" could
+  // vanish under a finger, or while the reader looks at another app.
+  const total=note.action?8000:5000
+  const left=useRef(total)
+  const holds=useRef(new Set<string>())
+  const clock=useRef<{timer:number;at:number;id:number}|undefined>(undefined)
+  const close=useRef(dismiss)
+  close.current=dismiss
+  // A new notice is a new element, so nothing rests on it yet. This runs
+  // before the element exists, so a focus or pointer that arrives at once counts.
+  const seen=useRef(note.id)
+  function stop() {
+    const running=clock.current
+    if(!running)return
+    clearTimeout(running.timer)
+    // Only the time of this notice counts. When one notice replaces another
+    // that is still in view, the first one's cleanup runs after the second was
+    // rendered with its whole time, and must not take from it.
+    if(running.id===seen.current)left.current=Math.max(0,left.current-(performance.now()-running.at))
+    clock.current=undefined
+  }
+  function start() {
+    if(clock.current || holds.current.size || document.hidden)return
+    if(left.current<=0)return close.current()
+    const id=note.id
+    clock.current={id,at:performance.now(),timer:window.setTimeout(()=>{
+      // The timer of a notice that was replaced in the meantime ends nothing.
+      if(seen.current!==id)return
+      clock.current=undefined
+      close.current()
+    },left.current)}
+  }
+  if(seen.current!==note.id) {
+    seen.current=note.id
+    holds.current.clear()
+    left.current=total
+  }
   useEffect(()=>{
-    const timer = setTimeout(dismiss, note.action ? 8000 : 5000)
-    return ()=>clearTimeout(timer)
-  },[note.id])
+    start()
+    const visible=()=>{if(document.hidden)stop();else start()}
+    document.addEventListener('visibilitychange',visible)
+    return ()=>{stop();document.removeEventListener('visibilitychange',visible)}
+  },[note.id,total])
+  const hold=(kind:string,on:boolean)=>{
+    if(on)holds.current.add(kind)
+    else holds.current.delete(kind)
+    if(on)stop()
+    else start()
+  }
   const m=messages()
-  return <div class="snackbar" role="status" key={note.id}>
+  return <div class="snackbar" role="status" key={note.id}
+    // Only a pointer that moves onto the notice holds it. One that merely rests
+    // where the notice appears, after a click on Save, does not keep it.
+    onPointerMove={e=>{if(e.pointerType!=='touch')hold('pointer',true)}} onPointerLeave={()=>hold('pointer',false)}
+    onFocusIn={()=>hold('focus',true)} onFocusOut={()=>hold('focus',false)}>
     <span class="snackbar-text">{note.text}</span>
     {note.action && <button class="btn text" onClick={()=>{note.action!.run();dismiss()}}>{note.action.label}</button>}
     <button class="icon-btn" aria-label={m.closeNotice} onClick={dismiss}><X size={20}/></button>
