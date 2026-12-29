@@ -1,5 +1,5 @@
 import {useEffect,useLayoutEffect,useMemo,useRef,useState} from 'preact/hooks'
-import {ArrowRight,BookOpen,Check,ChevronRight,CircleHelp,Download,FileText,Upload,Music2,VolumeX,PawPrint,RotateCcw,Square,Volume2,WholeWord,X} from 'lucide-preact'
+import {ArrowRight,BookOpen,Check,ChevronRight,CircleHelp,Download,FileText,ListPlus,Upload,Music2,VolumeX,PawPrint,RotateCcw,Square,Volume2,WholeWord,X} from 'lucide-preact'
 import {type Grade} from 'ts-fsrs'
 import {say,stop} from './audio'
 import {Dialog,Loading,enterSubmits,type Note} from './common'
@@ -9,7 +9,8 @@ import {Example} from './Words'
 import {exchangesFiles} from './folders'
 import {messages} from './i18n'
 import {cardText} from './cardText'
-import {CardChanged,ankiNotes,exportCards,importCards,deckDue,getDeck,saveCard,removeCard,restoreCard,reviewCard,known,preview,dueCards,grades,keyFor,roundSize,wordParts,type WordCard} from './cards'
+import {CardChanged,addCards,removeCards,ankiNotes,exportCards,importCards,deckDue,getDeck,saveCard,removeCard,restoreCard,reviewCard,known,preview,dueCards,grades,keyFor,roundSize,wordParts,type WordCard} from './cards'
+import {parseWordList} from './wordList'
 import {Trail} from './Trail'
 import {DockBadgeSwitch} from './DockBadge'
 import {chime,prepareSound,hush,soundOn} from './chimes'
@@ -221,7 +222,7 @@ function DeckView({deckKey,decks,cloze,reloadDecks,choose,start,notify}:{deckKey
           </button></li>
         })}</ul>
       </>}
-      {exchangesFiles && <DeckFiles cards={cards} any={pairs.length>0} pair={deckKey} reload={reload} notify={notify}/>}
+      <DeckFiles cards={cards} any={pairs.length>0} pair={deckKey} reload={reload} notify={notify}/>
       {pairs.length>0 && <DockBadgeSwitch notify={notify}/>}
       {editing && <EditCard card={editing} pair={pair} close={()=>edit(undefined)} reload={reload} notify={notify}/>}
     </>}
@@ -230,6 +231,7 @@ function DeckView({deckKey,decks,cloze,reloadDecks,choose,start,notify}:{deckKey
 
 function DeckFiles({cards,any,pair,reload,notify}:{cards:WordCard[];any:boolean;pair:string;reload:()=>void;notify:Notify}){
   const input=useRef<HTMLInputElement|null>(null)
+  const [listing,list]=useState(false)
   const t=cardText(),m=messages()
   function download(name:string,text:string,type:string){
     const link=document.createElement('a')
@@ -242,28 +244,76 @@ function DeckFiles({cards,any,pair,reload,notify}:{cards:WordCard[];any:boolean;
     try{download('SatzTatze '+new Date().toLocaleDateString('sv')+'.json',await exportCards(),'application/json')}
     catch{notify(t.loadError)}
   }
-  async function restore(file?:File){
-    if(!file)return
+  async function restore(file:File){
     try{
       const n=await importCards(await file.text())
       notify(n?t.restored(n):t.upToDate)
       reload()
     }catch(e){notify(e instanceof DOMException?m.saveError:t.badBackup)}
   }
-  function pick(){
+  function pick(accept:string,use:(file:File)=>void){
     // Not in the page, where importing a book looks for its own file input.
     const file=input.current=document.createElement('input')
     file.type='file'
-    file.accept='.json,application/json'
-    file.onchange=()=>restore(file.files?.[0])
+    file.accept=accept
+    file.onchange=()=>{if(file.files?.[0])use(file.files[0])}
     file.click()
   }
   return <div class="deck-files">
     {/* The backup holds every deck, so it is offered beside an empty one too. */}
-    {any && <button class="btn text backup" onClick={backup}><Download size={18}/>{t.backup}</button>}
-    {cards.length>0 && <button class="btn text anki" onClick={()=>download('SatzTatze '+pair.replace('>','-')+'.txt',ankiNotes(cards),'text/plain')}><FileText size={18}/>{t.anki}</button>}
-    <button class="btn text restore" onClick={pick}><Upload size={18}/>{t.restore}</button>
+    {exchangesFiles && any && <button class="btn text backup" onClick={backup}><Download size={18}/>{t.backup}</button>}
+    {exchangesFiles && cards.length>0 && <button class="btn text anki" onClick={()=>download('SatzTatze '+pair.replace('>','-')+'.txt',ankiNotes(cards),'text/plain')}><FileText size={18}/>{t.anki}</button>}
+    {exchangesFiles && <button class="btn text restore" onClick={()=>pick('.json,application/json',file=>void restore(file))}><Upload size={18}/>{t.restore}</button>}
+    <button class="btn text word-list-open" aria-haspopup="dialog" onClick={()=>list(true)}><ListPlus size={18}/>{t.wordList}</button>
+    {listing && <WordList pair={pair} close={()=>list(false)} reload={reload} notify={notify} pick={pick}/>}
   </div>
+}
+
+function WordList({pair,close,reload,notify,pick}:{pair:string;close:()=>void;reload:()=>void;notify:Notify;
+  pick:(accept:string,use:(file:File)=>void)=>void}){
+  const [value,change]=useState('')
+  const [busy,lock]=useState(false)
+  const [error,setError]=useState('')
+  const t=cardText(),m=messages()
+  const {words,incomplete}=useMemo(()=>parseWordList(value),[value])
+  function edit(text:string){change(text);setError('')}
+  async function load(file:File){
+    // Text in another encoding would arrive with broken umlauts.
+    const text=file.size>5*1024*1024?undefined:await file.text().catch(()=>undefined)
+    if(text===undefined||text.includes('\uFFFD')||text.includes('\0'))setError(t.badList)
+    else edit(text)
+  }
+  async function add(){
+    if(busy||!words.length)return
+    lock(true)
+    try{
+      const added=await addCards(pair,words)
+      if(added.length){
+        notify(t.listAdded(added.length,words.length-added.length),{label:m.undo,run:async()=>{
+          try{await removeCards(added);reload()}catch{notify(m.saveError)}
+        }})
+        close()
+        reload()
+        return
+      }
+      setError(t.listKnown)
+    }catch{setError(m.saveError)}
+    lock(false)
+  }
+  return <Dialog title={t.wordList} close={close} locked={busy} actions={<>
+    {exchangesFiles && <button class="btn text choose-list" disabled={busy} onClick={()=>pick('.csv,.tsv,.txt,text/csv,text/plain,text/tab-separated-values',file=>void load(file))}>{t.chooseList}</button>}
+    <button class="btn filled" form="word-list" disabled={busy||!words.length}>{t.addList(words.length)}</button>
+  </>}>
+    <form class="word-form" id="word-list" onSubmit={e=>{e.preventDefault();void add()}}>
+      <p>{t.listHow}</p>
+      <label>{t.listLabel(pairLabel(pair))}<textarea id="word-list-text" value={value} rows={7} dir="auto" spellcheck={false} autoCapitalize="off"
+        placeholder={t.listExample} onInput={e=>edit(e.currentTarget.value)}></textarea></label>
+      {error?<p role="alert">{error}</p>:value.trim() && <p role="status">
+        {words.length?t.listFirst(words[0].word,words[0].meaning):t.listNone}
+        {words.length>0 && incomplete>0 && <><br/>{t.listIncomplete(incomplete)}</>}
+      </p>}
+    </form>
+  </Dialog>
 }
 
 type ReviewProps={current:WordCard;pair:Pair;round:Round;cloze:boolean;notify:Notify;advance:(grade?:Grade)=>Promise<void>;leave:()=>void}

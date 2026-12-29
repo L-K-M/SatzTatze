@@ -22,7 +22,13 @@ const zh={
     '开启填空模式后，例句里的单词会被挖空。先回想这个词，再查看答案。例句里没有这个词的卡片保持原样。'
   ],
   backup:'备份学习卡',restore:'恢复备份',anki:'导出到 Anki',
-  restored:(n:number)=>`已恢复 ${n} 张学习卡`,upToDate:'备份里的学习卡都已经在这里了。',badBackup:'这不是 SatzTatze 学习卡备份。'
+  restored:(n:number)=>`已恢复 ${n} 张学习卡`,upToDate:'备份里的学习卡都已经在这里了。',badBackup:'这不是 SatzTatze 学习卡备份。',
+  wordList:'导入单词表',listLabel:(pair:string)=>`单词 · ${pair}`,listExample:'Hund;狗\nKatze;猫',
+  listHow:'每行粘贴一个单词和它的意思，用制表符、分号或逗号隔开，后面可以加例句。也可以用表格或 Anki 导出的单词表。',
+  chooseList:'选择文件',addList:(n:number)=>n?`添加 ${n} 张卡`:'添加学习卡',
+  listFirst:(word:string,meaning:string)=>`第一张：${word} = ${meaning}`,listIncomplete:(n:number)=>`${n} 行缺少单词或意思，会跳过。`,
+  listNone:'没有找到单词。每行需要一个单词和它的意思。',badList:'无法读取这个文件。请把它存成 UTF-8 编码的文本或 CSV 文件，不超过 5 MB。',
+  listAdded:(n:number,kept:number)=>`已添加 ${n} 张学习卡${kept?`，跳过 ${kept} 个已有或过长的词`:''}`,listKnown:'这些词都已有学习卡，或者太长。'
 }
 const en:typeof zh={
   add:'Add word',pick:'Tap a word or type a phrase.',word:'Word or phrase',meaning:'Meaning',save:'Save card',edit:'Edit card',
@@ -46,6 +52,12 @@ const en:typeof zh={
     'With cloze cards on, the example sentence appears without its word. Recall the word itself, then reveal. A card whose sentence does not contain the word keeps its normal form.'
   ],
   backup:'Save backup',restore:'Restore backup',anki:'Export for Anki',
-  restored:n=>`${n} ${n===1?'card':'cards'} restored`,upToDate:'All cards in this backup are already here.',badBackup:'This is not a SatzTatze card backup.'
+  restored:n=>`${n} ${n===1?'card':'cards'} restored`,upToDate:'All cards in this backup are already here.',badBackup:'This is not a SatzTatze card backup.',
+  wordList:'Import word list',listLabel:pair=>`Words · ${pair}`,listExample:'Hund;dog\nKatze;cat',
+  listHow:'Paste one word and its meaning per line, separated by a tab, semicolon or comma. An example sentence can follow. Lists from a spreadsheet or Anki work too.',
+  chooseList:'Choose file',addList:n=>n?`Add ${n} ${n===1?'card':'cards'}`:'Add cards',
+  listFirst:(word,meaning)=>`First card: ${word} = ${meaning}`,listIncomplete:n=>`${n} ${n===1?'line has':'lines have'} no word or meaning and will be skipped.`,
+  listNone:'No words found. Each line needs a word and its meaning.',badList:'Could not read this file. Save it as UTF-8 text or CSV, up to 5 MB.',
+  listAdded:(n,kept)=>`${n} ${n===1?'card':'cards'} added${kept?`. ${kept} skipped: already in Cards or too long`:''}`,listKnown:'These words are already in Cards or too long.'
 }
 export const cardText=()=>uiLocale()==='zh'?zh:en

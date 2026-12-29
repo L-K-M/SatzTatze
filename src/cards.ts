@@ -1,6 +1,7 @@
 import {openDB,type DBSchema,type IDBPIndex,type IDBPTransaction} from 'idb'
 import {createEmptyCard,fsrs,Rating,State,type Grade,type Card} from 'ts-fsrs'
 import {validPairKey} from './languages'
+import type {WordRow} from './wordList'
 
 export type WordCard={
   key:string; pair:string; word:string; meaning:string; sentence:string; title:string
@@ -189,6 +190,33 @@ export async function restoreCard(c:WordCard) {
   changed()
 }
 
+// New cards from a word list. A word that has a card already keeps it.
+export async function addCards(pair:string,rows:WordRow[]) {
+  if(!validPairKey(pair))throw Error()
+  const tx=(await decks()).transaction(['cards','paws'],'readwrite')
+  const cards=tx.objectStore('cards'),paws=tx.objectStore('paws')
+  const added:WordCard[]=[]
+  for(const {word,meaning,sentence,title} of rows){
+    const key=keyFor(pair,word)
+    if(word.length>120||meaning.length>500||await cards.getKey(key)!==undefined)continue
+    const card:WordCard={key,pair,word,meaning,sentence:text(sentence,2000)??'',title:text(title,1000)??'',
+      revision:revision(),memory:createEmptyCard(),spaced:false}
+    await cards.put(card)
+    added.push(card)
+  }
+  if(added.length && await paws.getKey(pair)===undefined)await paws.add(0,pair)
+  await tx.done
+  if(added.length)changed()
+  return added
+}
+// Takes them back, except for those practised or edited since.
+export async function removeCards(list:WordCard[]) {
+  const tx=(await decks()).transaction('cards','readwrite')
+  for(const card of list)if((await tx.store.get(card.key))?.revision===card.revision)await tx.store.delete(card.key)
+  await tx.done
+  changed()
+}
+
 export async function reviewCard(c:WordCard,grade:Grade) {
   const tx=(await decks()).transaction(['cards','paws'],'readwrite')
   const cards=tx.objectStore('cards'),paws=tx.objectStore('paws')
@@ -259,7 +287,11 @@ export async function importCards(json:string) {
 
 // Tab-separated notes with the header lines that Anki reads.
 export function ankiNotes(cards:WordCard[]) {
-  const field=(value:string)=>value.replace(/\s+/g,' ').trim()
+  // Anki takes a quote at the start of a field for the start of a quoted field.
+  const field=(value:string)=>{
+    const line=value.replace(/\s+/g,' ').trim()
+    return line.includes('"')?'"'+line.replaceAll('"','""')+'"':line
+  }
   return ['#separator:tab','#html:false','#columns:Word\tMeaning\tSentence\tBook',
     ...cards.map(c=>[c.word,c.meaning,c.sentence,c.title].map(field).join('\t'))].join('\n')+'\n'
 }
