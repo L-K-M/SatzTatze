@@ -498,6 +498,10 @@ function ReaderContent({entry,ai,book,requested,selected,saved,toggle,jump,warn,
         <h1 tabIndex={-1} lang={target.code} dir={target.dir??'ltr'}>{chapter.title}</h1>
         {chapter.translation && <p class="chapter-zh" lang={native.code} dir={native.dir??'ltr'}>{chapter.translation}</p>}
       </header>
+      {/* The chapter is named on its later pages too, quietly, as in a printed book. */}
+      {!opening && !picture && (entry.imported
+        ? <p class="running" lang={target.code} dir={target.dir??'ltr'} title={chapter.title}>{chapter.title}</p>
+        : <p class="running"><span>{m.chapterNo(page.chapter+1)}</span> · <span lang={target.code}>{chapter.title}</span></p>)}
       {!scan && recognized ? <p class="hint" role="status"><Pointer size={18}/>{m.hintRecognized(translationWord)}</p>
         // The first launch opens one translation as an example. The hint then
         // says what to do with it instead of telling the reader to tap.

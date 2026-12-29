@@ -431,6 +431,9 @@ html:has(.reading){scroll-padding-block:calc(var(--inset-top) + 8px) calc(var(--
 .chapter h1{font:680 clamp(1.75rem,1.35rem + 1.8vw,2.375rem)/1.2 var(--story);letter-spacing:-.02em;margin:4px 0 2px;text-wrap:balance}
 .chapter-zh{font:var(--title-m);font-weight:600;color:var(--on-surface-variant)}
 .sr-only+.passage{margin-top:0}
+/* One quiet line with the chapter on the pages after its first. */
+.running{margin-top:6px;font:var(--title-s);color:var(--on-surface-variant);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.running[dir=rtl]{direction:rtl;text-align:right}
 
 .hint{display:flex;align-items:center;gap:8px;margin:8px 0 0;color:var(--on-surface-variant);font:var(--body-m)}
 .hint svg{color:var(--primary)}
