@@ -44,6 +44,11 @@ try{
   assert.equal(await p.locator('.page').evaluate(el=>getComputedStyle(el).animationName),'from-prev-rtl')
   const [next,prev]=await Promise.all([p.locator('.turn.next').boundingBox(),p.locator('.turn.prev').boundingBox()])
   assert.ok(next.x<prev.x,'the next control is on the left in an RTL book')
+  await p.keyboard.press('Control+f')
+  await p.locator('#find').fill('رقم 2')
+  await p.locator('.found span[dir=rtl] mark').filter({hasText:'رقم 2'}).waitFor()
+  await p.keyboard.press('Escape')
+  await p.locator('dialog').waitFor({state:'detached'})
   await p.locator('#line-0').click()
   await p.locator('.answer').waitFor()
   await p.waitForFunction(()=>{
