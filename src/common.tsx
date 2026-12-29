@@ -152,7 +152,7 @@ export function Snackbar({note,dismiss}:{note:Note;dismiss:()=>void}) {
   // The countdown waits while the pointer rests on the notice, while one of its
   // controls has the focus and while the page is hidden. Otherwise "Undo" could
   // vanish under a finger, or while the reader looks at another app.
-  const total=note.action?8000:5000
+  const total=note.action?12000:5000
   const left=useRef(total)
   const holds=useRef(new Set<string>())
   const clock=useRef<{timer:number;at:number;id:number}|undefined>(undefined)
