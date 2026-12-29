@@ -609,7 +609,9 @@ dialog.progress{inset:50% auto auto 50%;margin:0;translate:-50% -50%;width:min(c
   .sheet .seg span{background:var(--surface-highest)}
   .sheet .jump{background:var(--surface-high)}
   .sheet .find-bar{background:var(--surface-high)}
+  dialog.sheet .scroll-cue{border-radius:0 0 var(--shape-xl) var(--shape-xl)}
 }
+dialog.alert .scroll-cue{border-radius:0 0 var(--shape-xl) var(--shape-xl)}
 
 /* Contents sheet. The page field stays in place while a long list scrolls. */
 .jump{position:sticky;top:-8px;z-index:1;margin-top:-8px;background:var(--surface-low);display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;padding:12px 0 14px;color:var(--on-surface-variant)}
