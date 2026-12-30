@@ -282,7 +282,7 @@ function App() {
     </>}
     <div class="content">
       {!ready ? <Loading label={m.loadingShelf}/> : view==='read' ?
-        book?.id===id && entry ? <Reader key={route} {...{book,entry,saved,toggle,warn,selected,ai,languages}} requested={page}
+        book?.id===id && entry ? <Reader key={route} {...{book,entry,saved,toggle,warn,selected,ai,languages}} requested={page} jumped={selected>=0||i==='mark'}
           configure={()=>showSettings(true)}
           jump={value=>{history.replaceState(null,'','#read/'+id+'/'+value);firstLine.current=false;setRoute(location.hash);window.scrollTo(0,0)}}/>
         : <Loading label={m.loadingBook}/> :

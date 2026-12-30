@@ -19,7 +19,7 @@ import {messages} from './i18n'
 import {saveTheme,storedTheme,type Theme} from './theme'
 
 type Props = {
-  entry:Entry; ai:Config|null; book:Book; requested:number; selected:number; saved:Saved[]
+  entry:Entry; ai:Config|null; book:Book; requested:number; selected:number; jumped:boolean; saved:Saved[]
   languages:LanguageSettings
   toggle:(value:Saved)=>void; jump:(page:number)=>void; warn:(message:string)=>void; configure:()=>void
 }
@@ -137,7 +137,7 @@ function BrokenBook({entry}:{entry:Entry}) {
   </main>
 }
 
-function ReaderContent({entry,ai,book,requested,selected,saved,toggle,jump,warn,configure,languages}:Props) {
+function ReaderContent({entry,ai,book,requested,selected,jumped,saved,toggle,jump,warn,configure,languages}:Props) {
   const m=messages()
   const ui=uiLocale(languages)
   const pair=bookPair(entry,languages)
@@ -280,9 +280,9 @@ function ReaderContent({entry,ai,book,requested,selected,saved,toggle,jump,warn,
   },[])
   const [back,setBack]=useState(()=>origin?.book===book.id && !shows(origin.page) ? origin.page : -1)
   useLayoutEffect(()=>{
-    // A saved sentence opens its page from outside the book.
+    // A saved sentence or a bookmark opens its page from outside the book.
     const before=read('page-'+book.id)
-    if(selected>=0 && before!==null && !shows(Number(before)) && read('started')) {
+    if(jumped && before!==null && !shows(Number(before)) && read('started')) {
       origin={book:book.id,page:Number(before),turns:0}
       setBack(origin.page)
     }
