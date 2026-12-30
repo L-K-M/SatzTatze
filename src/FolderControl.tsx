@@ -67,7 +67,11 @@ async function scan(files:Item[],force:boolean) {
       next.push([file.name,stamp,id])
       if(await db.getKey('shelf',id))ids.add(id)
     } catch {
-      if(old)next.push(old)
+      if(old){
+        next.push(old)
+        // Only the file is out of reach. The copy on the shelf keeps syncing.
+        if(await db.getKey('shelf',old[2]))ids.add(old[2])
+      }
       errors.push(file.name)
     }
   }
