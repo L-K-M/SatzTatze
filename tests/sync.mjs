@@ -175,6 +175,26 @@ try{
   }
   folder.set('Pending.epub',Buffer.from('incomplete'))
   await retry('Pending.epub')
+  // The file of a book on the shelf can be half copied too. That must not take
+  // the book out of what this device shares.
+  {
+    const [park,own]=await a.evaluate(()=>[document.querySelector('.tile.imported a').hash.split('/')[1],
+      'satztatze-'+localStorage.getItem('sync-device')+'.json'])
+    const shared=()=>{
+      const {pages,marks}=JSON.parse(folder.get(own).toString())
+      return [pages[park],Object.keys(marks).filter(key=>key.startsWith(park+'/')).sort()]
+    }
+    const before=shared(),whole=folder.get('Park.epub')
+    assert.ok(before[0] && before[1].length)
+    folder.set('Park.epub',Buffer.from('half a file'))
+    await click(a,'.folder-link')
+    await click(a,'.check-folder')
+    await a.locator('.folder-status.error').waitFor()
+    assert.deepEqual(shared(),before)
+    folder.set('Park.epub',whole)
+    await sync(a)
+    assert.deepEqual(shared(),before)
+  }
   const invalidState='satztatze-'+'0'.repeat(32)+'.json'
   folder.set(invalidState,Buffer.from('{'))
   await retry(invalidState)
